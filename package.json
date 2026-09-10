@@ -1,0 +1,9 @@
+{
+	"private": true,
+	"scripts": {
+		"dev": "concurrently \"npm --prefix web run dev\" \"cd worker && .venv\\Scripts\\python.exe -m src.main run-worker --concurrency 2\" \"cloudflared tunnel run scrapy-dev\""
+	},
+	"devDependencies": {
+		"concurrently": "^9.0.0"
+	}
+}

@@ -1,0 +1,328 @@
+from __future__ import annotations
+
+import datetime
+import json
+from typing import Callable, Optional
+import uuid
+
+import structlog
+
+from src.database.models import RunStatus, utc_now
+from src.database.repository import Repository
+from src.notifications.constants import RUN_STATUS_EVENT
+from src.execution.interface import ExecutionBackend, ExecutionResult
+from src.notifications.notify import notify_run_event
+from src.scrapy_integration.collector import ScrapyCollector
+from src.storage.local import LocalStorageProvider
+from src.storage.providers.factory import StorageFactory
+from src.storage.providers.postgres import PostgresCrawlStorage
+
+logger = structlog.get_logger(__name__)
+
+# Batch size for streaming items into storage provider
+STORAGE_BATCH_SIZE = 500
+
+
+class RunExecutionTask:
+    """Encapsulates the lifecycle of executing a single CrawlRun from QUEUED to terminal state."""
+
+    def __init__(
+        self,
+        run_id: uuid.UUID,
+        session_factory: Callable,
+        backend: ExecutionBackend,
+        storage_provider: LocalStorageProvider,
+    ):
+        self.run_id = run_id
+        self.session_factory = session_factory
+        self.backend = backend
+        self.storage = storage_provider
+
+    def _flush_logs(
+        self, run_id: uuid.UUID, log_buffer: list[tuple[str, str, datetime.datetime]]
+    ):
+        if not log_buffer:
+            return
+        try:
+            with self.session_factory() as session:
+                repo = Repository(session)
+                repo.save_logs_batch(run_id, log_buffer)
+                session.commit()
+            log_buffer.clear()
+        except Exception as e:
+            logger.error("flush_logs_failed", run_id=str(run_id), error=str(e))
+
+    def execute(self) -> RunStatus:
+        run_id = self.run_id
+        log = logger.bind(run_id=str(run_id))
+
+        # 1. Fetch run info
+        with self.session_factory() as session:
+            repo = Repository(session)
+            run_obj = repo.get_run(run_id)
+            if not run_obj:
+                log.error("run_not_found")
+                return RunStatus.FAILED
+            log = log.bind(
+                project_id=str(run_obj.project_id),
+                deployment_id=str(run_obj.deployment_id),
+                spider_name=run_obj.spider_name,
+                image=run_obj.deployment.image if run_obj.deployment else "unknown",
+            )
+            log.info("run_claimed")
+
+        # Buffer for database logs
+        log_buffer: list[tuple[str, str, datetime.datetime]] = []
+
+        def handle_log_stream(stream: str, line: str):
+            ts = utc_now()
+            log_buffer.append((stream, line, ts))
+            if len(log_buffer) >= 50:
+                self._flush_logs(run_id, log_buffer)
+
+        # 2. Transition to RUNNING as execution begins
+        with self.session_factory() as session:
+            repo = Repository(session)
+            repo.update_run_status(run_id, RunStatus.RUNNING)
+            session.commit()
+            log.info("run_started", status=RunStatus.RUNNING.value)
+            notify_run_event(run_id, "run_started")
+
+        # 3. Execute in backend
+        result: Optional[ExecutionResult] = None
+        try:
+            with self.session_factory() as session:
+                repo = Repository(session)
+                run_obj = repo.get_run(run_id)
+                dep_obj = run_obj.deployment
+
+                result = self.backend.execute_run(
+                    run=run_obj,
+                    deployment=dep_obj,
+                    log_callback=handle_log_stream,
+                )
+                log.info(
+                    "container_exited",
+                    exit_code=result.exit_code,
+                    is_timeout=result.is_timeout,
+                    is_cancelled=result.is_cancelled,
+                    is_lost=result.is_lost,
+                )
+        except Exception as e:
+            log.error("execution_exception", error=str(e), exc_info=True)
+            result = ExecutionResult(exit_code=-1, error=f"Execution failure: {e}")
+
+        # Flush remaining logs
+        if log_buffer:
+            self._flush_logs(run_id, log_buffer)
+            log.info("logs_collected", count=len(log_buffer))
+
+        # 4. Ingest Scraped Items into Configured Storage Provider and Database
+        items_file = self.storage.get_items_file(run_id)
+        items = ScrapyCollector.read_items_from_jsonl(items_file)
+
+        # Fallback 1: Check other .jsonl or .json files in the run directory
+        if not items:
+            run_dir = self.storage.get_run_dir(run_id)
+            for p in run_dir.glob("*.jsonl"):
+                if p != items_file:
+                    items = ScrapyCollector.read_items_from_jsonl(p)
+                    if items:
+                        break
+            if not items:
+                for p in run_dir.glob("*.json"):
+                    if p.name != "stats.json":
+                        try:
+                            with open(p, "r", encoding="utf-8") as jf:
+                                data = json.load(jf)
+                                if isinstance(data, list):
+                                    items = [x for x in data if isinstance(x, dict)]
+                                elif isinstance(data, dict):
+                                    items = [data]
+                                if items:
+                                    break
+                        except Exception:
+                            pass
+
+        # Fallback 2: Parse items from full run logs
+        if not items:
+            raw_log = self.storage.read_log(run_id)
+            if raw_log:
+                items = ScrapyCollector.extract_items_from_logs(raw_log.splitlines())
+
+        if items:
+            log.info("items_collected", count=len(items))
+
+        storage_error: Optional[str] = None
+        try:
+            with self.session_factory() as session:
+                repo = Repository(session)
+                run_obj = repo.get_run(run_id)
+                storage_instance = StorageFactory.create_and_open(run_obj, self.session_factory)
+
+                # Write items to configured storage instance (e.g. Postgres, Filesystem, S3)
+                if items:
+                    for i in range(0, len(items), STORAGE_BATCH_SIZE):
+                        batch = items[i : i + STORAGE_BATCH_SIZE]
+                        storage_instance.write_items(batch)
+
+                # If external storage (filesystem or s3), also mirror items to DB crawl_items table for UI visibility
+                if items and not isinstance(storage_instance, PostgresCrawlStorage):
+                    for i in range(0, len(items), STORAGE_BATCH_SIZE):
+                        batch = items[i : i + STORAGE_BATCH_SIZE]
+                        repo.save_items_batch(run_id, batch)
+
+                # Finalize storage output
+                final_output = storage_instance.finalize()
+
+                # Update CrawlRun with output metadata and final item_count
+                total_items = max(len(items), final_output.item_count)
+                repo.update_run_output(
+                    run_id=run_id,
+                    item_count=total_items,
+                    output_format=final_output.output_format,
+                    output_location=final_output.output_location,
+                    output_size_bytes=final_output.output_size_bytes,
+                )
+                session.commit()
+                log.info(
+                    "storage_finalized",
+                    item_count=total_items,
+                    output_format=final_output.output_format,
+                    output_location=final_output.output_location,
+                    output_size_bytes=final_output.output_size_bytes,
+                )
+        except Exception as e:
+            log.error("storage_persistence_failed", error=str(e), exc_info=True)
+            # If external storage failed, fallback to persisting items directly to DB crawl_items
+            if items:
+                try:
+                    with self.session_factory() as session:
+                        repo = Repository(session)
+                        for i in range(0, len(items), STORAGE_BATCH_SIZE):
+                            batch = items[i : i + STORAGE_BATCH_SIZE]
+                            repo.save_items_batch(run_id, batch)
+                        repo.update_run_output(
+                            run_id=run_id,
+                            item_count=len(items),
+                            output_format="JSONL",
+                            output_location="postgres://crawl_items",
+                            output_size_bytes=None,
+                        )
+                        session.commit()
+                        log.info("db_fallback_items_persisted", count=len(items))
+                except Exception as db_err:
+                    log.error("db_fallback_persist_failed", error=str(db_err), exc_info=True)
+                    storage_error = f"Storage persistence failure: {e}"
+            else:
+                storage_error = f"Storage persistence failure: {e}"
+
+        # 5. Ingest Stats into DB
+        stats = result.stats if result else {}
+        if stats:
+            with self.session_factory() as session:
+                repo = Repository(session)
+                repo.save_or_update_stats(run_id, stats)
+                session.commit()
+                log.info("stats_collected")
+
+        # 6. Determine final run status
+        final_status = RunStatus.FAILED
+        combined_error = result.error
+        if storage_error:
+            combined_error = f"{combined_error or ''}\n{storage_error}".strip()
+
+        if result.is_lost:
+            final_status = RunStatus.LOST
+        elif result.is_cancelled:
+            final_status = RunStatus.CANCELLED
+        elif result.is_timeout:
+            final_status = RunStatus.TIMEOUT
+        elif result.is_startup_failure:
+            final_status = RunStatus.STARTUP_FAILED
+        elif result.exit_code == 0 and not storage_error:
+            final_status = RunStatus.SUCCEEDED
+        else:
+            final_status = RunStatus.FAILED
+
+        # 7. Check if non-deterministic infrastructure failure is retryable
+        is_retried = False
+        if final_status == RunStatus.FAILED and combined_error:
+            err_lower = combined_error.lower()
+            if "pull failed" in err_lower or "daemon unavailable" in err_lower or "cannot connect to the docker daemon" in err_lower:
+                with self.session_factory() as session:
+                    repo = Repository(session)
+                    if repo.retry_run(run_id, error_reason=combined_error):
+                        session.commit()
+                        is_retried = True
+                        log.info("run_retried_due_to_infra_failure", error=combined_error)
+
+        # 8. If not retried, atomically finalize run in DB
+        if not is_retried:
+            with self.session_factory() as session:
+                repo = Repository(session)
+                repo.finalize_run(
+                    run_id=run_id,
+                    final_status=final_status,
+                    exit_code=result.exit_code,
+                    error=combined_error,
+                )
+                session.commit()
+                log.info(
+                    "run_finalized",
+                    status=final_status.value,
+                    exit_code=result.exit_code,
+                    items_count=len(items),
+                )
+                event = RUN_STATUS_EVENT.get(final_status.value, "run_failed")
+                notify_run_event(run_id, event)
+
+        # 9. Run QA asynchronously for successful/failed runs (not cancelled/lost)
+        if final_status in (RunStatus.SUCCEEDED, RunStatus.FAILED) and not is_retried:
+            try:
+                from src.worker.qa_runner import QaRunner
+                qa_runner = QaRunner(self.session_factory)
+                qa_status = qa_runner.run_qa(str(run_id))
+                if qa_status:
+                    log.info("qa_completed", run_id=str(run_id), qa_status=qa_status)
+            except Exception as e:
+                log.warning("qa_runner_failed", run_id=str(run_id), error=str(e))
+
+        # 10. Clean up execution container (preserving image)
+        log.info("container_cleanup_started")
+        try:
+            self.backend.cleanup_run(run_id)
+            log.info("container_cleanup_completed")
+        except Exception as e:
+            log.warning("container_cleanup_failed", error=str(e))
+
+        if is_retried:
+            return RunStatus.QUEUED
+        return final_status
+
+class RunRunner:
+    """High-level runner managing run execution."""
+
+    def __init__(
+        self,
+        execution_backend: ExecutionBackend,
+        storage_provider: LocalStorageProvider,
+        session_factory: Callable,
+    ):
+        self.backend = execution_backend
+        self.storage = storage_provider
+        self.session_factory = session_factory
+
+    def execute_run(self, run_id: uuid.UUID) -> RunStatus:
+        task = RunExecutionTask(
+            run_id=run_id,
+            session_factory=self.session_factory,
+            backend=self.backend,
+            storage_provider=self.storage,
+        )
+        return task.execute()
+
+    def run(self, run_id: uuid.UUID) -> RunStatus:
+        return self.execute_run(run_id)
+
+

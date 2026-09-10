@@ -1,0 +1,38 @@
+"use client"
+
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { RunTable } from "./run-table"
+import type { CrawlRun } from "../types"
+
+const ACTIVE_STATUSES = new Set(["QUEUED", "STARTING", "RUNNING"])
+
+interface RunTableWithPollingProps {
+  runs: CrawlRun[]
+  showProjectColumn?: boolean
+  emptyMessage?: string
+  defaultPageSize?: number
+  pageSizeOptions?: number[]
+  disablePagination?: boolean
+  validatingRunIds?: Set<string>
+  pollIntervalMs?: number
+}
+
+export function RunTableWithPolling({
+  runs,
+  pollIntervalMs = 3000,
+  ...props
+}: RunTableWithPollingProps) {
+  const router = useRouter()
+  const hasActiveRuns = runs.some((r) => ACTIVE_STATUSES.has(r.status))
+
+  useEffect(() => {
+    if (!hasActiveRuns) return
+    const timer = setInterval(() => {
+      router.refresh()
+    }, pollIntervalMs)
+    return () => clearInterval(timer)
+  }, [hasActiveRuns, pollIntervalMs, router])
+
+  return <RunTable runs={runs} {...props} />
+}

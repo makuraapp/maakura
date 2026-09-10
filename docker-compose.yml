@@ -1,0 +1,74 @@
+services:
+  # 1. PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: scrapy-platform-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-platform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-platform}
+      POSTGRES_DB: ${POSTGRES_DB:-platform}
+    # Expose ports if you want to but not necessary for this application
+    # ports:
+    #   - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-platform} -d ${POSTGRES_DB:-platform}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - scrapy-network
+
+  # 2. Next.js Web Control Plane & API
+  web:
+    image: aakashdhakal/platform-web:latest
+    container_name: scrapy-platform-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-platform}:${POSTGRES_PASSWORD:-platform}@postgres:5432/${POSTGRES_DB:-platform}?schema=public&sslmode=disable
+      AUTH_SECRET: ${AUTH_SECRET:-scrapy-platform-secret-key-32-chars-minimum-prod}
+      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      NODE_ENV: production
+    networks:
+      - scrapy-network
+
+  # 3. Python Execution Worker (Docker Engine Orchestration)
+  worker:
+    image: aakashdhakal/platform-worker:latest
+    container_name: scrapy-platform-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      # Mount host Docker socket so worker can spawn isolated spider containers
+      - /var/run/docker.sock:/var/run/docker.sock
+      - worker_data:/app/data
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-platform}:${POSTGRES_PASSWORD:-platform}@scrapy-platform-db:5432/${POSTGRES_DB:-platform}
+      WORKER_ID: ${WORKER_ID:-worker-1}
+      MAX_CONCURRENT_RUNS: ${MAX_CONCURRENT_RUNS:-5}
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-2.0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DOCKER_HOST: unix:///var/run/docker.sock
+      APP_URL: ${APP_URL:-${AUTH_URL:-http://localhost:3000}}
+    networks:
+      - scrapy-network
+
+volumes:
+  postgres_data:
+    driver: local
+  worker_data:
+    driver: local
+
+networks:
+  scrapy-network:
+    driver: bridge

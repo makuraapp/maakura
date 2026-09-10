@@ -1,0 +1,648 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import {
+  Play,
+  Loader2,
+  Layers,
+  Cpu,
+  Shield,
+  Clock,
+  Plus,
+  Trash2,
+  Sliders,
+  HardDrive,
+} from "lucide-react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { createRunAction } from "../actions/run-actions"
+
+export interface RunSpiderDialogProps {
+  projectId: string
+  deployments?: any[]
+  crawlers?: any[]
+  storages?: any[]
+  defaultDeploymentId?: string
+  initialSpiderName?: string
+  defaultSpiderName?: string
+  initialSpiderArgs?: Record<string, any>
+  initialStorageId?: string
+  initialCpuLimit?: string
+  initialMemoryLimit?: string
+  initialTimeoutMinutes?: number
+  initialProxyUrl?: string
+  provider?: string
+  triggerLabel?: string
+  trigger?: React.ReactNode
+  onSuccess?: (runId: string) => void
+}
+
+export function RunSpiderDialog({
+  projectId,
+  deployments: passedDeployments,
+  crawlers: passedCrawlers,
+  storages: passedStorages,
+  defaultDeploymentId,
+  initialSpiderName,
+  defaultSpiderName,
+  initialSpiderArgs,
+  initialStorageId,
+  initialCpuLimit,
+  initialMemoryLimit,
+  initialTimeoutMinutes,
+  initialProxyUrl,
+  provider,
+  triggerLabel,
+  trigger,
+  onSuccess,
+}: RunSpiderDialogProps) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Form State
+  const defaultName = initialSpiderName || defaultSpiderName || ""
+  const [spiderName, setSpiderName] = useState(defaultName)
+  const [deploymentId, setDeploymentId] = useState(defaultDeploymentId || "")
+  const [storageId, setStorageId] = useState(initialStorageId || "")
+  const [cpuLimit, setCpuLimit] = useState(initialCpuLimit || "1.0")
+  const [memoryLimit, setMemoryLimit] = useState(initialMemoryLimit || "512m")
+  const [timeoutMinutes, setTimeoutMinutes] = useState<string>(
+    initialTimeoutMinutes ? String(initialTimeoutMinutes) : "30"
+  )
+
+  // Arguments state
+  const [argsMode, setArgsMode] = useState<"kv" | "json">("kv")
+  const [argPairs, setArgPairs] = useState<{ key: string; value: string }[]>([])
+  const [rawArgsJson, setRawArgsJson] = useState("")
+
+  // Proxy state
+  const [useProxy, setUseProxy] = useState(Boolean(initialProxyUrl))
+  const [proxyUrl, setProxyUrl] = useState(initialProxyUrl || "")
+
+  // Project data
+  const [isZyte, setIsZyte] = useState(provider === "zyte")
+  const [deployments, setDeployments] = useState<any[]>(passedDeployments || [])
+  const [crawlers, setCrawlers] = useState<any[]>(passedCrawlers || [])
+  const [storages, setStorages] = useState<any[]>(passedStorages || [])
+
+  // Determine effective spider name — auto-select first when only 1 spider, or when explicitly provided
+  const effectiveSpiderName =
+    defaultName || (crawlers.length === 1 ? crawlers[0].spiderName : "")
+
+  // Filter deployments by selected spider
+  const selectedCrawler = crawlers.find((c) => c.spiderName === spiderName)
+  const filteredDeployments = spiderName && selectedCrawler
+    ? deployments.filter((d) => !d.crawlerId || d.crawlerId === selectedCrawler.id)
+    : deployments
+
+  // Auto-select latest deployment when spider changes
+  useEffect(() => {
+    if (filteredDeployments.length === 0) return
+    const currentValid = filteredDeployments.find((d) => d.id === deploymentId)
+    if (!currentValid || !deploymentId) {
+      const latest = filteredDeployments.find((d: any) => d.isLatest || d.status === "READY") || filteredDeployments[0]
+      if (latest) setDeploymentId(latest.id)
+    }
+  }, [spiderName, filteredDeployments])
+
+  // Load project metadata when dialog opens if not passed
+  useEffect(() => {
+    if (!open || !projectId) return
+
+    setError(null)
+    // Auto-select first spider if none selected and crawlers are available
+    if (crawlers.length > 0 && !spiderName) {
+      setSpiderName(crawlers[0].spiderName)
+    } else if (effectiveSpiderName && !spiderName) {
+      setSpiderName(effectiveSpiderName)
+    }
+
+    if (storages.length > 0 && !storageId) {
+      const def = storages.find((st: any) => st.isDefault) || storages[0]
+      if (def) setStorageId(def.id)
+    }
+
+    // Prefill initial args if provided
+    if (initialSpiderArgs && Object.keys(initialSpiderArgs).length > 0) {
+      const pairs = Object.entries(initialSpiderArgs).map(([k, v]) => ({
+        key: k,
+        value: typeof v === "string" ? v : JSON.stringify(v),
+      }))
+      setArgPairs(pairs)
+      setRawArgsJson(JSON.stringify(initialSpiderArgs, null, 2))
+    } else if (argPairs.length === 0) {
+      setArgPairs([{ key: "", value: "" }])
+    }
+
+    async function loadMeta() {
+      try {
+        const promises: Promise<any>[] = [fetch(`/api/projects/${projectId}`)]
+        if (!passedDeployments) promises.push(fetch(`/api/projects/${projectId}/deployments`))
+        if (!passedStorages) promises.push(fetch(`/api/projects/${projectId}/storages`))
+        if (!passedCrawlers) promises.push(fetch(`/api/projects/${projectId}/spiders`))
+
+        const results = await Promise.all(promises)
+        const projRes = results[0]
+
+        if (projRes.ok) {
+          const p = await projRes.json()
+          const data = p.data || p
+          if (data.provider === "zyte" || Boolean(data.zyte_project_id)) {
+            setIsZyte(true)
+          }
+        }
+
+        let idx = 1
+        if (!passedDeployments && results[idx]) {
+          const d = await results[idx].json()
+          const list = (d.data?.deployments || d.deployments || d.data || []) as any[]
+          setDeployments(list)
+          if (list.length > 0 && !deploymentId) {
+            const latest = list.find((item: any) => item.isLatest || item.status === "READY") || list[0]
+            setDeploymentId(latest.id)
+          }
+          idx++
+        }
+
+        if (!passedStorages && results[idx]) {
+          const s = await results[idx].json()
+          const sList = (s.data?.storages || s.storages || s.data || []) as any[]
+          setStorages(sList)
+          if (sList.length > 0 && !storageId) {
+            const def = sList.find((st: any) => st.isDefault) || sList[0]
+            setStorageId(def.id)
+          }
+          idx++
+        }
+
+        if (!passedCrawlers && results[idx]) {
+          const cRes = await results[idx].json()
+          const cList = (cRes.data?.crawlers || cRes.crawlers || cRes.data || []) as any[]
+          setCrawlers(cList)
+          // Auto-select first spider if none selected
+          if (cList.length > 0 && !spiderName) {
+            setSpiderName(cList[0].spiderName)
+          }
+        }
+      } catch (e: any) {
+        console.error("Failed to load project metadata:", e)
+      }
+    }
+
+    loadMeta()
+  }, [open, projectId, effectiveSpiderName])
+
+  const addArgPair = () => setArgPairs([...argPairs, { key: "", value: "" }])
+  const removeArgPair = (index: number) => setArgPairs(argPairs.filter((_, i) => i !== index))
+  const updateArgPair = (index: number, field: "key" | "value", val: string) => {
+    const next = [...argPairs]
+    next[index][field] = val
+    setArgPairs(next)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!spiderName.trim()) {
+      setError("Please select or enter a spider name.")
+      return
+    }
+
+    // Build final arguments object
+    let finalArgs: Record<string, any> = {}
+    if (argsMode === "kv") {
+      for (const pair of argPairs) {
+        if (pair.key.trim()) {
+          finalArgs[pair.key.trim()] = pair.value
+        }
+      }
+    } else {
+      if (rawArgsJson.trim()) {
+        try {
+          finalArgs = JSON.parse(rawArgsJson)
+        } catch {
+          setError("Invalid JSON format in Spider Arguments.")
+          return
+        }
+      }
+    }
+
+    const cpu = cpuLimit ? parseFloat(cpuLimit) : undefined
+    const timeoutSec = timeoutMinutes ? parseInt(timeoutMinutes, 10) * 60 : undefined
+    const isZyteDeployment = isZyte || !deploymentId || deploymentId.startsWith("zyte") || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deploymentId)
+
+    setLoading(true)
+    setError(null)
+
+    try {
+      const res = await createRunAction({
+        projectId,
+        spiderName: spiderName.trim(),
+        deploymentId: isZyteDeployment ? undefined : deploymentId || undefined,
+        storageId: storageId || undefined,
+        spiderArgs: finalArgs,
+        cpuLimit: cpu,
+        memoryLimit: memoryLimit.trim() || undefined,
+        timeoutSeconds: timeoutSec,
+        proxyUrl: useProxy && proxyUrl.trim() ? proxyUrl.trim() : undefined,
+      })
+
+      if (res.success && res.data?.id) {
+        toast.success(`Crawl run queued for "${spiderName}"!`)
+        setOpen(false)
+        if (onSuccess) {
+          onSuccess(res.data.id)
+        } else {
+          router.push(`/runs/${res.data.id}`)
+        }
+      } else {
+        setError(res.error || "Failed to trigger run")
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to trigger run")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          trigger ? (
+            (trigger as any)
+          ) : (
+            <Button size="sm" className="gap-1.5 font-semibold cursor-pointer">
+              <Play className="size-3.5 fill-current" />
+              <span>{triggerLabel || "Run Spider"}</span>
+            </Button>
+          )
+        }
+      />
+      <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
+        <form onSubmit={handleSubmit}>
+          <DialogHeader className="space-y-1 pb-1">
+            <div className="flex items-center gap-2">
+              <Play className="size-4 text-primary shrink-0" />
+              <DialogTitle className="text-base font-semibold">Run Crawler</DialogTitle>
+            </div>
+            <DialogDescription className="text-xs">
+              Start a new spider crawl execution job with custom arguments, resources, and storage.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 py-3.5">
+            {error && (
+              <div className="p-3.5 text-xs rounded-md bg-destructive/10 text-destructive border border-destructive/20 font-medium">
+                {error}
+              </div>
+            )}
+
+            {/* Target Spider */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-foreground block">
+                Target Spider
+              </label>
+              {initialSpiderName ? (
+                // Explicitly pinned spider (from spider detail page) — read-only
+                <div className="flex items-center justify-between p-2.5 rounded-md border border-border bg-muted/30 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-foreground">
+                      {spiderName}
+                    </span>
+                    <Badge variant="info" className="text-xs px-1.5 py-0">
+                      Selected
+                    </Badge>
+                  </div>
+                </div>
+              ) : crawlers.length > 0 ? (
+                <Select value={spiderName} onValueChange={(val: any) => setSpiderName(val || "")}>
+                  <SelectTrigger className="font-mono text-xs h-9">
+                    <SelectValue placeholder="Select a spider..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {crawlers.map((c) => (
+                      <SelectItem key={c.id} value={c.spiderName} className="font-mono text-xs">
+                        {c.name} ({c.spiderName})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id="spider-name"
+                  placeholder="e.g. quotes, products, bbc"
+                  value={spiderName}
+                  onChange={(e) => setSpiderName(e.target.value)}
+                  disabled={loading}
+                  className="font-mono text-xs h-9"
+                  required
+                />
+              )}
+            </div>
+
+            {/* Execution Target: Zyte info or Local Docker Select */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Layers className="size-3.5 text-muted-foreground" />
+                <span>Execution Target</span>
+              </label>
+              {isZyte ? (
+                <div className="p-2.5 text-xs rounded-md border border-border bg-muted/30 text-foreground flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">Zyte Scrapy Cloud</span>
+                      <Badge variant="info" className="text-xs px-1.5 py-0">
+                        Latest Deployment
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-mono">
+                      Executes on Zyte Cloud infrastructure.
+                    </p>
+                  </div>
+                </div>
+              ) : filteredDeployments.length === 0 ? (
+                <div className="p-2.5 text-xs rounded-md border border-destructive/20 bg-destructive/5 text-destructive">
+                  No deployments available for this spider. Please deploy a crawler first.
+                </div>
+              ) : (
+                <Select value={deploymentId} onValueChange={(val: any) => setDeploymentId(val || "")}>
+                  <SelectTrigger className="font-mono text-xs">
+                    <SelectValue placeholder="Select Docker image...">
+                      {(value: any) => {
+                        const d = filteredDeployments.find((dep) => dep.id === value)
+                        if (!d) return "Select Docker image..."
+                        const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
+                        return (
+                          `${d.version || "v-latest"}` +
+                          (commitShort ? ` (${commitShort})` : "") +
+                          (d.isLatest ? " · Latest" : "")
+                        )
+                      }}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredDeployments.map((d) => {
+                      const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
+                      const itemLabel =
+                        `${d.version || "v-latest"}` +
+                        (commitShort ? ` (${commitShort})` : "") +
+                        (d.isLatest ? " · Latest" : "")
+                      return (
+                        <SelectItem
+                          key={d.id}
+                          value={d.id}
+                          className="font-mono text-xs"
+                        >
+                          {itemLabel}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            {/* Storage Destination Selector (if configured) */}
+            {storages.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <HardDrive className="size-3.5 text-muted-foreground" />
+                  <span>Output Storage Destination</span>
+                </label>
+                <Select value={storageId} onValueChange={(val: any) => setStorageId(val || "")}>
+                  <SelectTrigger className="text-xs">
+                    <SelectValue placeholder="Select storage destination...">
+                      {(value: any) => {
+                        const s = storages.find((st) => st.id === value)
+                        if (!s) return "Select storage destination..."
+                        return `${s.name} (${s.type.toUpperCase()})${s.isDefault ? " — Default" : ""}`
+                      }}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {storages.map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                        {s.name} ({s.type.toUpperCase()}) {s.isDefault ? "— Default" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* Advanced Settings in a Collapsible Container to reduce clutter */}
+            <details className="group rounded-md border border-border/70 bg-muted/20 p-3 text-xs transition-colors">
+              <summary className="font-semibold text-foreground cursor-pointer flex items-center justify-between list-none select-none">
+                <span className="flex items-center gap-1.5">
+                  <Sliders className="size-3.5 text-primary" />
+                  <span>Advanced Settings (Arguments, Limits & Proxy)</span>
+                </span>
+                <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">
+                  ▼
+                </span>
+              </summary>
+
+              <div className="space-y-3.5 pt-3 mt-2 border-t border-border/50">
+                {/* Spider Arguments */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-foreground">
+                      Spider Arguments (-a key=value)
+                    </label>
+                    <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-md text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setArgsMode("kv")}
+                        className={`px-2 py-0.5 rounded cursor-pointer ${argsMode === "kv" ? "bg-card font-semibold shadow-xs" : "text-muted-foreground"
+                          }`}
+                      >
+                        Form
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArgsMode("json")}
+                        className={`px-2 py-0.5 rounded cursor-pointer ${argsMode === "json" ? "bg-card font-semibold shadow-xs" : "text-muted-foreground"
+                          }`}
+                      >
+                        JSON
+                      </button>
+                    </div>
+                  </div>
+
+                  {argsMode === "kv" ? (
+                    <div className="space-y-2">
+                      {argPairs.map((pair, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <Input
+                            placeholder="key"
+                            value={pair.key}
+                            onChange={(e) => updateArgPair(idx, "key", e.target.value)}
+                            className="font-mono text-xs flex-1 h-8"
+                          />
+                          <Input
+                            placeholder="value"
+                            value={pair.value}
+                            onChange={(e) => updateArgPair(idx, "value", e.target.value)}
+                            className="font-mono text-xs flex-1 h-8"
+                          />
+                          {argPairs.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => removeArgPair(idx)}
+                              className="text-muted-foreground hover:text-destructive cursor-pointer h-8 w-8"
+                            >
+                              <Trash2 className="size-3" />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={addArgPair}
+                        className="gap-1 text-xs text-muted-foreground cursor-pointer"
+                      >
+                        <Plus className="size-3" />
+                        <span>Add Argument</span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <textarea
+                      value={rawArgsJson}
+                      onChange={(e) => setRawArgsJson(e.target.value)}
+                      placeholder='{"category": "books", "start_page": 1}'
+                      rows={3}
+                      className="w-full p-2 text-xs font-mono rounded-md border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  )}
+                </div>
+
+                {/* Container Limits */}
+                <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-border/40">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                      <Cpu className="size-2.5" />
+                      <span>CPU Limit</span>
+                    </label>
+                    <Input
+                      value={cpuLimit}
+                      onChange={(e) => setCpuLimit(e.target.value)}
+                      placeholder="1.0"
+                      className="font-mono text-xs h-8"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                      <Layers className="size-2.5" />
+                      <span>Memory</span>
+                    </label>
+                    <Input
+                      value={memoryLimit}
+                      onChange={(e) => setMemoryLimit(e.target.value)}
+                      placeholder="512m"
+                      className="font-mono text-xs h-8"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                      <Clock className="size-2.5" />
+                      <span>Timeout (min)</span>
+                    </label>
+                    <Input
+                      type="number"
+                      value={timeoutMinutes}
+                      onChange={(e) => setTimeoutMinutes(e.target.value)}
+                      placeholder="30"
+                      className="font-mono text-xs h-8"
+                    />
+                  </div>
+                </div>
+
+                {/* Optional Proxy */}
+                <div className="space-y-2 pt-2 border-t border-border/40">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="dialog-use-proxy"
+                      className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer select-none"
+                    >
+                      <Shield className="size-3 text-muted-foreground" />
+                      <span>Custom Proxy (Optional)</span>
+                    </label>
+                    <Switch
+                      id="dialog-use-proxy"
+                      checked={useProxy}
+                      onCheckedChange={setUseProxy}
+                      size="sm"
+                    />
+                  </div>
+                  {useProxy && (
+                    <Input
+                      value={proxyUrl}
+                      onChange={(e) => setProxyUrl(e.target.value)}
+                      placeholder="http://user:pass@proxy.example.com:8080"
+                      className="font-mono text-xs h-8"
+                    />
+                  )}
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setOpen(false)}
+              disabled={loading}
+              className="cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={loading || !spiderName.trim()}
+              className="gap-1.5 font-semibold cursor-pointer"
+            >
+              {loading ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Play className="size-3.5 fill-current" />
+              )}
+              <span>Start Crawl Run</span>
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

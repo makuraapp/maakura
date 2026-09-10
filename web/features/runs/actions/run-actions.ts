@@ -1,0 +1,421 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { db } from "@/lib/prisma"
+import { requireActionPermission } from "@/lib/action-auth"
+import { Permissions } from "@/lib/rbac"
+import { runSpiderSchema } from "../schemas/run-schema"
+import type { CreateRunInput } from "../types"
+import { ZyteScrapyCloudClient } from "@/lib/zyte/client"
+import { getRunById } from "../queries/get-runs"
+import { notifyRunEvent } from "@/lib/notifications/dispatcher"
+
+export async function createRunAction(input: CreateRunInput) {
+  try {
+    const { error } = await requireActionPermission(Permissions.RUN_CREATE, input.projectId)
+    if (error) return { success: false, error }
+
+    const validated = runSpiderSchema.parse({
+      projectId: input.projectId,
+      deploymentId: input.deploymentId,
+      storageId: input.storageId || undefined,
+      outputFormat: input.outputFormat || undefined,
+      spiderName: input.spiderName,
+      spiderArgs: input.spiderArgs || {},
+      cpuLimit: input.cpuLimit,
+      memoryLimit: input.memoryLimit,
+      timeoutSeconds: input.timeoutSeconds,
+      proxyUrl: input.proxyUrl || undefined,
+    })
+
+    // 1. Fetch project info to check provider (Docker vs Zyte Cloud)
+    const projRows = await db.sql<{
+      id: string
+      name: string
+      provider: string
+      zyte_project_id: string | null
+      default_storage_id: string | null
+    }>`
+      SELECT id, name, provider, zyte_project_id, default_storage_id
+      FROM projects
+      WHERE id = ${validated.projectId}::uuid
+      LIMIT 1
+    `
+
+    if (projRows.length === 0) {
+      return { success: false, error: "Project not found" }
+    }
+
+    const project = projRows[0]
+    const resourceLimits: Record<string, any> = {}
+    if (validated.cpuLimit) resourceLimits.cpu = validated.cpuLimit
+    if (validated.memoryLimit) resourceLimits.memory = validated.memoryLimit
+
+    const proxyConfig = validated.proxyUrl
+      ? { enabled: true, url: validated.proxyUrl }
+      : null
+
+    let targetStorageId = validated.storageId || project.default_storage_id || null
+    let outputFormat = validated.outputFormat || "JSONL"
+
+    if (targetStorageId) {
+      const storageRows = await db.sql<{ config: any }>`
+        SELECT config FROM storages WHERE id = ${targetStorageId}::uuid LIMIT 1
+      `
+      if (storageRows.length > 0) {
+        const cfg = typeof storageRows[0].config === "string" ? JSON.parse(storageRows[0].config) : storageRows[0].config || {}
+        if (cfg.format) outputFormat = cfg.format
+      }
+    }
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const safeScheduleId = (validated.scheduleId && uuidRegex.test(validated.scheduleId)) ? validated.scheduleId : null
+    const safeStorageId = (targetStorageId && uuidRegex.test(targetStorageId)) ? targetStorageId : null
+
+    // 2. Handle Zyte Scrapy Cloud Run
+    if (project.provider === "zyte") {
+      if (!project.zyte_project_id) {
+        return {
+          success: false,
+          error: "Zyte Project ID is not configured on this project. Please configure it in project settings.",
+        }
+      }
+
+      // Schedule job directly on Zyte Scrapy Cloud (always uses latest deployment on Zyte)
+      const scheduleRes = await ZyteScrapyCloudClient.scheduleRun({
+        projectId: project.zyte_project_id,
+        spiderName: validated.spiderName,
+        spiderArgs: validated.spiderArgs,
+      })
+
+      const jobId = scheduleRes.jobId
+      const id = crypto.randomUUID()
+
+      const inserted = await db.sql<{ id: string; spider_name: string; status: string }>`
+        INSERT INTO crawl_runs (
+          id,
+          project_id,
+          deployment_id,
+          storage_id,
+          schedule_id,
+          trigger_type,
+          provider,
+          external_job_id,
+          spider_name,
+          status,
+          container_id,
+          started_at,
+          retry_count,
+          max_retries,
+          resource_limits,
+          proxy_config,
+          spider_args,
+          timeout_seconds,
+          output_format,
+          item_count,
+          created_at,
+          updated_at
+        )
+        VALUES (
+          ${id}::uuid,
+          ${validated.projectId}::uuid,
+          NULL,
+          ${safeStorageId}::uuid,
+          ${safeScheduleId}::uuid,
+          ${validated.triggerType || "MANUAL"},
+          'zyte',
+          ${jobId},
+          ${validated.spiderName},
+          'RUNNING',
+          ${jobId},
+          NOW(),
+          0,
+          3,
+          ${JSON.stringify(resourceLimits)}::jsonb,
+          ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
+          ${JSON.stringify(validated.spiderArgs)}::jsonb,
+          ${validated.timeoutSeconds ?? null},
+          ${outputFormat},
+          0,
+          NOW(),
+          NOW()
+        )
+        RETURNING id, spider_name, status
+      `
+
+      try {
+        revalidatePath("/runs")
+        revalidatePath(`/projects/${validated.projectId}`)
+        revalidatePath("/")
+      } catch {}
+
+      notifyRunEvent(inserted[0].id, "run_started").catch((err) =>
+        console.error(`[Notification] Failed to dispatch run_started for Zyte run ${inserted[0].id}:`, err)
+      )
+
+      return { success: true, runId: inserted[0].id, data: inserted[0] }
+    }
+
+    // 3. Handle Local Docker Execution Run
+    let targetDeploymentId = (validated.deploymentId && uuidRegex.test(validated.deploymentId)) ? validated.deploymentId : null
+    if (!targetDeploymentId) {
+      const depRows = (await db.sql`
+        SELECT d.id 
+        FROM deployments d
+        LEFT JOIN crawlers c ON c.id = d.crawler_id
+        WHERE d.project_id = ${validated.projectId}::uuid 
+          AND d.status = 'READY'
+          AND (c.spider_name = ${validated.spiderName} OR d.crawler_id IS NULL)
+        ORDER BY d.created_at DESC 
+        LIMIT 1
+      `) as any[]
+
+      if (depRows.length === 0) {
+        return {
+          success: false,
+          error: `No READY deployment found for spider "${validated.spiderName}". Please wait for the build to complete or deploy your crawler first.`,
+        }
+      }
+      targetDeploymentId = depRows[0].id
+    }
+
+    const id = crypto.randomUUID()
+    const inserted = await db.sql<{ id: string; spider_name: string; status: string }>`
+      INSERT INTO crawl_runs (
+        id,
+        project_id,
+        deployment_id,
+        storage_id,
+        schedule_id,
+        trigger_type,
+        provider,
+        spider_name,
+        status,
+        retry_count,
+        max_retries,
+        resource_limits,
+        proxy_config,
+        spider_args,
+        timeout_seconds,
+        output_format,
+        item_count,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ${id}::uuid,
+        ${validated.projectId}::uuid,
+        ${targetDeploymentId}::uuid,
+        ${targetStorageId}::uuid,
+        ${validated.scheduleId || null}::uuid,
+        ${validated.triggerType || "MANUAL"},
+        'docker',
+        ${validated.spiderName},
+        'QUEUED',
+        0,
+        3,
+        ${JSON.stringify(resourceLimits)}::jsonb,
+        ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
+        ${JSON.stringify(validated.spiderArgs)}::jsonb,
+        ${validated.timeoutSeconds ?? null},
+        ${outputFormat},
+        0,
+        NOW(),
+        NOW()
+      )
+      RETURNING id, spider_name, status
+    `
+
+    try {
+      revalidatePath("/runs")
+      revalidatePath(`/projects/${validated.projectId}`)
+      revalidatePath("/")
+    } catch {}
+
+    return { success: true, runId: inserted[0].id, data: inserted[0] }
+  } catch (err: any) {
+    console.error("createRunAction error:", err)
+    return { success: false, error: err.message || "Failed to create crawl run" }
+  }
+}
+
+export async function cancelRunAction(runId: string) {
+  try {
+    const decodedId = decodeURIComponent(runId)
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decodedId)
+
+    if (isUuid) {
+      const runRows = await db.sql<{
+        id: string
+        project_id: string
+        provider: string
+        external_job_id: string | null
+        zyte_project_id: string | null
+      }>`
+        SELECT r.id, r.project_id, r.provider, r.external_job_id, p.zyte_project_id
+        FROM crawl_runs r
+        JOIN projects p ON p.id = r.project_id
+        WHERE r.id = ${decodedId}::uuid
+        LIMIT 1
+      `
+
+      if (runRows.length === 0) {
+        return { success: false, error: "Run not found" }
+      }
+
+      const { error } = await requireActionPermission(Permissions.RUN_STOP, runRows[0].project_id)
+      if (error) return { success: false, error }
+
+      if (runRows[0].provider === "zyte" && runRows[0].external_job_id && runRows[0].zyte_project_id) {
+        try {
+          await ZyteScrapyCloudClient.stopJob(runRows[0].zyte_project_id, runRows[0].external_job_id)
+        } catch (err: any) {
+          console.warn(`Failed to stop Zyte job ${runRows[0].external_job_id}:`, err)
+        }
+      }
+
+      await db.sql<{ id: string; status: string }>`
+        UPDATE crawl_runs
+        SET
+          status = 'CANCELLED',
+          finished_at = NOW(),
+          updated_at = NOW()
+        WHERE id = ${decodedId}::uuid
+          AND status IN ('QUEUED', 'STARTING', 'RUNNING')
+      `
+    } else {
+      // Direct Zyte Job key (e.g. 876180/2/1)
+      const zyteProjId = decodedId.split("/")[0]
+      try {
+        await ZyteScrapyCloudClient.stopJob(zyteProjId, decodedId)
+      } catch (err: any) {
+        console.warn(`Failed to stop direct Zyte job ${decodedId}:`, err)
+      }
+    }
+
+    try {
+      revalidatePath(`/runs/${decodedId}`)
+      revalidatePath("/runs")
+    } catch {}
+    return { success: true }
+  } catch (err: any) {
+    console.error("cancelRunAction error:", err)
+    return { success: false, error: err.message || "Failed to cancel run" }
+  }
+}
+
+export async function rerunAction(runId: string) {
+  try {
+    const decodedId = decodeURIComponent(runId)
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decodedId)
+
+    if (isUuid) {
+      const existing = await db.sql<{
+        project_id: string
+        deployment_id: string
+        storage_id: string | null
+        provider: string
+        spider_name: string
+        resource_limits: any
+        proxy_config: any
+        spider_args: any
+        timeout_seconds: number | null
+        output_format: string | null
+      }>`
+        SELECT
+          project_id,
+          deployment_id,
+          storage_id,
+          provider,
+          spider_name,
+          resource_limits,
+          proxy_config,
+          spider_args,
+          timeout_seconds,
+          output_format
+        FROM crawl_runs
+        WHERE id = ${decodedId}::uuid
+        LIMIT 1
+      `
+
+      if (existing.length > 0) {
+        const prev = existing[0]
+        const { error } = await requireActionPermission(Permissions.RUN_RETRY, prev.project_id)
+        if (error) return { success: false, error }
+
+        const id = crypto.randomUUID()
+
+        const inserted = await db.sql<{ id: string }>`
+          INSERT INTO crawl_runs (
+            id,
+            project_id,
+            deployment_id,
+            storage_id,
+            trigger_type,
+            provider,
+            spider_name,
+            status,
+            retry_count,
+            max_retries,
+            resource_limits,
+            proxy_config,
+            spider_args,
+            timeout_seconds,
+            output_format,
+            item_count,
+            created_at,
+            updated_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${prev.project_id}::uuid,
+            ${prev.deployment_id}::uuid,
+            ${prev.storage_id}::uuid,
+            'MANUAL',
+            ${prev.provider || 'docker'},
+            ${prev.spider_name},
+            'QUEUED',
+            0,
+            3,
+            ${typeof prev.resource_limits === "string" ? prev.resource_limits : JSON.stringify(prev.resource_limits || {})}::jsonb,
+            ${prev.proxy_config ? (typeof prev.proxy_config === "string" ? prev.proxy_config : JSON.stringify(prev.proxy_config)) : null}::jsonb,
+            ${typeof prev.spider_args === "string" ? prev.spider_args : JSON.stringify(prev.spider_args || {})}::jsonb,
+            ${prev.timeout_seconds || null},
+            ${prev.output_format || "JSONL"},
+            0,
+            NOW(),
+            NOW()
+          )
+          RETURNING id
+        `
+
+        try {
+          revalidatePath("/runs")
+          revalidatePath(`/projects/${prev.project_id}`)
+          revalidatePath("/")
+        } catch {}
+
+        return { success: true, data: { id: inserted[0].id } }
+      }
+    }
+
+    // Direct Zyte rerun or fallback via getRunById
+    const run = await getRunById(decodedId)
+    if (run) {
+      const res = await createRunAction({
+        projectId: run.projectId,
+        spiderName: run.spiderName,
+        spiderArgs: run.spiderArgs,
+      })
+      if (res.success && res.data) {
+        return { success: true, data: { id: res.data.id } }
+      }
+      return { success: false, error: res.error || "Failed to rerun crawl" }
+    }
+
+    return { success: false, error: "Run not found" }
+  } catch (err: any) {
+    console.error("rerunAction error:", err)
+    return { success: false, error: err.message || "Failed to re-run crawl" }
+  }
+}

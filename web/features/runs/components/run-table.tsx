@@ -1,0 +1,336 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { PlayCircle, Search, ChevronLeft, ChevronRight, MoreHorizontal, Eye, ShieldCheck, RotateCcw } from "lucide-react";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { QaStatusBadge } from "@/features/qa/components/qa-status-badge";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { formatDuration, truncateId } from "@/lib/utils";
+import { RelativeTime } from "@/components/shared/relative-time";
+import { tableShell } from "@/lib/ui-classes";
+import type { CrawlRun } from "../types";
+
+interface RunTableProps {
+	runs: CrawlRun[];
+	showProjectColumn?: boolean;
+	emptyMessage?: string;
+	defaultPageSize?: number;
+	pageSizeOptions?: number[];
+	disablePagination?: boolean;
+	validatingRunIds?: Set<string>;
+}
+
+export function RunTable({
+	runs,
+	showProjectColumn = true,
+	emptyMessage = "No crawl runs found matching criteria",
+	defaultPageSize = 10,
+	pageSizeOptions,
+	disablePagination = false,
+	validatingRunIds: validatingRunIdsProp,
+}: RunTableProps) {
+	const router = useRouter();
+	const [search, setSearch] = useState("");
+	const [statusFilter, setStatusFilter] = useState("ALL");
+	const [pageSize, setPageSize] = useState(defaultPageSize);
+	const [page, setPage] = useState(1);
+	const [localValidating, setLocalValidating] = useState<Set<string>>(new Set());
+	const [localQaStatus, setLocalQaStatus] = useState<Record<string, string>>({});
+
+	const validatingRunIds = validatingRunIdsProp
+		? new Set([...validatingRunIdsProp, ...localValidating])
+		: localValidating;
+
+	const filtered = runs.filter((run) => {
+		const matchesSearch =
+			!search ||
+			run.spiderName.toLowerCase().includes(search.toLowerCase()) ||
+			run.id.toLowerCase().includes(search.toLowerCase()) ||
+			(run.projectName &&
+				run.projectName.toLowerCase().includes(search.toLowerCase()));
+
+		const matchesStatus = statusFilter === "ALL" || run.status === statusFilter;
+
+		return matchesSearch && matchesStatus;
+	});
+
+	const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+	const safePage = Math.min(page, totalPages);
+	const start = (safePage - 1) * pageSize;
+	const pagedRuns = filtered.slice(start, start + pageSize);
+
+	const handleRunQa = async (e: React.MouseEvent, runId: string) => {
+		e.stopPropagation();
+		setLocalValidating((prev) => new Set([...prev, runId]));
+		try {
+			const { rerunQaAction } = await import("@/features/qa/actions/qa-actions");
+			const res = await rerunQaAction(runId);
+			if (res.success) {
+				setLocalQaStatus((prev) => ({ ...prev, [runId]: res.data?.status ?? "PENDING" }));
+			}
+		} finally {
+			setLocalValidating((prev) => {
+				const next = new Set(prev);
+				next.delete(runId);
+				return next;
+			});
+		}
+	};
+
+	return (
+		<div className="space-y-4 w-full">
+			{/* Search & Filter Bar */}
+			<div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
+				<div className="relative w-full sm:w-80">
+					<Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+					<Input
+						placeholder="Filter by spider or ID..."
+						value={search}
+						onChange={(e) => {
+							setSearch(e.target.value);
+							setPage(1);
+						}}
+						className="pl-9 text-xs sm:text-xs h-9 font-mono"
+					/>
+				</div>
+
+				<div className="flex items-center gap-2 w-full sm:w-auto">
+					<Select
+						value={statusFilter}
+						onValueChange={(val: string) => {
+							setStatusFilter(val || "ALL");
+							setPage(1);
+						}}>
+						<SelectTrigger className="text-xs h-9 w-44">
+							<SelectValue placeholder="All Statuses" />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="ALL">All Statuses</SelectItem>
+							<SelectItem value="QUEUED">Queued</SelectItem>
+							<SelectItem value="STARTING">Starting</SelectItem>
+							<SelectItem value="RUNNING">Running</SelectItem>
+							<SelectItem value="SUCCEEDED">Succeeded</SelectItem>
+							<SelectItem value="FAILED">Failed</SelectItem>
+							<SelectItem value="CANCELLED">Cancelled</SelectItem>
+							<SelectItem value="TIMEOUT">Timeout</SelectItem>
+							<SelectItem value="LOST">Lost</SelectItem>
+							<SelectItem value="STARTUP_FAILED">Startup Failed</SelectItem>
+						</SelectContent>
+					</Select>
+				</div>
+			</div>
+
+			{filtered.length === 0 ?
+				<EmptyState
+					icon={PlayCircle}
+					title="No crawl runs found"
+					description={emptyMessage}
+				/>
+			:	<div className={`${tableShell} w-full`}>
+					<div className="overflow-x-auto w-full">
+						<table className="w-full text-xs text-left">
+							<thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
+								<tr>
+									<th className="px-4 py-3">Status</th>
+									<th className="px-4 py-3">QA</th>
+									<th className="px-4 py-3">Spider</th>
+									{showProjectColumn && <th className="px-4 py-3">Project</th>}
+									<th className="px-4 py-3">Deployment</th>
+									<th className="px-4 py-3">Started</th>
+									<th className="px-4 py-3">Duration</th>
+									<th className="px-4 py-3">Items</th>
+									<th className="px-4 py-3 w-10"></th>
+								</tr>
+							</thead>
+							<tbody className="divide-y divide-border/60">
+								{pagedRuns.map((run) => (
+									<tr
+										key={run.id}
+										className="hover:bg-muted/20 transition-colors group cursor-pointer"
+										onClick={() => {
+											router.push(`/runs/${run.id}`);
+										}}>
+										<td className="px-4 py-3">
+											<StatusBadge status={run.status} size="sm" />
+										</td>
+										<td className="px-4 py-3">
+											{validatingRunIds?.has(run.id) ? (
+												<Badge variant="info" className="text-[10px] px-1.5 py-0 animate-pulse">
+													Validating
+												</Badge>
+											) : (
+												<QaStatusBadge status={(localQaStatus[run.id] ?? run.qaStatus) as any} size="sm" />
+											)}
+										</td>
+										<td className="px-4 py-3 font-mono font-medium text-foreground">
+											<div className="flex items-center gap-1.5">
+												<span className="font-semibold text-foreground group-hover:text-accent">
+													{run.spiderName}
+												</span>
+												{run.triggerType === "SCHEDULE" && (
+													<Badge
+														variant="info"
+														className="text-xs px-1 py-0 font-mono"
+														title="Triggered by Crawl Schedule">
+														Scheduled
+													</Badge>
+												)}
+											</div>
+										</td>
+										{showProjectColumn && (
+											<td className="px-4 py-3 text-foreground font-medium">
+												<Link
+													href={`/projects/${run.projectId}`}
+													onClick={(e) => e.stopPropagation()}
+													className="hover:underline hover:text-accent">
+													{run.projectName || truncateId(run.projectId, 8)}
+												</Link>
+											</td>
+										)}
+										<td className="px-4 py-3 font-mono text-muted-foreground">
+											<span
+												className="truncate max-w-[160px] inline-block"
+												title={run.deploymentImage}>
+												{run.deploymentImage || "N/A"}
+											</span>
+										</td>
+										<td className="px-4 py-3 text-muted-foreground">
+											<RelativeTime date={run.startedAt} fallback="Pending" />
+										</td>
+										<td className="px-4 py-3 font-mono text-muted-foreground">
+											{formatDuration(run.startedAt, run.finishedAt)}
+										</td>
+										<td className="px-4 py-3 font-mono font-bold text-foreground">
+											{run.itemsCount ?? 0}
+										</td>
+										<td className="px-2 py-3">
+											<DropdownMenu>
+												<DropdownMenuTrigger
+													render={
+														<button
+															type="button"
+															onClick={(e) => e.stopPropagation()}
+															className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+														>
+															<MoreHorizontal className="size-4" />
+														</button>
+													}
+												/>
+												<DropdownMenuContent align="end" className="min-w-36">
+													<DropdownMenuItem
+														onClick={(e) => { e.stopPropagation(); router.push(`/runs/${run.id}`) }}
+														className="cursor-pointer gap-2"
+													>
+														<Eye className="size-3.5" />
+														<span>View Details</span>
+													</DropdownMenuItem>
+													{(run.status === "SUCCEEDED" || run.status === "FAILED") && (run.itemsCount ?? 0) > 0 && (
+														<DropdownMenuItem
+															onClick={(e) => handleRunQa(e, run.id)}
+															disabled={localValidating.has(run.id)}
+															className="cursor-pointer gap-2"
+														>
+															<ShieldCheck className="size-3.5" />
+															<span>{localValidating.has(run.id) ? "Validating..." : "Run QA"}</span>
+														</DropdownMenuItem>
+													)}
+													<DropdownMenuItem
+														onClick={(e) => { e.stopPropagation(); router.push(`/runs/${run.id}`) }}
+														className="cursor-pointer gap-2"
+													>
+														<RotateCcw className="size-3.5" />
+														<span>Re-run</span>
+													</DropdownMenuItem>
+												</DropdownMenuContent>
+											</DropdownMenu>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			}
+
+			{filtered.length > 0 && !disablePagination && (
+				<div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+					<div className="flex items-center gap-2 text-xs text-muted-foreground">
+						<span>
+							Showing {start + 1}-{Math.min(start + pageSize, filtered.length)}{" "}
+							of {filtered.length}
+						</span>
+						{pageSizeOptions && pageSizeOptions.length > 0 && (
+							<div className="flex items-center gap-1.5">
+								<span className="hidden sm:inline">per page</span>
+								<Select
+									value={String(pageSize)}
+									onValueChange={(val: string) => {
+										setPageSize(Number(val));
+										setPage(1);
+									}}>
+									<SelectTrigger className="text-xs h-8 w-20">
+										<SelectValue placeholder={String(pageSize)} />
+									</SelectTrigger>
+									<SelectContent>
+										{pageSizeOptions.map((opt) => (
+											<SelectItem
+												key={opt}
+												value={String(opt)}
+												className="text-xs">
+												{opt}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+						)}
+					</div>
+
+					<div className="flex items-center gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							size="icon-xs"
+							onClick={() => setPage((p) => Math.max(1, p - 1))}
+							disabled={safePage <= 1}
+							className="cursor-pointer"
+							aria-label="Previous page">
+							<ChevronLeft className="size-3.5" />
+						</Button>
+						<span className="text-xs font-semibold text-foreground tabular-nums px-1">
+							{safePage} / {totalPages}
+						</span>
+						<Button
+							type="button"
+							variant="outline"
+							size="icon-xs"
+							onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+							disabled={safePage >= totalPages}
+							className="cursor-pointer"
+							aria-label="Next page">
+							<ChevronRight className="size-3.5" />
+						</Button>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}

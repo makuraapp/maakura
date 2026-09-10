@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional
+
+
+def build_scrapy_command(
+    spider_name: str,
+    output_items_path: str = "/platform/output/items.jsonl",
+    spider_args: Optional[Dict[str, Any]] = None,
+    extra_settings: Optional[Dict[str, Any]] = None,
+) -> List[str]:
+    """
+    Builds the 'scrapy crawl <spider_name>' command with injected platform feeds and settings.
+    Uses universal Scrapy output flags (-O <path>:jsonlines and -s FEEDS=...) to guarantee
+    item output across all Scrapy versions.
+    """
+    cmd = [
+        "scrapy",
+        "crawl",
+        spider_name,
+        "-O",
+        f"{output_items_path}:jsonlines",
+        "-s",
+        "LOG_STDOUT=True",
+        "-s",
+        "LOG_LEVEL=INFO",
+    ]
+
+    # Injected feeds configuration for item capture
+    feed_config = {
+        output_items_path: {
+            "format": "jsonlines",
+            "encoding": "utf8",
+            "store_empty": False,
+            "overwrite": True,
+        }
+    }
+    cmd.extend(["-s", f"FEEDS={json.dumps(feed_config)}"])
+
+    # Additional custom settings
+    if extra_settings:
+        for k, v in extra_settings.items():
+            if isinstance(v, (dict, list)):
+                cmd.extend(["-s", f"{k}={json.dumps(v)}"])
+            else:
+                cmd.extend(["-s", f"{k}={v}"])
+
+    # Spider arguments (-a key=value)
+    if spider_args:
+        for k, v in spider_args.items():
+            cmd.extend(["-a", f"{k}={v}"])
+
+    return cmd
+
+
+def build_environment_variables(
+    proxy_config: Optional[Dict[str, Any]] = None,
+    extra_env: Optional[Dict[str, str]] = None,
+    settings_module: Optional[str] = None,
+    project_name: Optional[str] = None,
+    extra_pythonpaths: Optional[List[str]] = None,
+) -> Dict[str, str]:
+    """Constructs environment variables to be passed into the container."""
+    env = dict(extra_env or {})
+
+    # Ensure Python unbuffered mode
+    env["PYTHONUNBUFFERED"] = "1"
+
+    # Assemble PYTHONPATH including standard Scrapy project roots and spider modules
+    paths = ["/app", "/app/crawlers", "/app/sources", "/app/spiders"]
+    if settings_module:
+        parts = settings_module.split(".")
+        if len(parts) >= 2:
+            pkg_path = "/app/" + "/".join(parts[:-1])
+            if pkg_path not in paths:
+                paths.append(pkg_path)
+            spiders_sub = f"{pkg_path}/spiders"
+            if spiders_sub not in paths:
+                paths.append(spiders_sub)
+        if len(parts) > 2:
+            sub_root = "/app/" + "/".join(parts[:-2])
+            if sub_root not in paths:
+                paths.append(sub_root)
+    if project_name:
+        proj_dir = f"/app/{project_name}"
+        if proj_dir not in paths:
+            paths.append(proj_dir)
+        proj_spiders = f"{proj_dir}/spiders"
+        if proj_spiders not in paths:
+            paths.append(proj_spiders)
+    if extra_pythonpaths:
+        for p in extra_pythonpaths:
+            if p and p not in paths:
+                paths.append(p)
+
+    existing_pythonpath = env.get("PYTHONPATH", "")
+    if existing_pythonpath:
+        for p in existing_pythonpath.split(":"):
+            if p and p not in paths:
+                paths.append(p)
+
+    env["PYTHONPATH"] = ":".join(paths)
+
+    if settings_module:
+        env["SCRAPY_SETTINGS_MODULE"] = settings_module
+
+    if project_name:
+        env["SCRAPY_PROJECT"] = project_name
+
+    if proxy_config and proxy_config.get("enabled", False):
+        proxy_url = proxy_config.get("url")
+        if proxy_url:
+            env["HTTP_PROXY"] = proxy_url
+            env["HTTPS_PROXY"] = proxy_url
+            env["http_proxy"] = proxy_url
+            env["https_proxy"] = proxy_url
+
+    return env

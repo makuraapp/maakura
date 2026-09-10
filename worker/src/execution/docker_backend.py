@@ -1,0 +1,386 @@
+from __future__ import annotations
+
+import io
+import logging
+import os
+from pathlib import Path
+import tarfile
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional, Set
+import uuid
+
+import docker
+from docker.errors import NotFound
+
+from src.config import settings
+from src.database.models import CrawlRun, Deployment
+from src.docker_runtime.container_manager import ContainerManager
+from src.docker_runtime.image_manager import ImageManager
+from src.execution.interface import ExecutionResult
+from src.scrapy_integration.collector import ScrapyCollector
+from src.scrapy_integration.settings import (
+    build_environment_variables,
+    build_scrapy_command,
+)
+from src.storage.local import LocalStorageProvider
+
+logger = logging.getLogger(__name__)
+
+
+class DockerExecutionBackend:
+    """Docker-based crawler execution backend."""
+
+    def __init__(
+        self,
+        docker_client: docker.DockerClient,
+        storage_provider: Optional[LocalStorageProvider] = None,
+        image_manager: Optional[ImageManager] = None,
+        container_manager: Optional[ContainerManager] = None,
+    ):
+        self.client = docker_client
+        self.storage = storage_provider or LocalStorageProvider()
+        self.image_manager = image_manager or ImageManager(docker_client)
+        self.container_manager = container_manager or ContainerManager(docker_client)
+        self._cancelled_runs: Set[uuid.UUID] = set()
+        self._lock = threading.Lock()
+
+    def cancel_run(self, run_id: uuid.UUID) -> bool:
+        """Mark run as cancelled and stop container if currently running."""
+        with self._lock:
+            self._cancelled_runs.add(run_id)
+
+        container_name = self.container_manager.get_container_name(run_id)
+        try:
+            container = self.client.containers.get(container_name)
+            logger.info(f"Stopping container {container_name} due to cancellation request")
+            self.container_manager.stop_container(
+                container, timeout=settings.default_stop_timeout_seconds
+            )
+            return True
+        except NotFound:
+            return False
+        except Exception as e:
+            logger.error(f"Error cancelling container for run {run_id}: {e}")
+            return False
+
+    def is_run_cancelled(self, run_id: uuid.UUID) -> bool:
+        with self._lock:
+            return run_id in self._cancelled_runs
+
+    def execute_run(
+        self,
+        run: CrawlRun,
+        deployment: Deployment,
+        log_callback: Optional[Callable[[str, str], None]] = None,
+    ) -> ExecutionResult:
+        """
+        Executes a single crawl run in a managed Docker container:
+        1. Ensures image is available.
+        2. Mounts local run storage to container.
+        3. Executes Scrapy with injected settings.
+        4. Streams logs in real-time.
+        5. Handles timeouts and cancellations.
+        6. Extracts items and stats upon completion.
+        """
+        run_id = run.id
+        run_dir = self.storage.get_run_dir(run_id)
+
+        # 1. Pull / ensure image
+        try:
+            self.image_manager.ensure_image(
+                image_ref=deployment.image,
+                image_digest=deployment.image_digest,
+            )
+        except Exception as e:
+            logger.error(f"Failed to pull image {deployment.image} for run {run_id}: {e}")
+            return ExecutionResult(exit_code=-1, error=f"Image pull failed: {e}")
+
+        # 2. Build command and environment
+        dep_meta: Dict[str, Any] = {}
+        if hasattr(deployment, "metadata_") and isinstance(deployment.metadata_, dict):
+            dep_meta = deployment.metadata_
+        elif isinstance(getattr(deployment, "metadata", None), dict):
+            dep_meta = deployment.metadata
+
+        settings_module = dep_meta.get("settings_module") or dep_meta.get("settingsModule")
+        project_name = dep_meta.get("project_name") or dep_meta.get("projectName")
+
+        # Fallback: Infer settings_module from crawler.path if not explicitly provided
+        if not settings_module and getattr(deployment, "crawler", None) and deployment.crawler.path:
+            cpath = deployment.crawler.path.replace("\\", "/")
+            parts = [p for p in cpath.split("/") if p and not p.endswith(".py")]
+            if parts:
+                pkg = parts[0]
+                settings_module = f"{pkg}.settings"
+
+        # Collect extra PYTHONPATH entries based on settings_module, project_name, crawler path
+        extra_paths: List[str] = ["/app/spiders"]
+        if settings_module:
+            parts = settings_module.split(".")
+            # e.g. "quotes_crawler.settings" -> add "/app/quotes_crawler", "/app/quotes_crawler/spiders"
+            if len(parts) >= 2:
+                pkg_dir = "/app/" + "/".join(parts[:-1])
+                extra_paths.append(pkg_dir)
+                extra_paths.append(f"{pkg_dir}/spiders")
+            elif len(parts) == 1 and parts[0] != "settings":
+                extra_paths.append(f"/app/{parts[0]}")
+                extra_paths.append(f"/app/{parts[0]}/spiders")
+        if project_name:
+            extra_paths.append(f"/app/{project_name}")
+            extra_paths.append(f"/app/{project_name}/spiders")
+        if getattr(deployment, "crawler", None) and deployment.crawler.path:
+            cpath = deployment.crawler.path.replace("\\", "/")
+            c_dir = os.path.dirname(cpath)
+            if c_dir:
+                extra_paths.append(f"/app/{c_dir}")
+                parent_c_dir = os.path.dirname(c_dir)
+                if parent_c_dir:
+                    extra_paths.append(f"/app/{parent_c_dir}")
+
+        working_dir = dep_meta.get("working_dir") or "/app"
+
+        command = build_scrapy_command(
+            spider_name=run.spider_name,
+            output_items_path="/platform/output/items.jsonl",
+            spider_args=run.spider_args,
+        )
+        environment = build_environment_variables(
+            proxy_config=run.proxy_config,
+            settings_module=settings_module,
+            project_name=project_name,
+            extra_pythonpaths=extra_paths,
+        )
+
+        # 3. Create container
+        try:
+            container = self.container_manager.create_container(
+                image_ref=deployment.image,
+                command=command,
+                run_id=run_id,
+                project_id=run.project_id,
+                deployment_id=run.deployment_id,
+                host_output_dir=run_dir,
+                resource_limits=run.resource_limits,
+                environment=environment,
+                working_dir=working_dir,
+            )
+            run.container_id = container.id
+        except Exception as e:
+            logger.error(f"Failed to create container for run {run_id}: {e}")
+            return ExecutionResult(exit_code=-1, error=f"Container creation failed: {e}")
+
+        # 4. Start container
+        try:
+            self.container_manager.start_container(container)
+        except Exception as e:
+            logger.error(f"Failed to start container for run {run_id}: {e}")
+            self.cleanup_run(run_id)
+            return ExecutionResult(exit_code=-1, error=f"Container start failed: {e}")
+
+        # 5. Monitor and stream logs
+        timeout_seconds = (
+            run.timeout_seconds
+            if run.timeout_seconds is not None
+            else settings.default_run_timeout_seconds
+        )
+        # timeout_seconds <= 0 (or None) means no time limit - run indefinitely
+        no_timeout = timeout_seconds is None or timeout_seconds <= 0
+        start_time = time.monotonic()
+        is_timeout = False
+        is_cancelled = False
+        all_logs: list[str] = []
+
+        def log_streamer():
+            try:
+                for stream_name, line in self.container_manager.stream_logs(container):
+                    all_logs.append(line)
+                    self.storage.write_log(run_id, line, append=True)
+                    if log_callback:
+                        try:
+                            log_callback(stream_name, line)
+                        except Exception:
+                            pass
+            except Exception as stream_err:
+                logger.debug(f"Log stream ended for run {run_id}: {stream_err}")
+
+        stream_thread = threading.Thread(target=log_streamer, daemon=True)
+        stream_thread.start()
+
+        # Monitor loop
+        while True:
+            elapsed = time.monotonic() - start_time
+            if self.is_run_cancelled(run_id):
+                is_cancelled = True
+                logger.info(f"Cancellation detected for run {run_id}")
+                self.container_manager.stop_container(
+                    container, timeout=settings.default_stop_timeout_seconds
+                )
+                break
+
+            if not no_timeout and elapsed > timeout_seconds:
+                is_timeout = True
+                logger.warning(f"Timeout ({timeout_seconds}s) exceeded for run {run_id}")
+                self.container_manager.stop_container(
+                    container, timeout=settings.default_stop_timeout_seconds
+                )
+                break
+
+            # Check container status
+            try:
+                container.reload()
+                if container.status in {"exited", "dead"}:
+                    break
+            except NotFound:
+                # Container removed externally
+                break
+            except Exception:
+                pass
+
+            time.sleep(0.5)
+
+        # Wait for log streamer thread to finish flushing
+        stream_thread.join(timeout=3.0)
+
+        # 6. Retrieve exit code and inspect execution state
+        exit_code = -1
+        error_msg = None
+        is_lost = False
+        is_oom = False
+
+        try:
+            container.reload()
+            state = container.attrs.get("State", {})
+            exit_code = state.get("ExitCode", -1)
+            is_oom = state.get("OOMKilled", False)
+            error_msg = state.get("Error", None) or None
+        except NotFound:
+            # Container was removed externally during execution
+            if not all_logs and not self.storage.read_log(run_id):
+                error_msg = "Execution container disappeared before the worker could collect its final result."
+                is_lost = True
+            else:
+                error_msg = "Container was removed externally before normal exit code inspection."
+        except Exception as e:
+            logger.warning(f"Failed to inspect container state: {e}")
+            error_msg = f"Failed to inspect container state: {e}"
+
+        # 7. Map specific terminal error conditions
+        if is_oom:
+            exit_code = 137
+            error_msg = "Spider container was terminated because it exceeded its memory limit."
+        elif is_timeout:
+            error_msg = f"Execution timed out after {timeout_seconds} seconds."
+        elif is_cancelled:
+            error_msg = "Execution was cancelled by user."
+        elif exit_code != 0 and not error_msg:
+            if exit_code == 137:
+                error_msg = "Spider container exited with code 137 (likely terminated via SIGKILL or memory limit)."
+            else:
+                error_msg = f"Spider process exited with non-zero exit code {exit_code}."
+
+        # 7b. Detect startup failures (ImportError, dependency issues, etc.)
+        is_startup_failure = False
+        if exit_code != 0 and not is_oom and not is_timeout and not is_cancelled:
+            full_log_text = "".join(all_logs) if all_logs else ""
+            if not full_log_text:
+                full_log_text = self.storage.read_log(run_id) or ""
+            startup_failure_patterns = [
+                "ImportError",
+                "ModuleNotFoundError",
+                "cannot import name",
+                "No module named",
+                "SyntaxError",
+                "twisted.internet._sslverify",
+                "_setAcceptableProtocols",
+            ]
+            if any(pattern in full_log_text for pattern in startup_failure_patterns):
+                is_startup_failure = True
+                error_msg = (
+                    f"Spider could not start because the runtime/dependencies are invalid.\n"
+                    f"{error_msg or ''}"
+                ).strip()
+
+        # 8. Collect items and stats
+        # First, ensure the container's output files are present locally. When the
+        # worker itself runs inside a container (Docker-in-Docker), the bind-mount
+        # source path (/app/data/runs/<id>) is resolved by the daemon against the
+        # Docker *host*, not the worker container, so the crawler's items.jsonl may
+        # never land in the worker's local run dir. Pull it directly from the
+        # container filesystem via the Docker API instead.
+        if container:
+            self._collect_container_output(container, run_dir)
+
+        items_file = self.storage.get_items_file(run_id)
+        items = ScrapyCollector.read_items_from_jsonl(items_file)
+
+        # Extract stats from output file or logs
+        stats = ScrapyCollector.read_stats_from_file(self.storage.get_stats_file(run_id))
+        if not stats:
+            full_log_text = "".join(all_logs) if all_logs else self.storage.read_log(run_id)
+            stats = ScrapyCollector.extract_stats_from_logs(full_log_text)
+
+        return ExecutionResult(
+            exit_code=exit_code,
+            error=error_msg,
+            is_timeout=is_timeout,
+            is_cancelled=is_cancelled,
+            is_lost=is_lost,
+            is_startup_failure=is_startup_failure,
+            items_count=len(items),
+            stats=stats,
+        )
+
+    def _collect_container_output(
+        self, container: docker.models.containers.Container, run_dir: Path
+    ) -> None:
+        """
+        Copies the crawler's output files (items.jsonl, stats.json) out of the
+        container's filesystem into the worker's local run directory using the
+        Docker API (container.get_archive).
+
+        This is robust against bind-mount path mismatches that occur in
+        Docker-in-Docker setups where the worker container's local data path is
+        not resolvable on the Docker host (e.g. a named volume mounted inside the
+        worker is invisible to the daemon). Instead of relying on the volume
+        mount landing in the worker's run dir, we read the files straight from
+        the container's merged filesystem.
+        """
+        try:
+            # get_archive returns (tar_stream, stat); read the /platform/output dir
+            archive_stream, _ = container.get_archive("/platform/output")
+            tar_bytes = b"".join(chunk for chunk in archive_stream)
+            with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:*") as tar:
+                for member in tar.getmembers():
+                    if not member.isfile():
+                        continue
+                    name = os.path.basename(member.name)
+                    if name not in ("items.jsonl", "stats.json"):
+                        continue
+                    source = tar.extractfile(member)
+                    if source is None:
+                        continue
+                    data = source.read()
+                    target = run_dir / name
+                    if data:
+                        target.write_bytes(data)
+                        logger.info(
+                            f"Collected {name} from container ({len(data)} bytes) into {target}"
+                        )
+        except Exception as e:
+            # Fall back to whatever the bind mount / log parsing provides
+            logger.warning(f"Could not collect container output for run {container.name}: {e}")
+
+    def cleanup_run(self, run_id: uuid.UUID) -> None:
+        """Safely and idempotently remove the managed container."""
+        container_name = self.container_manager.get_container_name(run_id)
+        try:
+            container = self.client.containers.get(container_name)
+            self.container_manager.remove_container(container)
+        except NotFound:
+            pass
+        except Exception as e:
+            logger.error(f"Failed to cleanup container {container_name}: {e}")
+        finally:
+            with self._lock:
+                self._cancelled_runs.discard(run_id)

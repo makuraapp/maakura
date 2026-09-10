@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getRunById } from "@/features/runs/queries/get-runs"
+import { requireApiPermission } from "@/lib/api-auth"
+import { Permissions } from "@/lib/rbac"
+import { db } from "@/lib/prisma"
+
+interface RouteParams {
+  params: Promise<{ id: string }>
+}
+
+export async function GET(req: NextRequest, { params }: RouteParams) {
+  try {
+    const { id } = await params
+
+    const { error: authError } = await requireApiPermission(Permissions.RUN_VIEW)
+    if (authError) return authError
+
+    const run = await getRunById(id)
+    if (!run) {
+      return NextResponse.json(
+        { error: { code: "NOT_FOUND", message: "Crawl run not found" } },
+        { status: 404 }
+      )
+    }
+
+    const { error: projError } = await requireApiPermission(Permissions.RUN_VIEW, (run as any).project_id)
+    if (projError) return projError
+
+    return NextResponse.json({ data: run })
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: { code: "SERVER_ERROR", message: error.message } },
+      { status: 500 }
+    )
+  }
+}

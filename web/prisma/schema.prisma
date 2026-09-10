@@ -1,0 +1,258 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(255)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         String   @default("member") @db.VarChar(50)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
+
+model SystemSetting {
+  key       String   @id @db.VarChar(255)
+  value     String   @db.Text
+  isSecret  Boolean  @default(false) @map("is_secret")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_settings")
+}
+
+model GithubRepository {
+  id             String    @id @default(uuid()) @db.Uuid
+  githubId       BigInt    @unique @map("github_id")
+  owner          String    @db.VarChar(255)
+  name           String    @db.VarChar(255)
+  fullName       String    @map("full_name") @db.VarChar(512)
+  defaultBranch  String    @default("main") @map("default_branch") @db.VarChar(128)
+  installationId BigInt    @map("installation_id")
+  private        Boolean   @default(false)
+  htmlUrl        String?   @map("html_url") @db.VarChar(1024)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  projects       Project[]
+
+  @@map("github_repositories")
+}
+
+model Project {
+  id                 String            @id @default(uuid()) @db.Uuid
+  name               String            @unique @db.VarChar(255)
+  description        String?           @db.Text
+  githubRepositoryId String?           @map("github_repository_id") @db.Uuid
+  provider           String            @default("github") @db.VarChar(64)
+  zyteProjectId      String?           @map("zyte_project_id") @db.VarChar(128)
+  branch             String            @default("main") @db.VarChar(128)
+  autoDeploy         Boolean           @default(true) @map("auto_deploy")
+  defaultStorageId   String?           @map("default_storage_id") @db.Uuid
+  deployTokenHash    String?           @map("deploy_token_hash") @db.VarChar(255)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  githubRepository   GithubRepository? @relation(fields: [githubRepositoryId], references: [id], onDelete: SetNull)
+  crawlers           Crawler[]
+  storages           Storage[]
+  schedules          CrawlSchedule[]
+  deployments        Deployment[]
+  runs               CrawlRun[]
+  notifications      ProjectNotification?
+
+  @@map("projects")
+}
+
+model Crawler {
+  id          String       @id @default(uuid()) @db.Uuid
+  projectId   String       @map("project_id") @db.Uuid
+  name        String       @db.VarChar(255)
+  spiderName  String       @map("spider_name") @db.VarChar(255)
+  path        String       @db.VarChar(512)
+  enabled     Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deployments Deployment[]
+
+  @@unique([projectId, path], map: "uq_crawlers_project_path")
+  @@unique([projectId, spiderName], map: "uq_crawlers_project_spider")
+  @@map("crawlers")
+}
+
+model Storage {
+  id          String     @id @default(uuid()) @db.Uuid
+  projectId   String     @map("project_id") @db.Uuid
+  name        String     @db.VarChar(255)
+  type        String     @db.VarChar(50)
+  config      Json       @default("{}")
+  credentials Json?
+  enabled     Boolean    @default(true)
+  isDefault   Boolean    @default(false) @map("is_default")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  crawlRuns   CrawlRun[]
+
+  @@index([projectId])
+  @@map("storages")
+}
+
+model CrawlSchedule {
+  id             String     @id @default(uuid()) @db.Uuid
+  projectId      String     @map("project_id") @db.Uuid
+  spiderName     String     @map("spider_name") @db.VarChar(255)
+  name           String     @db.VarChar(255)
+  cron           String     @db.VarChar(128)
+  timezone       String     @default("UTC") @db.VarChar(64)
+  spiderArgs     Json       @default("{}") @map("spider_args")
+  maxRetries     Int        @default(0) @map("max_retries")
+  timeoutSeconds Int?       @map("timeout_seconds")
+  misfirePolicy  String     @default("RUN_ONCE") @map("misfire_policy") @db.VarChar(64)
+  enabled        Boolean    @default(true)
+  lastRunAt      DateTime?  @map("last_run_at") @db.Timestamptz(6)
+  nextRunAt      DateTime   @default(now()) @map("next_run_at") @db.Timestamptz(6)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project        Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  runs           CrawlRun[]
+
+  @@index([projectId])
+  @@index([enabled, nextRunAt])
+  @@map("crawl_schedules")
+}
+
+model Deployment {
+  id              String     @id @default(uuid()) @db.Uuid
+  projectId       String     @map("project_id") @db.Uuid
+  crawlerId       String?    @map("crawler_id") @db.Uuid
+  image           String     @db.VarChar(512)
+  imageDigest     String?    @map("image_digest") @db.VarChar(255)
+  gitCommit       String?    @map("git_commit") @db.VarChar(128)
+  gitBranch       String?    @map("git_branch") @db.VarChar(128)
+  status          String     @default("READY") @db.VarChar(64)
+  buildLogs       String?    @map("build_logs") @db.Text
+  error           String?    @db.Text
+  metadata        Json       @default("{}")
+  buildStartedAt  DateTime?  @map("build_started_at") @db.Timestamptz(6)
+  buildFinishedAt DateTime?  @map("build_finished_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project         Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  crawler         Crawler?   @relation(fields: [crawlerId], references: [id], onDelete: SetNull)
+  runs            CrawlRun[]
+
+  @@index([projectId])
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@map("deployments")
+}
+
+model CrawlRun {
+  id              String         @id @default(uuid()) @db.Uuid
+  projectId       String         @map("project_id") @db.Uuid
+  deploymentId    String?        @map("deployment_id") @db.Uuid
+  storageId       String?        @map("storage_id") @db.Uuid
+  scheduleId      String?        @map("schedule_id") @db.Uuid
+  triggerType     String         @default("MANUAL") @map("trigger_type") @db.VarChar(64)
+  provider        String         @default("docker") @db.VarChar(64)
+  externalJobId   String?        @map("external_job_id") @db.VarChar(255)
+  spiderName      String         @map("spider_name") @db.VarChar(255)
+  status          String         @default("QUEUED") @db.VarChar(64)
+  containerId     String?        @map("container_id") @db.VarChar(255)
+  workerId        String?        @map("worker_id") @db.VarChar(255)
+  startedAt       DateTime?      @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime?      @map("finished_at") @db.Timestamptz(6)
+  exitCode        Int?           @map("exit_code")
+  error           String?        @db.Text
+  retryCount      Int            @default(0) @map("retry_count")
+  maxRetries      Int            @default(0) @map("max_retries")
+  timeoutSeconds  Int?           @map("timeout_seconds")
+  resourceLimits  Json           @default("{}") @map("resource_limits")
+  proxyConfig     Json?          @map("proxy_config")
+  spiderArgs      Json           @default("{}") @map("spider_args")
+  outputFormat    String?        @map("output_format") @db.VarChar(64)
+  outputLocation  String?        @map("output_location") @db.Text
+  outputSizeBytes BigInt?        @map("output_size_bytes")
+  itemCount       Int            @default(0) @map("item_count")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deployment      Deployment?    @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  storage         Storage?       @relation(fields: [storageId], references: [id], onDelete: SetNull)
+  schedule        CrawlSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  items           CrawlItem[]
+  stats           CrawlStat?
+  logs            CrawlLog[]
+
+  @@index([scheduleId])
+  @@index([status])
+  @@map("crawl_runs")
+}
+
+model CrawlItem {
+  id        Int      @id @default(autoincrement())
+  runId     String   @map("run_id") @db.Uuid
+  item      Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run       CrawlRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, id])
+  @@map("crawl_items")
+}
+
+model CrawlStat {
+  id        String   @id @default(uuid()) @db.Uuid
+  runId     String   @unique @map("run_id") @db.Uuid
+  stats     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  run       CrawlRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@map("crawl_stats")
+}
+
+model CrawlLog {
+  id        Int      @id @default(autoincrement())
+  runId     String   @map("run_id") @db.Uuid
+  stream    String   @default("stdout") @db.VarChar(32)
+  message   String   @db.Text
+  timestamp DateTime @default(now()) @db.Timestamptz(6)
+
+  run       CrawlRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("crawl_logs")
+}
+
+model ProjectNotification {
+  projectId       String   @id @map("project_id") @db.Uuid
+  enabled         Boolean  @default(false)
+  channels        Json     @default("[]")
+  events          Json     @default("[]")
+  spiders         Json     @default("[]")
+  emailRecipients Json     @default("[]") @map("email_recipients")
+  telegramChatIds Json     @default("[]") @map("telegram_chat_ids")
+  spiderEvents    Json     @default("{}") @map("spider_events")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_notifications")
+}
