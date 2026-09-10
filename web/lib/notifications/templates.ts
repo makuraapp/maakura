@@ -32,6 +32,13 @@ export const TEMPLATE_VARIABLES: TemplateVariable[] = [
   // Deployment
   { key: "deployment.status", label: "Status", group: "Deployment", example: "READY" },
   { key: "deployment.duration", label: "Duration", group: "Deployment", example: "2m 10s" },
+  // QA
+  { key: "qa.status", label: "QA Status", group: "QA", example: "PASSED" },
+  { key: "qa.checked", label: "Items Checked", group: "QA", example: "1,250" },
+  { key: "qa.passed", label: "Items Passed", group: "QA", example: "1,200" },
+  { key: "qa.failed", label: "Items Failed", group: "QA", example: "50" },
+  { key: "qa.warnings", label: "Warnings", group: "QA", example: "12" },
+  { key: "qa.failure_rate", label: "Failure Rate", group: "QA", example: "4.0%" },
   // Link
   { key: "link.url", label: "Link URL", group: "Link", example: "https://platform.example.com/runs/abc123" },
 ]
@@ -42,6 +49,7 @@ export const TEMPLATE_VARIABLES: TemplateVariable[] = [
 export function getVariablesForEvent(event: NotificationEvent): TemplateVariable[] {
   const runEvents = ["run_started", "run_finished", "run_failed", "run_timeout", "run_cancelled"]
   const deployEvents = ["deployment_queued", "deployment_started", "deployment_finished", "deployment_failed"]
+  const qaEvents = ["qa_passed", "qa_failed", "qa_warning"]
 
   const always = TEMPLATE_VARIABLES.filter((v) =>
     ["project.name", "spider.name", "link.url"].includes(v.key)
@@ -61,6 +69,12 @@ export function getVariablesForEvent(event: NotificationEvent): TemplateVariable
       ? TEMPLATE_VARIABLES.filter((v) => v.group === "Error")
       : []
     return [...deployVars, ...errorVars, ...always]
+  }
+
+  if (qaEvents.includes(event)) {
+    const qaVars = TEMPLATE_VARIABLES.filter((v) => v.group === "QA")
+    const runVars = TEMPLATE_VARIABLES.filter((v) => ["run.id", "run.items"].includes(v.key))
+    return [...qaVars, ...runVars, ...always]
   }
 
   return always
@@ -110,6 +124,12 @@ export function buildTemplateContext(ctx: NotificationContext): Record<string, s
     "error.message": ctx.error || "",
     "deployment.status": ctx.statusLabel || "",
     "deployment.duration": ctx.duration || "",
+    "qa.status": ctx.statusLabel || "",
+    "qa.checked": num(ctx.qaChecked),
+    "qa.passed": num(ctx.qaPassed),
+    "qa.failed": num(ctx.qaFailed),
+    "qa.warnings": num(ctx.qaWarnings),
+    "qa.failure_rate": ctx.qaFailureRate ? String(ctx.qaFailureRate) : "0%",
     "link.url": ctx.url || "",
   }
 }
@@ -208,5 +228,10 @@ export function buildSampleContext(): NotificationContext {
     triggerType: "MANUAL",
     timestamp: new Date().toISOString(),
     url: "/runs/sample-run-id",
+    qaChecked: 1250,
+    qaPassed: 1200,
+    qaFailed: 50,
+    qaWarnings: 12,
+    qaFailureRate: "4.0%",
   }
 }

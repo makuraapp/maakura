@@ -22,6 +22,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -584,8 +585,7 @@ export function GitHubIntegrationView({
                 <label className="text-xs font-semibold text-foreground block">
                   Webhook Secret (Optional)
                 </label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={webhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
                   placeholder={editingAppId ? "•••••••• (Unchanged)" : "Enter webhook secret"}

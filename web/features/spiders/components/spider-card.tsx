@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { RelativeTime } from "@/components/shared/relative-time"
 import { cn } from "@/lib/utils"
 import { cardPanel } from "@/lib/ui-classes"
+import { useBreadcrumbTitle } from "@/components/layout/breadcrumb-context"
 import type { Spider } from "../types"
 
 interface SpiderCardProps {
@@ -16,6 +17,8 @@ interface SpiderCardProps {
 }
 
 export function SpiderCard({ spider, projectId, onRunSpider }: SpiderCardProps) {
+  useBreadcrumbTitle(spider.id, spider.spiderName || spider.name)
+
   const isZyte = spider.path?.startsWith("zyte://") || spider.latestDeployment?.image?.includes("zyte")
   const isReady = spider.enabled && (isZyte || spider.latestDeployment?.status === "READY")
   const commitShort = spider.latestDeployment?.gitCommit ? spider.latestDeployment.gitCommit.slice(0, 7) : null

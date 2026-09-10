@@ -91,7 +91,7 @@ async function runDispatch(
     const configuredSpiderKeys = Object.keys(spiderEvents)
     const hasPerSpiderConfig = configuredSpiderKeys.length > 0
 
-    if (context.entityType === "run") {
+    if (context.entityType === "run" || context.entityType === "qa") {
       if (hasPerSpiderConfig) {
         const matchedKey = configuredSpiderKeys.find((k) => {
           if (spiderId && (k === spiderId || k === String(spiderId))) return true
@@ -454,5 +454,76 @@ export async function notifyDeploymentEvent(
     await dispatchNotification(d.project_id, event, context, d.crawler_id)
   } catch (err) {
     console.error(`[Notification] notifyDeploymentEvent error for deployment ${deploymentId}:`, err)
+  }
+}
+
+/**
+ * Trigger a notification for a QA validation result.
+ */
+export async function notifyQaEvent(
+  runId: string,
+  qaStats: {
+    status: string
+    checked: number
+    passed: number
+    failed: number
+    warnings: number
+    failureRate: number
+  }
+): Promise<void> {
+  try {
+    const event: NotificationEvent =
+      qaStats.status === "FAILED" || qaStats.status === "ERROR"
+        ? "qa_failed"
+        : qaStats.status === "PASSED_WITH_WARNINGS"
+        ? "qa_warning"
+        : "qa_passed"
+
+    const rows = await db.sql<{
+      id: string
+      project_id: string
+      project_name: string
+      spider_name: string
+      status: string
+      item_count: number
+      crawler_id: string | null
+    }>`
+      SELECT
+        r.id,
+        r.project_id,
+        p.name as project_name,
+        r.spider_name,
+        r.status,
+        r.item_count,
+        c.id as crawler_id
+      FROM crawl_runs r
+      JOIN projects p ON p.id = r.project_id
+      LEFT JOIN crawlers c ON c.project_id = r.project_id AND c.spider_name = r.spider_name
+      WHERE r.id = ${runId}::uuid
+      LIMIT 1
+    `
+
+    if (rows.length === 0) return
+    const r = rows[0]
+
+    const context: NotificationContext = {
+      entityType: "qa",
+      projectName: r.project_name,
+      spiderName: r.spider_name,
+      statusLabel: qaStats.status,
+      itemCount: r.item_count,
+      timestamp: new Date().toISOString(),
+      url: `/runs/${r.id}?tab=qa`,
+      runId: r.id,
+      qaChecked: qaStats.checked,
+      qaPassed: qaStats.passed,
+      qaFailed: qaStats.failed,
+      qaWarnings: qaStats.warnings,
+      qaFailureRate: `${qaStats.failureRate.toFixed(1)}%`,
+    }
+
+    await dispatchNotification(r.project_id, event, context, r.crawler_id)
+  } catch (err) {
+    console.error(`[Notification] notifyQaEvent error for run ${runId}:`, err)
   }
 }

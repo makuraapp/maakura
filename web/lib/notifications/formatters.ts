@@ -1,7 +1,7 @@
 import type { NotificationEvent } from "./types"
 
 export interface NotificationContext {
-  entityType: "run" | "deployment"
+  entityType: "run" | "deployment" | "qa"
   projectName?: string | null
   spiderName?: string | null
   statusLabel?: string | null
@@ -16,6 +16,12 @@ export interface NotificationContext {
   runId?: string | null
   startedAt?: string | null
   finishedAt?: string | null
+  // QA details
+  qaChecked?: number | null
+  qaPassed?: number | null
+  qaFailed?: number | null
+  qaWarnings?: number | null
+  qaFailureRate?: string | number | null
 }
 
 interface EventMeta {
@@ -80,6 +86,24 @@ const EVENT_META: Record<NotificationEvent, EventMeta> = {
     emailColor: "#6b7280",
     summary: "The spider run was cancelled.",
   },
+  qa_passed: {
+    title: "QA Validation Passed",
+    emoji: "🛡️",
+    emailColor: "#16a34a",
+    summary: "The crawler dataset passed all quality assurance validation rules.",
+  },
+  qa_failed: {
+    title: "QA Validation Failed",
+    emoji: "❌",
+    emailColor: "#dc2626",
+    summary: "The crawler dataset failed quality assurance validation rules.",
+  },
+  qa_warning: {
+    title: "QA Validation Warning",
+    emoji: "⚠️",
+    emailColor: "#d97706",
+    summary: "The crawler dataset passed validation with non-critical warnings.",
+  },
 }
 
 export function eventMeta(event: NotificationEvent): EventMeta {
@@ -138,7 +162,13 @@ function isStartedEvent(event: NotificationEvent): boolean {
 }
 
 function isFailureEvent(event: NotificationEvent): boolean {
-  return event === "run_failed" || event === "run_timeout" || event === "run_cancelled" || event === "deployment_failed"
+  return (
+    event === "run_failed" ||
+    event === "run_timeout" ||
+    event === "run_cancelled" ||
+    event === "deployment_failed" ||
+    event === "qa_failed"
+  )
 }
 
 function buildRows(event: NotificationEvent, ctx: NotificationContext): [string, string][] {
@@ -147,7 +177,15 @@ function buildRows(event: NotificationEvent, ctx: NotificationContext): [string,
   if (ctx.spiderName) rows.push(["Spider", ctx.spiderName])
 
   if (!isStartedEvent(event) && ctx.statusLabel) {
-    rows.push(["Status", ctx.statusLabel])
+    rows.push([event.startsWith("qa_") ? "QA Status" : "Status", ctx.statusLabel])
+  }
+
+  if (event.startsWith("qa_")) {
+    if (ctx.qaChecked !== undefined && ctx.qaChecked !== null) rows.push(["Items checked", String(ctx.qaChecked)])
+    if (ctx.qaPassed !== undefined && ctx.qaPassed !== null) rows.push(["Passed", String(ctx.qaPassed)])
+    if (ctx.qaFailed !== undefined && ctx.qaFailed !== null) rows.push(["Failed", String(ctx.qaFailed)])
+    if (ctx.qaWarnings !== undefined && ctx.qaWarnings !== null && ctx.qaWarnings > 0) rows.push(["Warnings", String(ctx.qaWarnings)])
+    if (ctx.qaFailureRate !== undefined && ctx.qaFailureRate !== null) rows.push(["Failure rate", String(ctx.qaFailureRate)])
   }
 
   if (ctx.branch) {
@@ -155,7 +193,7 @@ function buildRows(event: NotificationEvent, ctx: NotificationContext): [string,
     rows.push(["Version", value])
   }
 
-  if (!isStartedEvent(event)) {
+  if (!isStartedEvent(event) && !event.startsWith("qa_")) {
     if (ctx.itemCount !== undefined && ctx.itemCount !== null) {
       rows.push(["Items scraped", String(ctx.itemCount)])
     }

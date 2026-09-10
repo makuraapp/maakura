@@ -26,7 +26,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
-import { createExportAction, getExportsAction, getShareLinksAction } from "../actions/export-actions"
+import { createExportAction, getExportsAction, createShareLinkAction, getShareLinksAction } from "../actions/export-actions"
 import type { ExportJob, ExportFormat, ExportLink } from "../types"
 import { EXPORT_FORMATS } from "../types"
 
@@ -71,7 +71,7 @@ export function DownloadDialog({
     mutationFn: async (format: ExportFormat) => {
       const res = await createExportAction(runId, format)
       if (!res.success) throw new Error(res.error)
-      return res as { success: true; data: ExportJob; shareLink: ExportLink }
+      return res.data as ExportJob
     },
     onSuccess: (job) => {
       toast.success(`Export (${job.format.toUpperCase()}) created`)

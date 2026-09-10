@@ -2,11 +2,12 @@
 
 import { useState, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, Loader2, UserPlus, Eye, EyeOff, RefreshCw } from "lucide-react"
+import { Plus, Loader2, UserPlus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import {
   Dialog,
   DialogContent,
@@ -159,37 +160,28 @@ export function CreateUserDialog({ trigger, onSuccess, currentRole }: CreateUser
               <label className="text-xs font-semibold text-foreground block">
                 Temporary Password <span className="text-destructive">*</span>
               </label>
-              <div className="flex gap-1.5">
-                <div className="relative flex-1">
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Minimum 6 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={loading}
-                    className="font-mono h-9 pr-9"
-                  />
-                  <button
+              <PasswordInput
+                placeholder="Minimum 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                visible={showPassword}
+                onVisibleChange={setShowPassword}
+                disabled={loading}
+                className="h-9"
+                actionSlot={
+                  <Button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    tabIndex={-1}
+                    variant="outline"
+                    size="icon"
+                    onClick={handleGenerate}
+                    disabled={loading}
+                    className="shrink-0 cursor-pointer"
+                    title="Generate password"
                   >
-                    {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </button>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={handleGenerate}
-                  disabled={loading}
-                  className="shrink-0 cursor-pointer"
-                  title="Generate password"
-                >
-                  <RefreshCw className="size-3.5" />
-                </Button>
-              </div>
+                    <RefreshCw className="size-3.5" />
+                  </Button>
+                }
+              />
             </div>
 
             <div className="space-y-1.5">

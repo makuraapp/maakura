@@ -9,79 +9,17 @@ import {
 	ArrowRight,
 	ShieldCheck,
 	UserPlus,
-	Eye,
-	EyeOff,
 	RefreshCw,
 	KeyRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { OTPInput } from "@/components/ui/otp-input";
 import { toast } from "sonner";
 import { createInitialSuperAdminAction } from "@/features/users/actions/user-actions";
 import { generatePassword } from "@/lib/generate-password";
 import { checkTwoFactorStatus, verifyTwoFactorLogin } from "@/features/users/actions/two-factor-actions";
-
-function PasswordInput({
-	value,
-	onChange,
-	placeholder,
-	required,
-	disabled,
-	autoFocus,
-	showGenerate,
-}: {
-	value: string;
-	onChange: (v: string) => void;
-	placeholder?: string;
-	required?: boolean;
-	disabled?: boolean;
-	autoFocus?: boolean;
-	showGenerate?: boolean;
-}) {
-	const [visible, setVisible] = useState(false);
-	return (
-		<div className="flex gap-1.5">
-			<div className="relative flex-1">
-				<Input
-					type={visible ? "text" : "password"}
-					value={value}
-					onChange={(e) => onChange(e.target.value)}
-					placeholder={placeholder}
-					required={required}
-					disabled={disabled}
-					autoFocus={autoFocus}
-					className="h-11 pr-10 font-mono"
-				/>
-				<button
-					type="button"
-					tabIndex={-1}
-					onClick={() => setVisible(!visible)}
-					className="absolute right-0 top-0 h-11 w-10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
-					{visible ?
-						<EyeOff className="size-4" />
-					:	<Eye className="size-4" />}
-				</button>
-			</div>
-			{showGenerate && (
-				<Button
-					type="button"
-					variant="outline"
-					size="icon"
-					onClick={() => {
-						const pw = generatePassword();
-						onChange(pw);
-						setVisible(true);
-					}}
-					disabled={disabled}
-					className="shrink-0 cursor-pointer"
-					title="Generate password">
-					<RefreshCw className="size-3.5" />
-				</Button>
-			)}
-		</div>
-	);
-}
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -94,6 +32,7 @@ export default function LoginPage() {
 	const [adminName, setAdminName] = useState("");
 	const [adminEmail, setAdminEmail] = useState("");
 	const [adminPassword, setAdminPassword] = useState("");
+	const [adminPasswordVisible, setAdminPasswordVisible] = useState(false);
 	const [confirmPassword, setConfirmPassword] = useState("");
 
 	const [loading, setLoading] = useState(false);
@@ -359,11 +298,29 @@ export default function LoginPage() {
 										</label>
 										<PasswordInput
 											value={adminPassword}
-											onChange={setAdminPassword}
+											onChange={(e) => setAdminPassword(e.target.value)}
+											visible={adminPasswordVisible}
+											onVisibleChange={setAdminPasswordVisible}
 											placeholder="Min 6 characters"
 											required
 											disabled={loading}
-											showGenerate
+											className="h-11"
+											actionSlot={
+												<Button
+													type="button"
+													variant="outline"
+													size="icon"
+													onClick={() => {
+														const pw = generatePassword();
+														setAdminPassword(pw);
+														setAdminPasswordVisible(true);
+													}}
+													disabled={loading}
+													className="shrink-0 cursor-pointer h-11 w-11"
+													title="Generate password">
+													<RefreshCw className="size-3.5" />
+												</Button>
+											}
 										/>
 									</div>
 
@@ -373,10 +330,11 @@ export default function LoginPage() {
 										</label>
 										<PasswordInput
 											value={confirmPassword}
-											onChange={setConfirmPassword}
+											onChange={(e) => setConfirmPassword(e.target.value)}
 											placeholder="Re-enter password"
 											required
 											disabled={loading}
+											className="h-11"
 										/>
 									</div>
 								</div>
@@ -523,10 +481,11 @@ export default function LoginPage() {
 												</label>
 												<PasswordInput
 													value={password}
-													onChange={setPassword}
+													onChange={(e) => setPassword(e.target.value)}
 													placeholder="Enter your password"
 													required
 													disabled={loading}
+													className="h-11"
 												/>
 											</div>
 										</div>

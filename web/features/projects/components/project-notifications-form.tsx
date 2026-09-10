@@ -50,7 +50,13 @@ const DEPLOYMENT_EVENTS: { value: NotificationEvent; label: string; description:
   { value: "deployment_failed", label: "Deploy Failed", description: "When a build or validation fails" },
 ]
 
-const ALL_SPIDER_EVENTS = [...RUN_EVENTS, ...DEPLOYMENT_EVENTS].map((e) => e.value)
+const QA_EVENTS: { value: NotificationEvent; label: string; description: string }[] = [
+  { value: "qa_passed", label: "QA Passed", description: "When crawl data passes all QA validation rules" },
+  { value: "qa_failed", label: "QA Failed", description: "When crawl data fails one or more QA validation rules" },
+  { value: "qa_warning", label: "QA Warning", description: "When crawl data passes with rule warnings" },
+]
+
+const ALL_SPIDER_EVENTS = [...RUN_EVENTS, ...DEPLOYMENT_EVENTS, ...QA_EVENTS].map((e) => e.value)
 
 function EventSwitchRow({
   label,
@@ -440,7 +446,7 @@ export function ProjectNotificationsForm({ projectId }: { projectId: string }) {
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-4">
                         <div className="divide-y divide-border/40">
                           <div className="text-xs font-semibold text-muted-foreground/80 uppercase tracking-wider py-1.5">
                             Runs
@@ -460,6 +466,20 @@ export function ProjectNotificationsForm({ projectId }: { projectId: string }) {
                             Deployments
                           </div>
                           {DEPLOYMENT_EVENTS.map((ev) => (
+                            <EventSwitchRow
+                              key={ev.value}
+                              label={ev.label}
+                              description={ev.description}
+                              checked={selected.includes(ev.value)}
+                              onCheckedChange={() => toggleSpiderEvent(key, ev.value)}
+                            />
+                          ))}
+                        </div>
+                        <div className="divide-y divide-border/40">
+                          <div className="text-xs font-semibold text-muted-foreground/80 uppercase tracking-wider py-1.5">
+                            Quality Assurance (QA)
+                          </div>
+                          {QA_EVENTS.map((ev) => (
                             <EventSwitchRow
                               key={ev.value}
                               label={ev.label}

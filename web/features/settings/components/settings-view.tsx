@@ -18,6 +18,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -215,8 +216,7 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
                 <label className="text-xs font-semibold text-foreground block">
                   Registry Password / Token
                 </label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={registryPassword}
                   onChange={(e) => setRegistryPassword(e.target.value)}
                   placeholder={

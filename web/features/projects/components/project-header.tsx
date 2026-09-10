@@ -6,6 +6,7 @@ import { CopyButton } from "@/components/shared/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { headerBanner, pageTitle, pageDescription } from "@/lib/ui-classes"
 import { truncateId } from "@/lib/utils"
+import { useBreadcrumbTitle } from "@/components/layout/breadcrumb-context"
 import type { ProjectWithCounts } from "../types"
 
 interface ProjectHeaderProps {
@@ -15,6 +16,8 @@ interface ProjectHeaderProps {
 }
 
 export function ProjectHeader({ project, actionSlot, backHref = "/projects" }: ProjectHeaderProps) {
+  useBreadcrumbTitle(project.id, project.name)
+
   return (
     <div className="space-y-3 w-full">
       <div className={headerBanner}>

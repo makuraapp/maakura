@@ -70,19 +70,30 @@ export function Breadcrumbs() {
               }
             }
           } else if (prevSeg === "spiders") {
-            const projectId = i >= 2 ? segments[i - 2] : ""
-            const projectSeg = i >= 2 ? segments[i - 1] : ""
+            const spidersIdx = segments.indexOf("spiders")
+            const projectId = spidersIdx >= 1 ? segments[spidersIdx - 1] : ""
             const isProjectUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)
-            if (isProjectUuid && projectSeg === "projects") {
+            if (isProjectUuid) {
               const res = await fetch(`/api/projects/${projectId}/spiders`)
               if (res.ok) {
                 const json = await res.json()
                 const list = json.data || json
-                const found = Array.isArray(list) ? list.find((s: any) => s.id === seg) : null
-                const label = found?.name || found?.spiderName || "Spider"
-                globalTitleCache[seg] = label
-                setTitle(seg, label)
-                setFetchedTitles((p) => ({ ...p, [seg]: label }))
+                if (Array.isArray(list)) {
+                  list.forEach((s: any) => {
+                    if (s.id) {
+                      const sName = s.spiderName || s.name
+                      if (sName) {
+                        globalTitleCache[s.id] = sName
+                        setTitle(s.id, sName)
+                      }
+                    }
+                  })
+                  const found = list.find((s: any) => s.id === seg || s.spiderName === seg || s.name === seg)
+                  const label = found?.spiderName || found?.name || "Spider"
+                  globalTitleCache[seg] = label
+                  setTitle(seg, label)
+                  setFetchedTitles((p) => ({ ...p, [seg]: label }))
+                }
               }
             }
           } else if (prevSeg === "deployments") {

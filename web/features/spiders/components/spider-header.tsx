@@ -8,6 +8,7 @@ import { headerBanner, pageTitle } from "@/lib/ui-classes"
 import { getStatusPillStyle } from "@/lib/status-styles"
 
 import { cn } from "@/lib/utils"
+import { useBreadcrumbTitle } from "@/components/layout/breadcrumb-context"
 import type { Spider } from "../types"
 import type { Project } from "@/features/projects/types"
 
@@ -19,6 +20,9 @@ interface SpiderHeaderProps {
 }
 
 export function SpiderHeader({ spider, project, actionSlot, backHref }: SpiderHeaderProps) {
+  useBreadcrumbTitle(spider.id, spider.spiderName || spider.name)
+  useBreadcrumbTitle(project?.id, project?.name)
+
   const isReady = spider.enabled && spider.latestDeployment?.status === "READY"
   const pillStyle = getStatusPillStyle(isReady ? "READY" : !spider.enabled ? "CANCELLED" : "BUILDING")
 

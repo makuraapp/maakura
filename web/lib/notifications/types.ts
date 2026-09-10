@@ -10,12 +10,15 @@ export type NotificationEvent =
   | "run_failed"
   | "run_timeout"
   | "run_cancelled"
+  | "qa_passed"
+  | "qa_failed"
+  | "qa_warning"
 
 export const NOTIFICATION_EVENTS: {
   value: NotificationEvent
   label: string
   description: string
-  category: "Deployment" | "Run"
+  category: "Deployment" | "Run" | "QA"
 }[] = [
     {
       value: "deployment_queued",
@@ -70,6 +73,24 @@ export const NOTIFICATION_EVENTS: {
       label: "Run cancelled",
       description: "When a spider run is cancelled",
       category: "Run",
+    },
+    {
+      value: "qa_passed",
+      label: "QA validation passed",
+      description: "When spider output passes all QA validation rules",
+      category: "QA",
+    },
+    {
+      value: "qa_failed",
+      label: "QA validation failed",
+      description: "When spider output fails one or more QA validation rules",
+      category: "QA",
+    },
+    {
+      value: "qa_warning",
+      label: "QA validation warning",
+      description: "When spider output passes validation but has non-critical warnings",
+      category: "QA",
     },
   ]
 

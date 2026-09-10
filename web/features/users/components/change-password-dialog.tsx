@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { KeyRound, Loader2, RefreshCw, Eye, EyeOff } from "lucide-react"
+import { KeyRound, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { changePasswordAction } from "../actions/user-actions"
 import { generatePassword } from "@/lib/generate-password"
 import type { User as UserType } from "../types"
@@ -108,62 +109,44 @@ export function ChangePasswordDialog({ user }: ChangePasswordDialogProps) {
               <label className="text-xs font-semibold text-foreground block">
                 New Password <span className="text-destructive">*</span>
               </label>
-              <div className="flex gap-1.5">
-                <div className="relative flex-1">
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Minimum 6 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={loading}
-                    className="font-mono h-9 pr-9"
-                    autoFocus
-                  />
-                  <button
+              <PasswordInput
+                placeholder="Minimum 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                visible={showPassword}
+                onVisibleChange={setShowPassword}
+                disabled={loading}
+                className="h-9"
+                autoFocus
+                actionSlot={
+                  <Button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    tabIndex={-1}
+                    variant="outline"
+                    size="icon"
+                    onClick={handleGenerate}
+                    disabled={loading}
+                    className="shrink-0 cursor-pointer h-9 w-9"
+                    title="Generate password"
                   >
-                    {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </button>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={handleGenerate}
-                  disabled={loading}
-                  className="shrink-0 cursor-pointer"
-                  title="Generate password"
-                >
-                  <RefreshCw className="size-3.5" />
-                </Button>
-              </div>
+                    <RefreshCw className="size-3.5" />
+                  </Button>
+                }
+              />
             </div>
 
             <div className="space-y-2">
               <label className="text-xs font-semibold text-foreground block">
                 Confirm Password <span className="text-destructive">*</span>
               </label>
-              <div className="relative">
-                <Input
-                  type={showConfirm ? "text" : "password"}
-                  placeholder="Re-enter password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  disabled={loading}
-                  className="font-mono h-9 pr-9"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirm(!showConfirm)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                  tabIndex={-1}
-                >
-                  {showConfirm ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                </button>
-              </div>
+              <PasswordInput
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                visible={showConfirm}
+                onVisibleChange={setShowConfirm}
+                disabled={loading}
+                className="h-9"
+              />
             </div>
           </div>
 

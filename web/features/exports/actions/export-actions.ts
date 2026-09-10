@@ -54,14 +54,9 @@ export async function createExportAction(runId: string, format: ExportFormat) {
 
     // Automatically create a public share link token so it is immediately shareable
     const token = generateExportToken()
-    await createExportLink(job.id, token, auth.session?.user?.id)
+    const shareLink = await createExportLink(job.id, token, auth.session?.user?.id)
 
     const updated = await getExportJob(job.id)
-
-    // Auto-create a public share link
-    const token = generateExportToken()
-    const shareLink = await createExportLink(updated!.id, token, auth.session?.user?.id)
-
     return { success: true, data: updated, shareLink }
   } catch (error: any) {
     await updateExportJobStatus(job.id, "FAILED", { errorMessage: error.message })
@@ -117,14 +112,9 @@ export async function autoExportRunAction(runId: string, format?: ExportFormat) 
 
     // Automatically create a public share link token
     const token = generateExportToken()
-    await createExportLink(job.id, token, auth.session?.user?.id)
+    const shareLink = await createExportLink(job.id, token, auth.session?.user?.id)
 
     const updated = await getExportJob(job.id)
-
-    // Auto-create a public share link
-    const token = generateExportToken()
-    const shareLink = await createExportLink(updated!.id, token, auth.session?.user?.id)
-
     return { success: true, data: updated, shareLink, created: true }
   } catch (error: any) {
     await updateExportJobStatus(job.id, "FAILED", { errorMessage: error.message })

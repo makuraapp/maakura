@@ -11,12 +11,11 @@ import {
   RefreshCw,
   AlertTriangle,
   QrCode,
-  Eye,
-  EyeOff,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { OTPInput } from "@/components/ui/otp-input"
@@ -595,25 +594,16 @@ function EnabledState({
                 <Label className="text-xs font-semibold text-foreground block">
                   Confirm Password <span className="text-destructive">*</span>
                 </Label>
-                <div className="relative">
-                  <Input
-                    type={disableShowPw ? "text" : "password"}
-                    placeholder="Enter your password"
-                    value={disablePassword}
-                    onChange={(e) => setDisablePassword(e.target.value)}
-                    disabled={disableLoading}
-                    className="font-mono h-9 pr-9"
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setDisableShowPw(!disableShowPw)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    tabIndex={-1}
-                  >
-                    {disableShowPw ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  placeholder="Enter your password"
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  visible={disableShowPw}
+                  onVisibleChange={setDisableShowPw}
+                  disabled={disableLoading}
+                  className="h-9"
+                  autoFocus
+                />
               </div>
             </div>
 
@@ -662,25 +652,16 @@ function EnabledState({
                   <Label className="text-xs font-semibold text-foreground block">
                     Confirm Password <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      type={regenShowPw ? "text" : "password"}
-                      placeholder="Enter your password"
-                      value={regenPassword}
-                      onChange={(e) => setRegenPassword(e.target.value)}
-                      disabled={regenLoading}
-                      className="font-mono h-9 pr-9"
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setRegenShowPw(!regenShowPw)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                      tabIndex={-1}
-                    >
-                      {regenShowPw ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                    </button>
-                  </div>
+                  <PasswordInput
+                    placeholder="Enter your password"
+                    value={regenPassword}
+                    onChange={(e) => setRegenPassword(e.target.value)}
+                    visible={regenShowPw}
+                    onVisibleChange={setRegenShowPw}
+                    disabled={regenLoading}
+                    className="h-9"
+                    autoFocus
+                  />
                 </div>
               </div>
 

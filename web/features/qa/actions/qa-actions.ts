@@ -222,5 +222,16 @@ export async function rerunQaAction(runId: string) {
 
   await updateCrawlRunQaStatus(runId, overallStatus)
 
+  // Dispatch QA completion notification asynchronously
+  const { notifyQaEvent } = await import("@/lib/notifications/dispatcher")
+  notifyQaEvent(runId, {
+    status: overallStatus,
+    checked: totalChecked,
+    passed: totalPassed,
+    failed: totalFailed,
+    warnings: totalWarnings,
+    failureRate,
+  }).catch((err) => console.error("[QA] Failed to send QA notification:", err))
+
   return { success: true, data: { qaRunId: qaRun.id, status: overallStatus } }
 }

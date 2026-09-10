@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
 import { PageHeader } from "@/components/layout/page-header"
@@ -132,8 +133,7 @@ export function EmailIntegrationView({ canManage = true }: { canManage?: boolean
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-foreground block">Password</label>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     value={smtp.password || ""}
                     onChange={(e) => setSmtp((s) => ({ ...s, password: e.target.value }))}
                     placeholder="••••••••"

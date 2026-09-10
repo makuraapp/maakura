@@ -12,8 +12,6 @@ import {
   Save,
   ExternalLink,
   ShieldCheck,
-  Eye,
-  EyeOff,
   FolderGit2,
   ArrowUpRight,
   Download,
@@ -30,6 +28,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -81,8 +80,6 @@ export function ZyteIntegrationView({
   const [password, setPassword] = useState("")
   const [apiKey, setApiKey] = useState("")
   const [organizationId, setOrganizationId] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
-  const [showApiKey, setShowApiKey] = useState(false)
   const [savingAccount, setSavingAccount] = useState(false)
   const [testingAccount, setTestingAccount] = useState(false)
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
@@ -113,8 +110,6 @@ export function ZyteIntegrationView({
     setPassword("")
     setApiKey("")
     setOrganizationId("")
-    setShowPassword(false)
-    setShowApiKey(false)
     setTestResult(null)
     setModalOpen(true)
   }
@@ -127,8 +122,6 @@ export function ZyteIntegrationView({
     setPassword("") // keep blank unless replacing
     setApiKey("") // keep blank unless replacing
     setOrganizationId(acc.organizationId || "")
-    setShowPassword(false)
-    setShowApiKey(false)
     setTestResult(null)
     setModalOpen(true)
   }
@@ -765,24 +758,12 @@ export function ZyteIntegrationView({
                   <label className="text-xs font-semibold text-foreground block">
                     Password
                   </label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={editingAccountId ? "•••••••• (Unchanged)" : "Zyte password"}
-                      className="text-xs flex-1 font-mono h-9"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="h-9 px-2.5 shrink-0 cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                    </Button>
-                  </div>
+                  <PasswordInput
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={editingAccountId ? "•••••••• (Unchanged)" : "Zyte password"}
+                    className="text-xs h-9"
+                  />
                 </div>
               </div>
 
@@ -802,24 +783,12 @@ export function ZyteIntegrationView({
                     <ExternalLink className="size-3" />
                   </a>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type={showApiKey ? "text" : "password"}
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder={editingAccountId ? "•••••••••••••••••••• (Unchanged)" : "32-character API key"}
-                    className="font-mono text-xs flex-1 h-9"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowApiKey(!showApiKey)}
-                    className="h-9 px-2.5 shrink-0 cursor-pointer"
-                  >
-                    {showApiKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </Button>
-                </div>
+                <PasswordInput
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={editingAccountId ? "•••••••••••••••••••• (Unchanged)" : "32-character API key"}
+                  className="text-xs h-9"
+                />
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Used for basic auth execution against Zyte Scrapy Cloud run & storage APIs.
                 </p>
