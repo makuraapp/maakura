@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     if (error) return error
 
     const { searchParams } = new URL(req.url)
+    const deploymentId = searchParams.get("deploymentId") || undefined
     const status = searchParams.get("status") || undefined
     const spiderName = searchParams.get("spiderName") || undefined
     const limit = parseInt(searchParams.get("limit") || "50", 10)
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
 
     const result = await getRuns({
       projectId,
+      deploymentId,
       status,
       spiderName,
       limit,

@@ -80,6 +80,25 @@ class RunExecutionTask:
             if len(log_buffer) >= 50:
                 self._flush_logs(run_id, log_buffer)
 
+        streamed_item_count = 0
+
+        def handle_item_stream(new_items: List[Dict[str, Any]]):
+            nonlocal streamed_item_count
+            if not new_items:
+                return
+            try:
+                with self.session_factory() as session:
+                    repo = Repository(session)
+                    for i in range(0, len(new_items), STORAGE_BATCH_SIZE):
+                        batch = new_items[i : i + STORAGE_BATCH_SIZE]
+                        repo.save_items_batch(run_id, batch)
+                    streamed_item_count += len(new_items)
+                    repo.update_run_item_count(run_id, streamed_item_count)
+                    session.commit()
+                    log.info("items_streamed_live", count=len(new_items), total=streamed_item_count)
+            except Exception as stream_err:
+                log.warning("stream_item_save_warning", error=str(stream_err))
+
         # 2. Transition to RUNNING as execution begins
         with self.session_factory() as session:
             repo = Repository(session)
@@ -100,6 +119,7 @@ class RunExecutionTask:
                     run=run_obj,
                     deployment=dep_obj,
                     log_callback=handle_log_stream,
+                    item_callback=handle_item_stream,
                 )
                 log.info(
                     "container_exited",
@@ -160,23 +180,24 @@ class RunExecutionTask:
                 run_obj = repo.get_run(run_id)
                 storage_instance = StorageFactory.create_and_open(run_obj, self.session_factory)
 
-                # Write items to configured storage instance (e.g. Postgres, Filesystem, S3)
-                if items:
+                # If external storage (filesystem or s3), write all items to external storage
+                if items and not isinstance(storage_instance, PostgresCrawlStorage):
                     for i in range(0, len(items), STORAGE_BATCH_SIZE):
                         batch = items[i : i + STORAGE_BATCH_SIZE]
                         storage_instance.write_items(batch)
 
-                # If external storage (filesystem or s3), also mirror items to DB crawl_items table for UI visibility
-                if items and not isinstance(storage_instance, PostgresCrawlStorage):
-                    for i in range(0, len(items), STORAGE_BATCH_SIZE):
-                        batch = items[i : i + STORAGE_BATCH_SIZE]
+                # For PostgreSQL crawl_items table: only insert un-streamed trailing items if any
+                trailing_items = items[streamed_item_count:] if len(items) > streamed_item_count else []
+                if trailing_items:
+                    for i in range(0, len(trailing_items), STORAGE_BATCH_SIZE):
+                        batch = trailing_items[i : i + STORAGE_BATCH_SIZE]
                         repo.save_items_batch(run_id, batch)
 
                 # Finalize storage output
                 final_output = storage_instance.finalize()
 
                 # Update CrawlRun with output metadata and final item_count
-                total_items = max(len(items), final_output.item_count)
+                total_items = max(len(items), streamed_item_count + len(trailing_items), final_output.item_count)
                 repo.update_run_output(
                     run_id=run_id,
                     item_count=total_items,

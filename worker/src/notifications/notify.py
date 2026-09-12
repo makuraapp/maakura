@@ -188,7 +188,7 @@ def notify_run_event(run_id, event: str) -> None:
                     except Exception:
                         notified = []
                 if event in notified:
-                    logger.debug("notify_run_event_skip_already_sent", run=str(run_id), event=event)
+                    logger.debug("notify_run_event_skip_already_sent", run=str(run_id), event_name=event)
                     return
 
                 crawler_id = run.deployment.crawler_id if run.deployment else None

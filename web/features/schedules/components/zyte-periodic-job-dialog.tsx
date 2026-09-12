@@ -256,7 +256,7 @@ export function ZytePeriodicJobDialog({
 
             {/* Priority & Description */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-semibold">Job Priority (1-4)</Label>
                 <Select
                   value={String(priority)}
@@ -274,7 +274,7 @@ export function ZytePeriodicJobDialog({
                 </Select>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-semibold">Description (Optional)</Label>
                 <Input
                   value={description}

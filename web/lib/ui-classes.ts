@@ -38,7 +38,7 @@ export const pageDescription =
 
 /** Section heading (h2/h3) inside a page. */
 export const sectionHeader =
-	"text-base font-semibold text-foreground tracking-tight flex items-start gap-2";
+	"text-base font-semibold text-foreground tracking-tight flex items-center gap-2";
 
 /** Stat tile inner typography — keep identical on every tile in the app. */
 export const statTileLabel =

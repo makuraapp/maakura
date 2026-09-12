@@ -186,6 +186,7 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
           image_digest VARCHAR(255),
           git_commit VARCHAR(128),
           git_branch VARCHAR(128),
+          version VARCHAR(64),
           status VARCHAR(64) NOT NULL DEFAULT 'READY',
           build_logs TEXT,
           error TEXT,
@@ -295,9 +296,23 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         ADD COLUMN IF NOT EXISTS output_location TEXT,
         ADD COLUMN IF NOT EXISTS output_size_bytes BIGINT,
         ADD COLUMN IF NOT EXISTS item_count INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS retry_count INT NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS max_retries INT NOT NULL DEFAULT 3,
+        ADD COLUMN IF NOT EXISTS timeout_seconds INT,
         ADD COLUMN IF NOT EXISTS resource_limits JSONB NOT NULL DEFAULT '{}',
         ADD COLUMN IF NOT EXISTS proxy_config JSONB,
-        ADD COLUMN IF NOT EXISTS spider_args JSONB NOT NULL DEFAULT '{}';
+        ADD COLUMN IF NOT EXISTS spider_args JSONB NOT NULL DEFAULT '{}',
+        ADD COLUMN IF NOT EXISTS qa_status VARCHAR(64),
+        ADD COLUMN IF NOT EXISTS notified_events JSONB NOT NULL DEFAULT '[]';
+
+        ALTER TABLE crawl_runs ALTER COLUMN retry_count SET DEFAULT 0;
+        ALTER TABLE crawl_runs ALTER COLUMN max_retries SET DEFAULT 3;
+        ALTER TABLE crawl_runs ALTER COLUMN item_count SET DEFAULT 0;
+        ALTER TABLE crawl_runs ALTER COLUMN resource_limits SET DEFAULT '{}';
+        ALTER TABLE crawl_runs ALTER COLUMN spider_args SET DEFAULT '{}';
+        UPDATE crawl_runs SET retry_count = 0 WHERE retry_count IS NULL;
+        UPDATE crawl_runs SET max_retries = 3 WHERE max_retries IS NULL;
+        UPDATE crawl_runs SET item_count = 0 WHERE item_count IS NULL;
       `)
 
       // Ensure all columns exist on projects
@@ -325,6 +340,7 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         ADD COLUMN IF NOT EXISTS image_digest VARCHAR(255),
         ADD COLUMN IF NOT EXISTS git_commit VARCHAR(128),
         ADD COLUMN IF NOT EXISTS git_branch VARCHAR(128),
+        ADD COLUMN IF NOT EXISTS version VARCHAR(64),
         ADD COLUMN IF NOT EXISTS build_logs TEXT,
         ADD COLUMN IF NOT EXISTS error TEXT,
         ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}',
@@ -332,6 +348,7 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         ADD COLUMN IF NOT EXISTS build_finished_at TIMESTAMPTZ;
 
         ALTER TABLE deployments ALTER COLUMN crawler_id DROP NOT NULL;
+        UPDATE deployments SET version = COALESCE(SUBSTRING(git_commit FROM 1 FOR 7), 'v1') WHERE version IS NULL;
       `)
 
       // Ensure crawl_schedules columns and defaults
@@ -553,6 +570,23 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
           IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'crawl_runs' AND column_name = 'exported') THEN
             ALTER TABLE crawl_runs DROP COLUMN exported;
           END IF;
+
+          -- Ensure crawl_runs default values for non-null columns
+          IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'crawl_runs' AND column_name = 'retry_count') THEN
+            ALTER TABLE crawl_runs ALTER COLUMN retry_count SET DEFAULT 0;
+          END IF;
+          IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'crawl_runs' AND column_name = 'max_retries') THEN
+            ALTER TABLE crawl_runs ALTER COLUMN max_retries SET DEFAULT 3;
+          END IF;
+          IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'crawl_runs' AND column_name = 'item_count') THEN
+            ALTER TABLE crawl_runs ALTER COLUMN item_count SET DEFAULT 0;
+          END IF;
+          IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'crawl_runs' AND column_name = 'resource_limits') THEN
+            ALTER TABLE crawl_runs ALTER COLUMN resource_limits SET DEFAULT '{}'::jsonb;
+          END IF;
+          IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'crawl_runs' AND column_name = 'spider_args') THEN
+            ALTER TABLE crawl_runs ALTER COLUMN spider_args SET DEFAULT '{}'::jsonb;
+          END IF;
         END $$;
       `)
 
@@ -625,6 +659,56 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         );
         CREATE INDEX IF NOT EXISTS idx_export_links_token ON export_links (token);
         CREATE INDEX IF NOT EXISTS idx_export_links_export ON export_links (export_id);
+      `)
+
+      // 26. Workflow Automations
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS workflows (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          name VARCHAR(255) NOT NULL,
+          description TEXT,
+          enabled BOOLEAN NOT NULL DEFAULT true,
+          current_version INT NOT NULL DEFAULT 1,
+          definition JSONB NOT NULL DEFAULT '{}',
+          inputs JSONB NOT NULL DEFAULT '[]',
+          created_by UUID REFERENCES users(id),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_workflows_project ON workflows (project_id);
+
+        CREATE TABLE IF NOT EXISTS workflow_runs (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          workflow_id UUID NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+          workflow_version INT NOT NULL,
+          status VARCHAR(32) NOT NULL DEFAULT 'QUEUED',
+          inputs JSONB NOT NULL DEFAULT '{}',
+          error TEXT,
+          started_at TIMESTAMPTZ,
+          finished_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow ON workflow_runs (workflow_id);
+        CREATE INDEX IF NOT EXISTS idx_workflow_runs_status ON workflow_runs (status);
+
+        CREATE TABLE IF NOT EXISTS workflow_node_runs (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          workflow_run_id UUID NOT NULL REFERENCES workflow_runs(id) ON DELETE CASCADE,
+          node_id VARCHAR(128) NOT NULL,
+          node_type VARCHAR(64) NOT NULL,
+          status VARCHAR(32) NOT NULL DEFAULT 'QUEUED',
+          crawl_run_id UUID REFERENCES crawl_runs(id) ON DELETE SET NULL,
+          input_data JSONB,
+          output_data JSONB,
+          output_ref TEXT,
+          error TEXT,
+          started_at TIMESTAMPTZ,
+          finished_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_workflow_node_runs_workflow_run ON workflow_node_runs (workflow_run_id);
+        CREATE INDEX IF NOT EXISTS idx_workflow_node_runs_crawl_run ON workflow_node_runs (crawl_run_id);
       `)
 
       // Seed RBAC data for pre-existing databases

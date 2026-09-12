@@ -14,6 +14,7 @@ interface RunTableWithPollingProps {
   defaultPageSize?: number
   pageSizeOptions?: number[]
   disablePagination?: boolean
+  hideFilters?: boolean
   validatingRunIds?: Set<string>
   pollIntervalMs?: number
 }

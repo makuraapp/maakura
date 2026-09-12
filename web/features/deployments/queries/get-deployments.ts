@@ -150,9 +150,10 @@ export async function getDeploymentById(id: string): Promise<Deployment | null> 
         FROM deployments d
         LEFT JOIN crawlers c ON c.id = d.crawler_id
         LEFT JOIN crawl_runs r ON r.deployment_id = d.id
-        WHERE d.id = ${id}::uuid
+        WHERE d.project_id = (SELECT project_id FROM deployments WHERE id = ${id}::uuid)
         GROUP BY d.id, d.project_id, d.crawler_id, c.name, c.spider_name, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.build_logs, d.error, d.metadata, d.build_started_at, d.build_finished_at, d.created_at, d.updated_at
       ) q
+      WHERE q.id = ${id}::uuid
       LIMIT 1
     `) as any[]
 

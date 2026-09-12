@@ -107,6 +107,7 @@ export interface CreateRunInput {
 
 export interface RunFilters {
   projectId?: string
+  deploymentId?: string
   status?: string
   spiderName?: string
   limit?: number

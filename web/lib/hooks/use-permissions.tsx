@@ -24,6 +24,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     Permissions.INTEGRATION_VIEW, Permissions.INTEGRATION_CONNECT, Permissions.INTEGRATION_DISCONNECT, Permissions.INTEGRATION_MANAGE,
     Permissions.SETTINGS_VIEW, Permissions.SETTINGS_MANAGE,
     Permissions.CREDENTIAL_VIEW, Permissions.CREDENTIAL_MANAGE,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_CREATE, Permissions.WORKFLOW_UPDATE, Permissions.WORKFLOW_DELETE, Permissions.WORKFLOW_RUN, Permissions.WORKFLOW_SCHEDULE,
   ],
   developer: [
     Permissions.WORKSPACE_VIEW,
@@ -36,6 +37,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     Permissions.STORAGE_VIEW,
     Permissions.INTEGRATION_VIEW, Permissions.INTEGRATION_CONNECT,
     Permissions.SETTINGS_VIEW,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_CREATE, Permissions.WORKFLOW_UPDATE, Permissions.WORKFLOW_DELETE, Permissions.WORKFLOW_RUN,
   ],
   operator: [
     Permissions.WORKSPACE_VIEW,
@@ -47,6 +49,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     Permissions.SCHEDULE_VIEW, Permissions.SCHEDULE_ENABLE, Permissions.SCHEDULE_DISABLE,
     Permissions.STORAGE_VIEW,
     Permissions.SETTINGS_VIEW,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_RUN,
   ],
   viewer: [
     Permissions.WORKSPACE_VIEW,
@@ -58,6 +61,7 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     Permissions.SCHEDULE_VIEW,
     Permissions.STORAGE_VIEW,
     Permissions.SETTINGS_VIEW,
+    Permissions.WORKFLOW_VIEW,
   ],
 }
 

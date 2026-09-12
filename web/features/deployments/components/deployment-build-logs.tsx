@@ -1,11 +1,13 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { Terminal, Wifi, WifiOff, Loader2, Copy, Check } from "lucide-react"
+import { Terminal, Wifi, WifiOff, Loader2, Copy, Check, ArrowDownUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
+
+import { normalizeLogText } from "./deployment-logs-tab"
 
 interface DeploymentBuildLogsProps {
   deploymentId: string
@@ -29,6 +31,7 @@ export function DeploymentBuildLogs({
   onStatusComplete,
 }: DeploymentBuildLogsProps) {
   const [logs, setLogs] = useState<string | null>(initialLogs || null)
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc")
   const [isConnected, setIsConnected] = useState(false)
   const [copied, setCopied] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -47,7 +50,16 @@ export function DeploymentBuildLogs({
     es.onerror = () => setIsConnected(false)
 
     es.addEventListener("logs", (event) => {
-      setLogs(event.data)
+      let raw = event.data
+      try {
+        const payload = JSON.parse(event.data)
+        if (typeof payload === "string") {
+          raw = payload
+        } else if (payload && typeof payload.logs === "string") {
+          raw = payload.logs
+        }
+      } catch {}
+      setLogs(raw)
     })
 
     es.addEventListener("complete", (event) => {
@@ -66,15 +78,29 @@ export function DeploymentBuildLogs({
     }
   }, [deploymentId, initialStatus, onStatusComplete])
 
+  const parsedLines = useMemo(() => {
+    const text = normalizeLogText(logs)
+    if (!text) return []
+    const lines = text.split(/\r?\n/)
+    return sortOrder === "desc" ? [...lines].reverse() : lines
+  }, [logs, sortOrder])
+
+  const displayText = useMemo(() => parsedLines.join("\n"), [parsedLines])
+
   useEffect(() => {
     if (containerRef.current && logs) {
-      containerRef.current.scrollTop = containerRef.current.scrollHeight
+      if (sortOrder === "desc") {
+        containerRef.current.scrollTop = 0
+      } else {
+        containerRef.current.scrollTop = containerRef.current.scrollHeight
+      }
     }
-  }, [logs])
+  }, [logs, sortOrder])
 
   const copyLogs = () => {
-    if (!logs) return
-    navigator.clipboard.writeText(logs)
+    const text = normalizeLogText(logs)
+    if (!text) return
+    navigator.clipboard.writeText(text)
     setCopied(true)
     toast.success("Build logs copied")
     setTimeout(() => setCopied(false), 2000)
@@ -108,7 +134,20 @@ export function DeploymentBuildLogs({
             </div>
           )}
 
-          {logs && (
+          {displayText && (
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
+              className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer font-sans"
+              title={sortOrder === "desc" ? "Switch to Oldest on Top (Chronological)" : "Switch to Newest on Top"}
+            >
+              <ArrowDownUp className="size-3 text-primary" />
+              <span>{sortOrder === "desc" ? "Newest First" : "Oldest First"}</span>
+            </Button>
+          )}
+
+          {displayText && (
             <Button
               variant="ghost"
               size="xs"
@@ -135,7 +174,7 @@ export function DeploymentBuildLogs({
         ref={containerRef}
         className={`p-4 bg-muted/20 dark:bg-card/40 text-foreground font-mono text-xs overflow-y-auto whitespace-pre-wrap leading-relaxed select-text ${maxHeight}`}
       >
-        {logs || (
+        {displayText || (
           <span className="text-muted-foreground flex items-center gap-2">
             {isLive && <Loader2 className="size-3 animate-spin" />}
             {isLive ? "Waiting for container build logs..." : "No build logs recorded."}

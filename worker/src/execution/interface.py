@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional, Protocol
+from typing import Any, Callable, Dict, List, Optional, Protocol
 import uuid
 from src.database.models import CrawlRun, Deployment
 
@@ -24,6 +24,7 @@ class ExecutionBackend(Protocol):
         run: CrawlRun,
         deployment: Deployment,
         log_callback: Optional[Callable[[str, str], None]] = None,
+        item_callback: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
     ) -> ExecutionResult:
         """Executes the crawl run in an isolated environment and returns the result."""
         ...

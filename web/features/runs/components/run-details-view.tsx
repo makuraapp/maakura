@@ -32,11 +32,11 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { QaStatusBadge } from "@/features/qa/components/qa-status-badge"
 import { CopyButton } from "@/components/shared/copy-button"
 import { DownloadDialog } from "@/features/exports/components/download-dialog"
-import { RunExportsTab } from "@/features/exports/components/run-exports-tab"
+import { RunExportsTab, RunExportsToolbar } from "@/features/exports/components/run-exports-tab"
 import { getExportsAction } from "@/features/exports/actions/export-actions"
 import { RunOverview } from "./run-overview"
-import { RunLogs } from "./run-logs"
-import { RunItems } from "./run-items"
+import { RunLogs, RunLogsToolbar } from "./run-logs"
+import { RunItems, RunItemsToolbar } from "./run-items"
 import { useRunLive } from "../hooks/use-run-live"
 import { cancelRunAction, rerunAction } from "../actions/run-actions"
 import { formatDuration, formatRelativeTime, truncateId } from "@/lib/utils"
@@ -200,12 +200,42 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
     }
   }
 
+  // Tab-level Logs toolbar state
+  const [logsSearch, setLogsSearch] = useState("")
+  const [logsLevelFilter, setLogsLevelFilter] = useState<"all" | "error" | "warning" | "info">("all")
+  const [logsSortOrder, setLogsSortOrder] = useState<"desc" | "asc">("desc")
+  const [logsDisplayLimit, setLogsDisplayLimit] = useState<number>(500)
+
+  // Tab-level Items toolbar state
+  const [itemsSearch, setItemsSearch] = useState("")
+  const [itemsDisplayLimit, setItemsDisplayLimit] = useState<number>(100)
+  const [itemsIsAllExpanded, setItemsIsAllExpanded] = useState(true)
+  const [itemsExpandAllSignal, setItemsExpandAllSignal] = useState(0)
+  const [itemsCollapseAllSignal, setItemsCollapseAllSignal] = useState(0)
+
+  const handleToggleItemsExpandCollapse = () => {
+    if (itemsIsAllExpanded) {
+      setItemsCollapseAllSignal((s) => s + 1)
+      setItemsIsAllExpanded(false)
+    } else {
+      setItemsExpandAllSignal((s) => s + 1)
+      setItemsIsAllExpanded(true)
+    }
+  }
+
+  const isConstrainedHeight = activeTab === "logs" || activeTab === "items" || activeTab === "exports"
+
   return (
-    <div className="space-y-6">
+    <div
+      className={cn(
+        "space-y-4",
+        isConstrainedHeight && "h-[calc(100vh-6.5rem)] max-h-[calc(100vh-6.5rem)] flex flex-col overflow-hidden"
+      )}
+    >
       {/* Top Navigation & Header */}
-      <div className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border">
-          <div className="space-y-1.5">
+      <div className="space-y-3 shrink-0 pb-3 border-b border-border">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
               {backHref && (
                 <Link
@@ -220,14 +250,9 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
               </h1>
               <StatusBadge status={run.status} size="lg" showIcon />
               <QaStatusBadge status={runningQa ? "RUNNING" : (run.qaStatus as any)} />
-              {isLive && (
-                <Badge variant="info">
-                  Live Polling
-                </Badge>
-              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground font-mono">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground font-mono">
               <div className="flex items-center gap-1.5">
                 <span>Run ID:</span>
                 <span className="text-foreground font-semibold">{truncateId(run.id, 8)}</span>
@@ -253,7 +278,7 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {isRunningOrQueued && (
               <Button
                 variant="destructive"
@@ -298,58 +323,94 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
         </div>
       </div>
 
-      {/* Main Tab Controls */}
-      <Tabs
-        value={activeTab}
-        onValueChange={handleTabChange}
-        className="w-full"
-      >
-        <TabsList className="bg-muted/50 p-1 border border-border rounded-md h-9">
-          <TabsTrigger value="overview" className="gap-1.5 cursor-pointer rounded-sm text-xs font-semibold px-3 py-1.5 transition-colors data-active:bg-background data-active:text-foreground data-active:shadow-2xs">
-            <LayoutDashboard className="size-3.5" />
-            <span>Overview</span>
-          </TabsTrigger>
-          <TabsTrigger value="logs" className="gap-1.5 cursor-pointer rounded-sm text-xs font-semibold px-3 py-1.5 transition-colors data-active:bg-background data-active:text-foreground data-active:shadow-2xs">
-            <FileText className="size-3.5" />
-            <span>Logs</span>
-            {logs.length > 0 && (
-              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground ml-1">
-                {logs.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="items" className="gap-1.5 cursor-pointer rounded-sm text-xs font-semibold px-3 py-1.5 transition-colors data-active:bg-background data-active:text-foreground data-active:shadow-2xs">
-            <Database className="size-3.5" />
-            <span>Items</span>
-            {itemsTotal > 0 && (
-              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground ml-1">
-                {itemsTotal}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="exports" className="gap-1.5 cursor-pointer rounded-sm text-xs font-semibold px-3 py-1.5 transition-colors data-active:bg-background data-active:text-foreground data-active:shadow-2xs">
-            <Download className="size-3.5" />
-            <span>Exports</span>
-            {exportsQuery.data && exportsQuery.data.length > 0 && (
-              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground ml-1">
-                {exportsQuery.data.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="qa" className="gap-1.5 cursor-pointer rounded-sm text-xs font-semibold px-3 py-1.5 transition-colors data-active:bg-background data-active:text-foreground data-active:shadow-2xs">
-            <ShieldCheck className="size-3.5" />
-            <span>Validation</span>
-            {run.qaStatus && (
-              <span className="ml-1">
-                <QaStatusBadge status={runningQa ? "RUNNING" : (run.qaStatus as any)} size="sm" />
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {/* Main Tab Controls & Tab-Level Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+        >
+          <TabsList className="bg-muted/50 p-1 border border-border rounded-md h-9">
+            <TabsTrigger value="overview" className="gap-1.5">
+              <LayoutDashboard className="size-3.5" />
+              <span>Overview</span>
+            </TabsTrigger>
+            <TabsTrigger value="logs" className="gap-1.5">
+              <FileText className="size-3.5" />
+              <span>Logs</span>
+              {logs.length > 0 && (
+                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
+                  {logs.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="items" className="gap-1.5">
+              <Database className="size-3.5" />
+              <span>Items</span>
+              {itemsTotal > 0 && (
+                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
+                  {itemsTotal}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="exports" className="gap-1.5">
+              <Download className="size-3.5" />
+              <span>Exports</span>
+              {exportsQuery.data && exportsQuery.data.length > 0 && (
+                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
+                  {exportsQuery.data.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="qa" className="gap-1.5">
+              <ShieldCheck className="size-3.5" />
+              <span>Validation</span>
+              {run.qaStatus && (
+                <span className="ml-1">
+                  <QaStatusBadge status={runningQa ? "RUNNING" : (run.qaStatus as any)} size="sm" />
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Tab-Level Toolbar Controls */}
+        {activeTab === "logs" && (
+          <RunLogsToolbar
+            logs={logs}
+            runId={run.id}
+            search={logsSearch}
+            onSearchChange={setLogsSearch}
+            levelFilter={logsLevelFilter}
+            onLevelFilterChange={setLogsLevelFilter}
+            sortOrder={logsSortOrder}
+            onToggleSortOrder={() => setLogsSortOrder((o) => (o === "desc" ? "asc" : "desc"))}
+            displayLimit={logsDisplayLimit}
+            onDisplayLimitChange={setLogsDisplayLimit}
+            onRefresh={refetchAll}
+          />
+        )}
+
+        {activeTab === "items" && (
+          <RunItemsToolbar
+            search={itemsSearch}
+            onSearchChange={setItemsSearch}
+            isAllExpanded={itemsIsAllExpanded}
+            onToggleExpandCollapse={handleToggleItemsExpandCollapse}
+            totalCount={itemsTotal}
+            onRefresh={refetchAll}
+          />
+        )}
+
+        {activeTab === "exports" && (
+          <RunExportsToolbar
+            runId={run.id}
+            onRefresh={refetchAll}
+          />
+        )}
+      </div>
 
       {/* Tab Panels */}
-      <div>
+      <div className={cn("w-full", isConstrainedHeight && "flex-1 min-h-0 flex flex-col overflow-hidden")}>
         {activeTab === "overview" && (
           <RunOverview
             run={run}
@@ -361,23 +422,51 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
           />
         )}
         {activeTab === "logs" && (
-          <RunLogs logs={logs} runId={run.id} isLive={isLive} onRefresh={refetchAll} purged={logsPurged} />
+          <RunLogs
+            logs={logs}
+            runId={run.id}
+            isLive={isLive}
+            search={logsSearch}
+            levelFilter={logsLevelFilter}
+            sortOrder={logsSortOrder}
+            displayLimit={logsDisplayLimit}
+            onDisplayLimitChange={setLogsDisplayLimit}
+            onResetFilters={() => {
+              setLogsSearch("")
+              setLogsLevelFilter("all")
+            }}
+            onRefresh={refetchAll}
+            purged={logsPurged}
+            hideToolbar
+          />
         )}
         {activeTab === "items" && (
           <RunItems
             runId={run.id}
             items={items}
             totalCount={itemsTotal}
+            search={itemsSearch}
+            displayLimit={itemsDisplayLimit}
+            expandAllSignal={itemsExpandAllSignal}
+            collapseAllSignal={itemsCollapseAllSignal}
+            onDisplayLimitChange={setItemsDisplayLimit}
             outputLocation={run.outputLocation}
             outputFormat={run.outputFormat || undefined}
             storageType={run.storage?.type || run.storageType || undefined}
             storageName={run.storage?.name || run.storageName || undefined}
             onRefresh={refetchAll}
             purged={itemsPurged}
+            hideToolbar
           />
         )}
         {activeTab === "exports" && (
-          <RunExportsTab runId={run.id} runStatus={run.status} itemsTotal={itemsTotal} />
+          <RunExportsTab
+            runId={run.id}
+            runStatus={run.status}
+            itemsTotal={itemsTotal}
+            onRefresh={refetchAll}
+            hideToolbar
+          />
         )}
         {activeTab === "qa" && <RunQaPanel qaData={qaData} qaStatus={run.qaStatus} runningQa={runningQa} />}
       </div>

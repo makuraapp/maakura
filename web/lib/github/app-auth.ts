@@ -1,146 +1,165 @@
-import crypto from "crypto"
-import { SettingsService, GitHubAppConfig } from "../settings"
-import { db } from "../prisma"
+import crypto from "crypto";
+import { SettingsService, GitHubAppConfig } from "../settings";
+import { db } from "../prisma";
 
 function base64UrlEncode(str: string | Buffer): string {
-  const buf = typeof str === "string" ? Buffer.from(str) : str
-  return buf.toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_")
+	const buf = typeof str === "string" ? Buffer.from(str) : str;
+	return buf
+		.toString("base64")
+		.replace(/=/g, "")
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_");
 }
 
 /**
  * Generate GitHub App RS256 JWT valid for 10 minutes
  */
-export async function generateGitHubAppJwt(app?: { appId?: string; privateKey?: string }): Promise<string> {
-  let appId = app?.appId
-  let privateKey = app?.privateKey
+export async function generateGitHubAppJwt(app?: {
+	appId?: string;
+	privateKey?: string;
+}): Promise<string> {
+	let appId = app?.appId;
+	let privateKey = app?.privateKey;
 
-  if (!appId || !privateKey) {
-    // If an appId was given, lookup in saved apps
-    if (appId) {
-      const apps = await SettingsService.getGitHubApps()
-      const found = apps.find((a) => a.appId === appId || a.id === appId)
-      if (found) {
-        appId = found.appId
-        privateKey = found.privateKey
-      }
-    }
-    // Otherwise fallback to default settings
-    if (!appId) appId = (await SettingsService.get("GITHUB_APP_ID")) || undefined
-    if (!privateKey) privateKey = (await SettingsService.get("GITHUB_APP_PRIVATE_KEY")) || undefined
-  }
+	if (!appId || !privateKey) {
+		// If an appId was given, lookup in saved apps
+		if (appId) {
+			const apps = await SettingsService.getGitHubApps();
+			const found = apps.find((a) => a.appId === appId || a.id === appId);
+			if (found) {
+				appId = found.appId;
+				privateKey = found.privateKey;
+			}
+		}
+		// Otherwise fallback to default settings
+		if (!appId)
+			appId = (await SettingsService.get("GITHUB_APP_ID")) || undefined;
+		if (!privateKey)
+			privateKey =
+				(await SettingsService.get("GITHUB_APP_PRIVATE_KEY")) || undefined;
+	}
 
-  if (!appId || !privateKey) {
-    throw new Error("GitHub App ID or Private Key is not configured. Please set them in Platform Settings.")
-  }
+	if (!appId || !privateKey) {
+		throw new Error(
+			"GitHub App ID or Private Key is not configured. Please set them in Integrations.",
+		);
+	}
 
-  // Format private key properly if newlines were escaped
-  const formattedKey = privateKey.replace(/\\n/g, "\n").trim()
+	// Format private key properly if newlines were escaped
+	const formattedKey = privateKey.replace(/\\n/g, "\n").trim();
 
-  const now = Math.floor(Date.now() / 1000)
-  const header = {
-    alg: "RS256",
-    typ: "JWT",
-  }
-  const payload = {
-    iat: now - 60, // 60s in the past to allow for clock drift
-    exp: now + 480, // 8 minutes expiration
-    iss: appId,
-  }
+	const now = Math.floor(Date.now() / 1000);
+	const header = {
+		alg: "RS256",
+		typ: "JWT",
+	};
+	const payload = {
+		iat: now - 60, // 60s in the past to allow for clock drift
+		exp: now + 480, // 8 minutes expiration
+		iss: appId,
+	};
 
-  const encodedHeader = base64UrlEncode(JSON.stringify(header))
-  const encodedPayload = base64UrlEncode(JSON.stringify(payload))
-  const unsignedToken = `${encodedHeader}.${encodedPayload}`
+	const encodedHeader = base64UrlEncode(JSON.stringify(header));
+	const encodedPayload = base64UrlEncode(JSON.stringify(payload));
+	const unsignedToken = `${encodedHeader}.${encodedPayload}`;
 
-  const signer = crypto.createSign("RSA-SHA256")
-  signer.update(unsignedToken)
-  signer.end()
+	const signer = crypto.createSign("RSA-SHA256");
+	signer.update(unsignedToken);
+	signer.end();
 
-  const signature = signer.sign(formattedKey)
-  const encodedSignature = base64UrlEncode(signature)
+	const signature = signer.sign(formattedKey);
+	const encodedSignature = base64UrlEncode(signature);
 
-  return `${unsignedToken}.${encodedSignature}`
+	return `${unsignedToken}.${encodedSignature}`;
 }
 
 /**
  * Exchange GitHub App JWT for a short-lived Installation Access Token
  */
 export async function getInstallationAccessToken(
-  installationId: number | string,
-  app?: { appId?: string; privateKey?: string }
+	installationId: number | string,
+	app?: { appId?: string; privateKey?: string },
 ): Promise<string> {
-  const jwt = await generateGitHubAppJwt(app)
+	const jwt = await generateGitHubAppJwt(app);
 
-  const res = await fetch(`https://api.github.com/app/installations/${installationId}/access_tokens`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${jwt}`,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "Scrapy-Platform-App",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  })
+	const res = await fetch(
+		`https://api.github.com/app/installations/${installationId}/access_tokens`,
+		{
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${jwt}`,
+				Accept: "application/vnd.github+json",
+				"User-Agent": "Scrapy-Platform-App",
+				"X-GitHub-Api-Version": "2022-11-28",
+			},
+		},
+	);
 
-  if (!res.ok) {
-    const errText = await res.text()
-    throw new Error(`Failed to get installation access token for installation ${installationId}: ${errText}`)
-  }
+	if (!res.ok) {
+		const errText = await res.text();
+		throw new Error(
+			`Failed to get installation access token for installation ${installationId}: ${errText}`,
+		);
+	}
 
-  const data = await res.json()
-  return data.token
+	const data = await res.json();
+	return data.token;
 }
 
 const GITHUB_API_HEADERS = (token: string) => ({
-  Authorization: `Bearer ${token}`,
-  Accept: "application/vnd.github+json",
-  "User-Agent": "Scrapy-Platform-App",
-  "X-GitHub-Api-Version": "2022-11-28",
-})
+	Authorization: `Bearer ${token}`,
+	Accept: "application/vnd.github+json",
+	"User-Agent": "Scrapy-Platform-App",
+	"X-GitHub-Api-Version": "2022-11-28",
+});
 
 /**
  * List all installations for the authenticated GitHub App (handles the
  * object-wrapped, paginated `{ total_count, installations: [...] }` response).
  */
 export async function fetchAllAppInstallations(jwt: string): Promise<any[]> {
-  const installations: any[] = []
-  let page = 1
-  while (true) {
-    const res = await fetch(
-      `https://api.github.com/app/installations?per_page=100&page=${page}`,
-      { headers: GITHUB_API_HEADERS(jwt) }
-    )
-    if (!res.ok) break
-    const data = await res.json()
-    const batch = Array.isArray(data) ? data : data.installations || []
-    installations.push(...batch)
-    if (batch.length < 100) break
-    page++
-  }
-  return installations
+	const installations: any[] = [];
+	let page = 1;
+	while (true) {
+		const res = await fetch(
+			`https://api.github.com/app/installations?per_page=100&page=${page}`,
+			{ headers: GITHUB_API_HEADERS(jwt) },
+		);
+		if (!res.ok) break;
+		const data = await res.json();
+		const batch = Array.isArray(data) ? data : data.installations || [];
+		installations.push(...batch);
+		if (batch.length < 100) break;
+		page++;
+	}
+	return installations;
 }
 
 /**
  * List all repositories accessible to an installation (handles the
  * object-wrapped, paginated `{ total_count, repositories: [...] }` response).
  */
-export async function fetchAllInstallationRepositories(token: string): Promise<any[]> {
-  const repositories: any[] = []
-  let page = 1
-  while (true) {
-    const res = await fetch(
-      `https://api.github.com/installation/repositories?per_page=100&page=${page}`,
-      { headers: GITHUB_API_HEADERS(token) }
-    )
-    if (!res.ok) {
-      const err = await res.text()
-      throw new Error(`Failed to list installation repositories: ${err}`)
-    }
-    const data = await res.json()
-    const batch = Array.isArray(data) ? data : data.repositories || []
-    repositories.push(...batch)
-    if (batch.length < 100) break
-    page++
-  }
-  return repositories
+export async function fetchAllInstallationRepositories(
+	token: string,
+): Promise<any[]> {
+	const repositories: any[] = [];
+	let page = 1;
+	while (true) {
+		const res = await fetch(
+			`https://api.github.com/installation/repositories?per_page=100&page=${page}`,
+			{ headers: GITHUB_API_HEADERS(token) },
+		);
+		if (!res.ok) {
+			const err = await res.text();
+			throw new Error(`Failed to list installation repositories: ${err}`);
+		}
+		const data = await res.json();
+		const batch = Array.isArray(data) ? data : data.repositories || [];
+		repositories.push(...batch);
+		if (batch.length < 100) break;
+		page++;
+	}
+	return repositories;
 }
 
 /**
@@ -149,46 +168,46 @@ export async function fetchAllInstallationRepositories(token: string): Promise<a
  * webhook payload belongs to an installation managed by any registered app.
  */
 export async function syncInstallationRepositoriesForAnyApp(
-  installationId: number | string,
-  preferredApp?: { appId?: string; privateKey?: string }
+	installationId: number | string,
+	preferredApp?: { appId?: string; privateKey?: string },
 ) {
-  try {
-    return await syncInstallationRepositories(installationId, preferredApp)
-  } catch {
-    const apps = await SettingsService.getGitHubApps()
-    for (const app of apps) {
-      if (!app.appId || !app.privateKey) continue
-      try {
-        return await syncInstallationRepositories(installationId, app)
-      } catch {
-        // try the next configured app
-      }
-    }
-    throw new Error(
-      `Failed to sync repositories for installation ${installationId} with any configured GitHub App`
-    )
-  }
+	try {
+		return await syncInstallationRepositories(installationId, preferredApp);
+	} catch {
+		const apps = await SettingsService.getGitHubApps();
+		for (const app of apps) {
+			if (!app.appId || !app.privateKey) continue;
+			try {
+				return await syncInstallationRepositories(installationId, app);
+			} catch {
+				// try the next configured app
+			}
+		}
+		throw new Error(
+			`Failed to sync repositories for installation ${installationId} with any configured GitHub App`,
+		);
+	}
 }
 
 /**
  * Fetch all repositories for an installation and sync them to PostgreSQL
  */
 export async function syncInstallationRepositories(
-  installationId: number | string,
-  app?: { appId?: string; privateKey?: string }
+	installationId: number | string,
+	app?: { appId?: string; privateKey?: string },
 ) {
-  const token = await getInstallationAccessToken(installationId, app)
+	const token = await getInstallationAccessToken(installationId, app);
 
-  const repositories = await fetchAllInstallationRepositories(token)
+	const repositories = await fetchAllInstallationRepositories(token);
 
-  for (const repo of repositories) {
-    const existing = await db.sql<{ id: string }>`
+	for (const repo of repositories) {
+		const existing = await db.sql<{ id: string }>`
       SELECT id FROM github_repositories WHERE github_id = ${repo.id}::bigint LIMIT 1
-    `
+    `;
 
-    const repoId = existing.length > 0 ? existing[0].id : crypto.randomUUID()
+		const repoId = existing.length > 0 ? existing[0].id : crypto.randomUUID();
 
-    await db.sql`
+		await db.sql`
       INSERT INTO github_repositories (
         id,
         github_id,
@@ -223,115 +242,122 @@ export async function syncInstallationRepositories(
         private = EXCLUDED.private,
         html_url = EXCLUDED.html_url,
         updated_at = NOW()
-    `
-  }
+    `;
+	}
 
-  return repositories
+	return repositories;
 }
 
 /**
  * Sync all installations accessible to configured GitHub Apps
  */
-export async function syncAllGitHubInstallations(appId?: string): Promise<number> {
-  try {
-    const apps = await SettingsService.getGitHubApps()
-    const targetApps = appId
-      ? apps.filter((a) => a.id === appId || a.appId === appId)
-      : apps
+export async function syncAllGitHubInstallations(
+	appId?: string,
+): Promise<number> {
+	try {
+		const apps = await SettingsService.getGitHubApps();
+		const targetApps =
+			appId ? apps.filter((a) => a.id === appId || a.appId === appId) : apps;
 
-    let totalCount = 0
+		let totalCount = 0;
 
-    // If no multi-apps registered yet, try with default single config
-    if (targetApps.length === 0) {
-      try {
-        const jwt = await generateGitHubAppJwt()
-        const installations = await fetchAllAppInstallations(jwt)
-        for (const inst of installations) {
-          try {
-            const repos = await syncInstallationRepositories(inst.id)
-            totalCount += repos.length
-          } catch (instErr) {
-            console.error(`Error syncing repositories for installation ${inst.id}:`, instErr)
-          }
-        }
-      } catch {}
-      return totalCount
-    }
+		// If no multi-apps registered yet, try with default single config
+		if (targetApps.length === 0) {
+			try {
+				const jwt = await generateGitHubAppJwt();
+				const installations = await fetchAllAppInstallations(jwt);
+				for (const inst of installations) {
+					try {
+						const repos = await syncInstallationRepositories(inst.id);
+						totalCount += repos.length;
+					} catch (instErr) {
+						console.error(
+							`Error syncing repositories for installation ${inst.id}:`,
+							instErr,
+						);
+					}
+				}
+			} catch {}
+			return totalCount;
+		}
 
-    for (const app of targetApps) {
-      if (!app.appId || !app.privateKey) continue
-      try {
-        const jwt = await generateGitHubAppJwt(app)
-        const installations = await fetchAllAppInstallations(jwt)
+		for (const app of targetApps) {
+			if (!app.appId || !app.privateKey) continue;
+			try {
+				const jwt = await generateGitHubAppJwt(app);
+				const installations = await fetchAllAppInstallations(jwt);
 
-        for (const inst of installations) {
-          try {
-            const repos = await syncInstallationRepositories(inst.id, app)
-            totalCount += repos.length
-          } catch (instErr) {
-            console.error(
-              `Error syncing repositories for installation ${inst.id} (app ${app.name || app.appId}):`,
-              instErr
-            )
-          }
-        }
-      } catch (appErr) {
-        console.error(`Error syncing installations for app ${app.name || app.appId}:`, appErr)
-      }
-    }
+				for (const inst of installations) {
+					try {
+						const repos = await syncInstallationRepositories(inst.id, app);
+						totalCount += repos.length;
+					} catch (instErr) {
+						console.error(
+							`Error syncing repositories for installation ${inst.id} (app ${app.name || app.appId}):`,
+							instErr,
+						);
+					}
+				}
+			} catch (appErr) {
+				console.error(
+					`Error syncing installations for app ${app.name || app.appId}:`,
+					appErr,
+				);
+			}
+		}
 
-    return totalCount
-  } catch (err) {
-    console.error("Error in syncAllGitHubInstallations:", err)
-    return 0
-  }
+		return totalCount;
+	} catch (err) {
+		console.error("Error in syncAllGitHubInstallations:", err);
+		return 0;
+	}
 }
 
 /**
  * Get all connected GitHub repositories from PostgreSQL (auto-syncs if empty)
  */
 export async function getConnectedRepositories(forceSync = false) {
-  let rows = await queryRepositoriesFromDb()
+	let rows = await queryRepositoriesFromDb();
 
-  if ((rows.length === 0 || forceSync)) {
-    const syncedCount = await syncAllGitHubInstallations()
-    if (syncedCount > 0) {
-      rows = await queryRepositoriesFromDb()
-    }
-  }
+	if (rows.length === 0 || forceSync) {
+		const syncedCount = await syncAllGitHubInstallations();
+		if (syncedCount > 0) {
+			rows = await queryRepositoriesFromDb();
+		}
+	}
 
-  return rows.map((r) => ({
-    id: r.id,
-    githubId: r.github_id,
-    owner: r.owner,
-    name: r.name,
-    fullName: r.full_name,
-    defaultBranch: r.default_branch,
-    installationId: r.installation_id,
-    private: r.private,
-    htmlUrl: r.html_url,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-    projectsCount: Number(r.projects_count || 0),
-  }))
+	return rows.map((r) => ({
+		id: r.id,
+		githubId: r.github_id,
+		owner: r.owner,
+		name: r.name,
+		fullName: r.full_name,
+		defaultBranch: r.default_branch,
+		installationId: r.installation_id,
+		private: r.private,
+		htmlUrl: r.html_url,
+		createdAt: r.created_at,
+		updatedAt: r.updated_at,
+		projectsCount: Number(r.projects_count || 0),
+	}));
 }
 
 async function queryRepositoriesFromDb() {
-  try {
-    return await db.sql<{
-      id: string
-      github_id: string
-      owner: string
-      name: string
-      full_name: string
-      default_branch: string
-      installation_id: string
-      private: boolean
-      html_url: string | null
-      created_at: string
-      updated_at: string
-      projects_count: string | number
-    }>`
+	try {
+		return await db.sql<{
+			id: string;
+			github_id: string;
+			owner: string;
+			name: string;
+			full_name: string;
+			default_branch: string;
+			installation_id: string;
+			private: boolean;
+			html_url: string | null;
+			created_at: string;
+			updated_at: string;
+			projects_count: string | number;
+		}>`
       SELECT
         r.id,
         r.github_id,
@@ -349,8 +375,8 @@ async function queryRepositoriesFromDb() {
       LEFT JOIN projects p ON p.github_repository_id = r.id
       GROUP BY r.id, r.github_id, r.owner, r.name, r.full_name, r.default_branch, r.installation_id, r.private, r.html_url, r.created_at, r.updated_at
       ORDER BY r.full_name ASC
-    `
-  } catch {
-    return []
-  }
+    `;
+	} catch {
+		return [];
+	}
 }

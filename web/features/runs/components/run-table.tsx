@@ -35,6 +35,7 @@ interface RunTableProps {
 	defaultPageSize?: number;
 	pageSizeOptions?: number[];
 	disablePagination?: boolean;
+	hideFilters?: boolean;
 	validatingRunIds?: Set<string>;
 }
 
@@ -45,6 +46,7 @@ export function RunTable({
 	defaultPageSize = 10,
 	pageSizeOptions,
 	disablePagination = false,
+	hideFilters = false,
 	validatingRunIds: validatingRunIdsProp,
 }: RunTableProps) {
 	const router = useRouter();
@@ -75,7 +77,7 @@ export function RunTable({
 	const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
 	const safePage = Math.min(page, totalPages);
 	const start = (safePage - 1) * pageSize;
-	const pagedRuns = filtered.slice(start, start + pageSize);
+	const pagedRuns = disablePagination ? filtered : filtered.slice(start, start + pageSize);
 
 	const handleRunQa = async (e: React.MouseEvent, runId: string) => {
 		e.stopPropagation();
@@ -98,45 +100,47 @@ export function RunTable({
 	return (
 		<div className="space-y-4 w-full">
 			{/* Search & Filter Bar */}
-			<div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
-				<div className="relative w-full sm:w-80">
-					<Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-					<Input
-						placeholder="Filter by spider or ID..."
-						value={search}
-						onChange={(e) => {
-							setSearch(e.target.value);
-							setPage(1);
-						}}
-						className="pl-9 text-xs sm:text-xs h-9 font-mono"
-					/>
-				</div>
+			{!hideFilters && (
+				<div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
+					<div className="relative w-full sm:w-80">
+						<Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+						<Input
+							placeholder="Filter by spider or ID..."
+							value={search}
+							onChange={(e) => {
+								setSearch(e.target.value);
+								setPage(1);
+							}}
+							className="pl-9 text-xs sm:text-xs h-9 font-mono"
+						/>
+					</div>
 
-				<div className="flex items-center gap-2 w-full sm:w-auto">
-					<Select
-						value={statusFilter}
-						onValueChange={(val: string) => {
-							setStatusFilter(val || "ALL");
-							setPage(1);
-						}}>
-						<SelectTrigger className="text-xs h-9 w-44">
-							<SelectValue placeholder="All Statuses" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="ALL">All Statuses</SelectItem>
-							<SelectItem value="QUEUED">Queued</SelectItem>
-							<SelectItem value="STARTING">Starting</SelectItem>
-							<SelectItem value="RUNNING">Running</SelectItem>
-							<SelectItem value="SUCCEEDED">Succeeded</SelectItem>
-							<SelectItem value="FAILED">Failed</SelectItem>
-							<SelectItem value="CANCELLED">Cancelled</SelectItem>
-							<SelectItem value="TIMEOUT">Timeout</SelectItem>
-							<SelectItem value="LOST">Lost</SelectItem>
-							<SelectItem value="STARTUP_FAILED">Startup Failed</SelectItem>
-						</SelectContent>
-					</Select>
+					<div className="flex items-center gap-2 w-full sm:w-auto">
+						<Select
+							value={statusFilter}
+							onValueChange={(val: string) => {
+								setStatusFilter(val || "ALL");
+								setPage(1);
+							}}>
+							<SelectTrigger className="text-xs h-9 w-[185px]">
+								<SelectValue placeholder="All Statuses" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="ALL">All Statuses</SelectItem>
+								<SelectItem value="QUEUED">Queued</SelectItem>
+								<SelectItem value="STARTING">Starting</SelectItem>
+								<SelectItem value="RUNNING">Running</SelectItem>
+								<SelectItem value="SUCCEEDED">Succeeded</SelectItem>
+								<SelectItem value="FAILED">Failed</SelectItem>
+								<SelectItem value="CANCELLED">Cancelled</SelectItem>
+								<SelectItem value="TIMEOUT">Timeout</SelectItem>
+								<SelectItem value="LOST">Lost</SelectItem>
+								<SelectItem value="STARTUP_FAILED">Startup Failed</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
 				</div>
-			</div>
+			)}
 
 			{filtered.length === 0 ?
 				<EmptyState
@@ -173,7 +177,7 @@ export function RunTable({
 										</td>
 										<td className="px-4 py-3">
 											{validatingRunIds?.has(run.id) ? (
-												<Badge variant="info" className="text-[10px] px-1.5 py-0 animate-pulse">
+												<Badge variant="info" className="text-[10px] px-1.5 py-0">
 													Validating
 												</Badge>
 											) : (

@@ -93,8 +93,11 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
         # so the user Dockerfile can reference it
         req_path = os.path.join(workspace_dir, "requirements.txt")
         if not os.path.exists(req_path):
+            packages = list(BASELINE_PACKAGES)
+            if _has_playwright_spec(workspace_dir):
+                packages.append("scrapy-playwright")
             with open(req_path, "w", encoding="utf-8") as f:
-                f.write("\n".join(BASELINE_PACKAGES) + "\n")
+                f.write("\n".join(packages) + "\n")
             build_logs.append(
                 f"[{__import__('datetime').datetime.now().isoformat()}] "
                 f"Created baseline requirements.txt (no user requirements found)"
@@ -104,13 +107,20 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
     req_path = os.path.join(workspace_dir, "requirements.txt")
 
     if not os.path.exists(req_path):
-        content = "\n".join(BASELINE_PACKAGES) + "\n"
+        packages = list(BASELINE_PACKAGES)
+        if _has_playwright_spec(workspace_dir):
+            packages.append("scrapy-playwright")
+            build_logs.append(
+                f"[{__import__('datetime').datetime.now().isoformat()}] "
+                f"Detected Playwright spider code: added 'scrapy-playwright' to baseline requirements"
+            )
+        content = "\n".join(packages) + "\n"
         with open(req_path, "w", encoding="utf-8") as f:
             f.write(content)
         build_logs.append(
             f"[{__import__('datetime').datetime.now().isoformat()}] "
             f"Created pinned requirements.txt with platform baseline "
-            f"({BASELINE_SCRAPY}, {BASELINE_TWISTED})"
+            f"({', '.join(packages)})"
         )
         return
 
@@ -140,11 +150,82 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
             f"to existing requirements.txt"
         )
 
+    # Auto-detect Playwright / scrapy-playwright usage in project
+    if _has_playwright_spec(workspace_dir):
+        req_content = _parse_requirements_txt(workspace_dir) or ""
+        if "playwright" not in req_content.lower():
+            additions.append("scrapy-playwright")
+            build_logs.append(
+                f"[{__import__('datetime').datetime.now().isoformat()}] "
+                f"Detected Playwright spider code: appended 'scrapy-playwright' to requirements.txt"
+            )
+
     if additions:
         with open(req_path, "a", encoding="utf-8") as f:
             f.write("\n" + "\n".join(additions) + "\n")
 
     return
+
+
+def _has_playwright_spec(workspace_dir: str) -> bool:
+    """
+    Detect if the workspace requires Playwright or scrapy-playwright.
+    Checks:
+    1. Dependency files (requirements.txt, pyproject.toml, Pipfile, setup.py, setup.cfg)
+    2. Scrapy settings files (settings.py)
+    3. Spider source code (*.py files)
+    """
+    # 1. Check requirements.txt
+    req_path = os.path.join(workspace_dir, "requirements.txt")
+    if os.path.exists(req_path):
+        try:
+            with open(req_path, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f.read().splitlines():
+                    clean = line.strip().lower()
+                    if clean and not clean.startswith("#"):
+                        if "playwright" in clean or "scrapy-playwright" in clean or "scrapy_playwright" in clean:
+                            return True
+        except Exception:
+            pass
+
+    # 2. Check pyproject.toml
+    pyproject_path = os.path.join(workspace_dir, "pyproject.toml")
+    if os.path.exists(pyproject_path):
+        try:
+            with open(pyproject_path, "r", encoding="utf-8", errors="ignore") as f:
+                if "playwright" in f.read().lower():
+                    return True
+        except Exception:
+            pass
+
+    # 3. Check other package manifest files
+    for fname in ["Pipfile", "setup.py", "setup.cfg"]:
+        fpath = os.path.join(workspace_dir, fname)
+        if os.path.exists(fpath):
+            try:
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    if "playwright" in f.read().lower():
+                        return True
+            except Exception:
+                pass
+
+    # 4. Deep check: scan settings.py and spider files in workspace
+    try:
+        for root, _, files in os.walk(workspace_dir):
+            for file in files:
+                if file.endswith(".py"):
+                    file_path = os.path.join(root, file)
+                    try:
+                        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+                            content = f.read()
+                            if "scrapy_playwright" in content or "from playwright" in content or "import playwright" in content:
+                                return True
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+
+    return False
 
 
 def generate_dockerfile_content(
@@ -154,6 +235,7 @@ def generate_dockerfile_content(
 ) -> str:
     """Generate a Dockerfile based on detected dependency sources."""
     sources = detect_dependency_sources(workspace_dir)
+    has_playwright = _has_playwright_spec(workspace_dir)
 
     deps_install_cmd = "pip install --no-cache-dir -r requirements.txt"
 
@@ -215,9 +297,16 @@ def generate_dockerfile_content(
     if copy_files:
         dockerfile += f"COPY {' '.join(copy_files)} ./\n"
     dockerfile += f"RUN {deps_install_cmd}\n"
+    if has_playwright:
+        dockerfile += (
+            "ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright\n"
+            "RUN playwright install --with-deps chromium && chmod -R 777 /ms-playwright\n"
+        )
     dockerfile += "COPY . .\n"
     dockerfile += f"ENV PYTHONUNBUFFERED=1\n"
     dockerfile += f"ENV PYTHONPATH={pythonpath}\n"
+    if has_playwright:
+        dockerfile += "ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright\n"
     dockerfile += 'CMD ["scrapy", "list"]\n'
 
     return dockerfile

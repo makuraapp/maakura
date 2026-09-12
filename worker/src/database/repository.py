@@ -251,6 +251,15 @@ class Repository:
         self.session.execute(stmt)
         self.session.flush()
 
+    def update_run_item_count(self, run_id: uuid.UUID, item_count: int) -> None:
+        stmt = (
+            update(CrawlRun)
+            .where(CrawlRun.id == run_id)
+            .values(item_count=item_count)
+        )
+        self.session.execute(stmt)
+        self.session.flush()
+
     # -------------------------------------------------------------
     # CrawlSchedule Operations
     # -------------------------------------------------------------

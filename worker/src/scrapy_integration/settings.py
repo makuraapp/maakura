@@ -66,6 +66,7 @@ def build_environment_variables(
 
     # Ensure Python unbuffered mode
     env["PYTHONUNBUFFERED"] = "1"
+    env.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/ms-playwright")
 
     # Assemble PYTHONPATH including standard Scrapy project roots and spider modules
     paths = ["/app", "/app/crawlers", "/app/sources", "/app/spiders"]

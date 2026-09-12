@@ -5,6 +5,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon } from "lucide-react"
+import { useInDialog } from "@/components/ui/dialog"
 
 // Context to bridge SelectItem labels with SelectValue
 interface SelectLabelContextValue {
@@ -131,21 +132,30 @@ function SelectValue({
     <SelectPrimitive.Value
       data-slot="select-value"
       placeholder={placeholder}
-      className={cn("flex flex-1 min-w-0 text-left truncate text-xs sm:text-sm font-medium", className)}
+      className={cn(
+        "inline-flex items-center flex-1 min-w-0 max-w-full overflow-hidden text-left truncate text-xs sm:text-sm font-medium",
+        className
+      )}
       {...props}
     >
       {(val: any) => {
+        let content: React.ReactNode = null
         if (val === null || val === undefined || val === "") {
-          return placeholder
+          content = placeholder
+        } else if (typeof children === "function") {
+          content = children(val)
+        } else if (children) {
+          content = children
+        } else {
+          const label = labelMap.get(val) ?? labelMap.get(String(val))
+          content = label ?? String(val)
         }
-        if (typeof children === "function") {
-          return children(val)
-        }
-        if (children) {
-          return children
-        }
-        const label = labelMap.get(val) ?? labelMap.get(String(val))
-        return label ?? String(val)
+
+        return (
+          <span className="truncate text-ellipsis overflow-hidden whitespace-nowrap">
+            {content}
+          </span>
+        )
       }}
     </SelectPrimitive.Value>
   )
@@ -170,14 +180,25 @@ function SelectTrigger({
       )}
       {...props}
     >
-      {children}
+      <div className="flex items-center gap-1.5 flex-1 min-w-0 max-w-full overflow-hidden text-left truncate">
+        {children}
+      </div>
       <SelectPrimitive.Icon
         render={
-          <ChevronDownIcon className="pointer-events-none size-3.5 text-muted-foreground opacity-70 shrink-0" />
+          <ChevronDownIcon className="pointer-events-none size-3.5 text-muted-foreground opacity-70 shrink-0 ml-1.5" />
         }
       />
     </SelectPrimitive.Trigger>
   )
+}
+
+interface SelectContentProps
+  extends SelectPrimitive.Popup.Props,
+    Pick<
+      SelectPrimitive.Positioner.Props,
+      "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
+    > {
+  matchTriggerWidth?: boolean
 }
 
 function SelectContent({
@@ -187,16 +208,21 @@ function SelectContent({
   sideOffset = 4,
   align = "start",
   alignOffset = 0,
+  matchTriggerWidth: customMatchTriggerWidth,
   ...props
-}: SelectPrimitive.Popup.Props &
-  Pick<
-    SelectPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
-  >) {
+}: SelectContentProps) {
+  const inDialog = useInDialog()
+  const matchTriggerWidth = customMatchTriggerWidth ?? inDialog
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
-        className="isolate z-[100] outline-none w-[var(--anchor-width)] min-w-[var(--anchor-width)] max-w-[var(--anchor-width)]"
+        className={cn(
+          "isolate z-[100] outline-none",
+          matchTriggerWidth
+            ? "w-[var(--anchor-width)] max-w-[var(--anchor-width)] min-w-[var(--anchor-width)]"
+            : "min-w-[var(--anchor-width)] max-w-[min(28rem,calc(100vw-2rem))]"
+        )}
         side={side}
         sideOffset={sideOffset}
         align={align}
@@ -206,12 +232,15 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "z-[100] max-h-64 w-[var(--anchor-width)] min-w-[var(--anchor-width)] max-w-[var(--anchor-width)] overflow-x-hidden overflow-y-auto rounded-md border border-border bg-popover/95 backdrop-blur-sm p-1 text-popover-foreground shadow-xl ring-1 ring-border/50 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "z-[100] max-h-64 overflow-x-hidden overflow-y-auto rounded-md border border-border bg-popover/95 backdrop-blur-sm p-1 text-popover-foreground shadow-xl ring-1 ring-border/50 outline-none box-border data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            matchTriggerWidth
+              ? "w-[var(--anchor-width)] max-w-[var(--anchor-width)] min-w-[var(--anchor-width)]"
+              : "min-w-[var(--anchor-width)] w-auto max-w-[min(28rem,calc(100vw-2rem))]",
             className
           )}
           {...props}
         >
-          <SelectPrimitive.List className="w-full min-w-0 max-w-full overflow-hidden">{children}</SelectPrimitive.List>
+          <SelectPrimitive.List className="w-full min-w-0 max-w-full flex flex-col gap-0.5">{children}</SelectPrimitive.List>
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
@@ -255,17 +284,17 @@ function SelectItem({
       value={value}
       label={label || (typeof children === "string" ? children : undefined)}
       className={cn(
-        "group/select-item relative flex w-full min-w-0 max-w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-1.5 text-xs text-foreground outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors overflow-hidden",
+        "group/select-item relative flex w-full min-w-0 max-w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-1.5 text-xs text-foreground outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors overflow-hidden",
         className
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="truncate block min-w-0 max-w-[calc(100%-1.5rem)] text-left flex-1">
+      <SelectPrimitive.ItemText className="min-w-0 flex-1 text-left truncate leading-snug">
         {children}
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator
         render={
-          <CheckIcon className="size-3.5 text-primary ml-2 shrink-0" />
+          <CheckIcon className="size-3.5 text-primary ml-2 shrink-0 self-center" />
         }
       />
     </SelectPrimitive.Item>

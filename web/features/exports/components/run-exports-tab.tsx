@@ -9,20 +9,19 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  ExternalLink,
   RefreshCw,
   FileSpreadsheet,
   FileCode2,
   FileText,
   Check,
   Info,
+  Database,
+  HardDrive,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { RelativeTime } from "@/components/shared/relative-time"
 import { EmptyState } from "@/components/shared/empty-state"
-import { tableShell } from "@/lib/ui-classes"
-import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import {
   getExportsAction,
@@ -32,13 +31,86 @@ import {
 import type { ExportJob, ExportFormat, ExportLink } from "../types"
 import { EXPORT_FORMATS } from "../types"
 
+export function formatExportIcon(fmt: string, className = "size-3.5 text-muted-foreground") {
+  switch (fmt) {
+    case "csv":
+      return <FileSpreadsheet className={className} />
+    case "json":
+      return <FileCode2 className={className} />
+    case "jsonl":
+      return <FileText className={className} />
+    default:
+      return <Download className={className} />
+  }
+}
+
+export interface RunExportsToolbarProps {
+  runId: string
+  onRefresh?: () => void
+}
+
+export function RunExportsToolbar({ runId, onRefresh }: RunExportsToolbarProps) {
+  const queryClient = useQueryClient()
+  const createMutation = useMutation({
+    mutationFn: async (format: ExportFormat) => {
+      const res = await createExportAction(runId, format)
+      if (!res.success) throw new Error(res.error)
+      return res.data as ExportJob
+    },
+    onSuccess: (job) => {
+      toast.success(`Export (${job.format.toUpperCase()}) created`)
+      queryClient.invalidateQueries({ queryKey: ["exports", runId] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to create export")
+    },
+  })
+
+  return (
+    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      {EXPORT_FORMATS.map((f) => (
+        <Button
+          key={f.value}
+          size="xs"
+          variant="outline"
+          disabled={createMutation.isPending}
+          onClick={() => createMutation.mutate(f.value)}
+          className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer font-medium"
+        >
+          {createMutation.isPending && createMutation.variables === f.value ? (
+            <Loader2 className="size-3 animate-spin" />
+          ) : (
+            formatExportIcon(f.value)
+          )}
+          <span>Export {f.label}</span>
+        </Button>
+      ))}
+
+      {onRefresh && (
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={onRefresh}
+          className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer font-medium"
+          title="Refresh exports"
+        >
+          <RefreshCw className="size-3" />
+          <span>Refresh</span>
+        </Button>
+      )}
+    </div>
+  )
+}
+
 interface RunExportsTabProps {
   runId: string
   runStatus: string
   itemsTotal?: number
+  onRefresh?: () => void
+  hideToolbar?: boolean
 }
 
-export function RunExportsTab({ runId, runStatus, itemsTotal = 0 }: RunExportsTabProps) {
+export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hideToolbar = false }: RunExportsTabProps) {
   const queryClient = useQueryClient()
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const isRunning = ["QUEUED", "STARTING", "RUNNING"].includes(runStatus)
@@ -139,7 +211,7 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0 }: RunExportsTa
       case "QUEUED":
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-            <Loader2 className="size-3 animate-spin" />
+            <Clock className="size-3" />
             {status === "PROCESSING" ? "Processing" : "Queued"}
           </span>
         )
@@ -162,225 +234,180 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0 }: RunExportsTa
     }
   }
 
-  const formatIcon = (fmt: string) => {
-    switch (fmt) {
-      case "csv":
-        return <FileSpreadsheet className="size-3.5 text-muted-foreground" />
-      case "json":
-        return <FileCode2 className="size-3.5 text-muted-foreground" />
-      case "jsonl":
-        return <FileText className="size-3.5 text-muted-foreground" />
-      default:
-        return <Download className="size-3.5 text-muted-foreground" />
-    }
-  }
-
   const exportsList = exportsQuery.data || []
 
   return (
-    <div className="space-y-4">
-      {/* Top Banner & Action Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-md border border-border bg-card">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Download className="size-4 shrink-0" />
-            <h2 className="text-sm font-semibold text-foreground">Dataset Exports</h2>
-            <Badge variant="secondary" className="font-mono text-xs">
-              {exportsList.length}
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Generate and share public links for exported datasets. Anyone with the link can download the file.
-          </p>
+    <div className="h-full flex-1 min-h-0 flex flex-col space-y-3 overflow-hidden">
+      {/* Internal Toolbar only if not hoisted */}
+      {!hideToolbar && (
+        <div className="flex items-center justify-end shrink-0">
+          <RunExportsToolbar runId={runId} onRefresh={onRefresh || (() => exportsQuery.refetch())} />
         </div>
-
-        {/* Action Buttons to create export in format */}
-        <div className="flex flex-wrap items-center gap-2">
-          {EXPORT_FORMATS.map((f) => (
-            <Button
-              key={f.value}
-              size="sm"
-              variant="outline"
-              disabled={createMutation.isPending}
-              onClick={() => createMutation.mutate(f.value)}
-              className="gap-1.5 text-xs font-mono cursor-pointer"
-            >
-              {createMutation.isPending && createMutation.variables === f.value ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                formatIcon(f.value)
-              )}
-              <span>Export {f.label}</span>
-            </Button>
-          ))}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => exportsQuery.refetch()}
-            disabled={exportsQuery.isFetching}
-            className="cursor-pointer text-muted-foreground hover:text-foreground"
-            title="Refresh exports"
-          >
-            <RefreshCw className={cn("size-3.5", exportsQuery.isFetching && "animate-spin")} />
-          </Button>
-        </div>
-      </div>
+      )}
 
       {/* Crawl running notice */}
       {isRunning && (
-        <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs">
+        <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs shrink-0">
           <Info className="size-4 shrink-0" />
           <span>
             Crawler is actively running. You can export now to snapshot the{" "}
-            <strong>{itemsTotal.toLocaleString()} items</strong> scraped so far. You can export again later as more data is gathered.
+            <strong>{itemsTotal.toLocaleString()} items</strong> scraped so far.
           </span>
         </div>
       )}
 
-      {/* Exports Table */}
+      {/* Exports Content: Card-based layout with internal scroll */}
       {exportsQuery.isLoading ? (
-        <div className="flex items-center justify-center p-12 border border-border rounded-md bg-card">
+        <div className="flex-1 min-h-0 flex items-center justify-center p-12 border border-border rounded-md bg-card">
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
           <span className="ml-2 text-xs text-muted-foreground">Loading exports...</span>
         </div>
       ) : exportsList.length === 0 ? (
-        <EmptyState
-          icon={Download}
-          title="No exports generated yet"
-          description="Export your scraped items into CSV, JSON, or JSONL files. Export links are public and can be shared with anyone."
-          action={
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={() => createMutation.mutate("csv")}
-                disabled={createMutation.isPending}
-                className="gap-1.5 cursor-pointer"
-              >
-                <Download className="size-3.5" />
-                <span>Export as CSV</span>
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => createMutation.mutate("json")}
-                disabled={createMutation.isPending}
-                className="gap-1.5 cursor-pointer"
-              >
-                <FileCode2 className="size-3.5" />
-                <span>Export as JSON</span>
-              </Button>
-            </div>
-          }
-        />
+        <div className="flex-1 min-h-0 flex items-center justify-center border border-border rounded-md bg-card p-6">
+          <EmptyState
+            icon={Download}
+            title="No exports generated yet"
+            description="Export your scraped items into CSV, JSON, or JSONL files. Export links are public and can be shared with anyone."
+            action={
+              <div className="flex items-center gap-2">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => createMutation.mutate("csv")}
+                  disabled={createMutation.isPending}
+                  className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer font-medium"
+                >
+                  <FileSpreadsheet className="size-3" />
+                  <span>Export as CSV</span>
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => createMutation.mutate("json")}
+                  disabled={createMutation.isPending}
+                  className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer font-medium"
+                >
+                  <FileCode2 className="size-3" />
+                  <span>Export as JSON</span>
+                </Button>
+              </div>
+            }
+          />
+        </div>
       ) : (
-        <div className={tableShell}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
-                  <th className="py-2.5 px-4">Format</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4">Items</th>
-                  <th className="py-2.5 px-4">Size</th>
-                  <th className="py-2.5 px-4">Created</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border font-mono">
-                {exportsList.map((job) => (
-                  <tr key={job.id} className="hover:bg-muted/30 transition-colors">
-                    {/* Format */}
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2 font-semibold">
-                        {formatIcon(job.format)}
-                        <span className="uppercase">{job.format}</span>
-                        {job.isAuto && (
-                          <span className="text-[10px] text-muted-foreground font-normal font-sans bg-muted px-1.5 py-0.2 rounded">
-                            auto
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Status */}
-                    <td className="py-3 px-4 font-sans">
-                      {statusBadge(job.status)}
-                      {job.errorMessage && (
-                        <p className="text-[11px] text-red-500 mt-1 max-w-xs truncate" title={job.errorMessage}>
-                          {job.errorMessage}
-                        </p>
-                      )}
-                    </td>
-
-                    {/* Items */}
-                    <td className="py-3 px-4">
-                      {job.itemCount !== null ? (
-                        <span className="font-semibold text-foreground">
-                          {job.itemCount.toLocaleString()}
+        <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+          <div className="space-y-2.5 w-full">
+            {exportsList.map((job) => (
+              <div
+                key={job.id}
+                className="w-full border border-border bg-card rounded-md p-3.5 sm:p-4 flex flex-col gap-3 shadow-2xs hover:border-border/80 transition-all"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  {/* Left: Icon, Format, Auto badge & Status */}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {formatExportIcon(job.format, "size-4 text-muted-foreground shrink-0")}
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                      <span className="font-bold text-sm uppercase font-mono text-foreground tracking-tight">
+                        {job.format}
+                      </span>
+                      {job.isAuto && (
+                        <span className="text-[10px] text-muted-foreground font-sans bg-muted px-1.5 py-0.5 rounded border border-border/40 font-medium">
+                          auto
                         </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
                       )}
-                    </td>
-
-                    {/* Size */}
-                    <td className="py-3 px-4 text-muted-foreground">
-                      {formatSize(job.fileSize)}
-                    </td>
-
-                    {/* Created */}
-                    <td className="py-3 px-4 font-sans text-muted-foreground">
-                      <RelativeTime date={job.createdAt} />
-                    </td>
-
-                    {/* Actions */}
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {job.status === "READY" && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => handleDownload(job)}
-                              className="cursor-pointer"
-                              title="Download"
-                            >
-                              <Download className="size-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => copyToClipboard(job)}
-                              disabled={shareMutation.isPending}
-                              className="cursor-pointer"
-                              title="Copy shareable link"
-                            >
-                              {copiedId === job.id ? (
-                                <Check className="size-3.5 text-emerald-500" />
-                              ) : (
-                                <Link2 className="size-3.5" />
-                              )}
-                            </Button>
-                          </>
-                        )}
-                        {job.status === "FAILED" && (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => createMutation.mutate(job.format)}
-                            disabled={createMutation.isPending}
-                            className="cursor-pointer"
-                            title="Retry"
-                          >
-                            <RefreshCw className="size-3.5" />
-                          </Button>
-                        )}
+                      <div>
+                        {statusBadge(job.status)}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+
+                  {/* Right side: Info (items, size, time) + Action Buttons */}
+                  <div className="flex items-center gap-3 sm:gap-4.5 flex-wrap sm:flex-nowrap justify-between sm:justify-end">
+                    {/* Scraped items, File size & Timestamp */}
+                    <div className="flex items-center gap-3 sm:gap-4 text-xs flex-wrap">
+                      <div className="flex items-center gap-1.5 text-muted-foreground">
+                        <Database className="size-3.5 text-muted-foreground/70 shrink-0" />
+                        <span className="font-mono font-semibold text-foreground text-xs">
+                          {job.itemCount !== null ? job.itemCount.toLocaleString() : "—"}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground font-sans">items</span>
+                      </div>
+
+                      <div className="h-3 w-px bg-border/80 hidden sm:block shrink-0" />
+
+                      <div className="flex items-center gap-1.5 text-muted-foreground">
+                        <HardDrive className="size-3.5 text-muted-foreground/70 shrink-0" />
+                        <span className="font-mono font-semibold text-foreground text-xs">
+                          {formatSize(job.fileSize)}
+                        </span>
+                      </div>
+
+                      <div className="h-3 w-px bg-border/80 hidden sm:block shrink-0" />
+
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <Clock className="size-3.5 text-muted-foreground/70 shrink-0" />
+                        <RelativeTime date={job.createdAt} />
+                      </div>
+                    </div>
+
+                    {/* Action Buttons (Icon-only) */}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {job.status === "READY" && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => copyToClipboard(job)}
+                            disabled={shareMutation.isPending}
+                            className="size-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer flex items-center justify-center"
+                            title="Copy shareable download link"
+                            aria-label="Share"
+                          >
+                            {copiedId === job.id ? (
+                              <Check className="size-3.5 text-emerald-500" />
+                            ) : (
+                              <Link2 className="size-3.5" />
+                            )}
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => handleDownload(job)}
+                            className="size-7 p-0 text-foreground cursor-pointer flex items-center justify-center"
+                            title="Download file directly"
+                            aria-label="Download"
+                          >
+                            <Download className="size-3.5" />
+                          </Button>
+                        </>
+                      )}
+
+                      {job.status === "FAILED" && (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => createMutation.mutate(job.format)}
+                          disabled={createMutation.isPending}
+                          className="size-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer flex items-center justify-center"
+                          title="Retry export generation"
+                          aria-label="Retry"
+                        >
+                          <RefreshCw className="size-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Failed Error Message banner if applicable */}
+                {job.errorMessage && (
+                  <p className="text-[11px] text-rose-500 font-sans bg-rose-500/10 px-3 py-1.5 rounded border border-rose-500/20 truncate" title={job.errorMessage}>
+                    {job.errorMessage}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}

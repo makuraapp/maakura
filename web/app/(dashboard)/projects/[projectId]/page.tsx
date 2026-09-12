@@ -11,7 +11,7 @@ import { ProjectHeader } from "@/features/projects/components/project-header"
 import { ProjectTabs } from "@/features/projects/components/project-tabs"
 import { CreateSpiderDialog } from "@/features/spiders/components/create-spider-dialog"
 import { RunSpiderDialog } from "@/features/runs/components/run-spider-dialog"
-import { SpiderCard } from "@/features/spiders/components/spider-card"
+import { SpidersList } from "@/features/spiders/components/spiders-list"
 import { StatTile } from "@/components/shared/stat-tile"
 import { EmptyState } from "@/components/shared/empty-state"
 import { sectionHeader } from "@/lib/ui-classes"
@@ -144,19 +144,14 @@ export default async function ProjectOverviewPage({ params }: ProjectOverviewPag
           </div>
         </div>
 
-        {spiders.length === 0 ? (
-          <EmptyState
-            icon={Bug}
-            title="No spiders created yet"
-            description="Spiders are the actual scrapers that extract data inside this project."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {spiders.map((spider) => (
-              <SpiderCard key={spider.id} spider={spider} projectId={projectId} />
-            ))}
-          </div>
-        )}
+        <SpidersList
+          spiders={spiders}
+          projectId={projectId}
+          defaultPageSize={6}
+          emptyAction={
+            <CreateSpiderDialog projectId={projectId} triggerVariant="outline" />
+          }
+        />
       </div>
     </div>
   )

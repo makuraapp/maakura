@@ -141,6 +141,7 @@ model Deployment {
   imageDigest     String?    @map("image_digest") @db.VarChar(255)
   gitCommit       String?    @map("git_commit") @db.VarChar(128)
   gitBranch       String?    @map("git_branch") @db.VarChar(128)
+  version         String?    @db.VarChar(64)
   status          String     @default("READY") @db.VarChar(64)
   buildLogs       String?    @map("build_logs") @db.Text
   error           String?    @db.Text

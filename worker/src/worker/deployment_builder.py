@@ -23,6 +23,7 @@ from src.database.models import utc_now
 from src.database.repository import Repository
 from src.notifications.notify import notify_deployment_event
 from src.worker.dependency_resolution import (
+    _has_playwright_spec,
     detect_dependency_sources,
     ensure_scrapy_dependency,
     generate_dockerfile_content,
@@ -169,6 +170,10 @@ class DeploymentBuilder:
 
             # Ensure Dockerfile exists
             dockerfile_path = os.path.join(workspace_dir, "Dockerfile")
+            has_playwright = _has_playwright_spec(workspace_dir)
+            if has_playwright:
+                build_logs.append(f"[{utc_now().isoformat()}] Detected Playwright / scrapy-playwright: enabling browser installation pipeline...")
+
             if not os.path.exists(dockerfile_path):
                 build_logs.append(f"[{utc_now().isoformat()}] Generating Scrapy runtime Dockerfile...")
                 sources = detect_dependency_sources(workspace_dir)
@@ -176,6 +181,31 @@ class DeploymentBuilder:
                 with open(dockerfile_path, "w", encoding="utf-8") as df:
                     df.write(content)
                 build_logs.append(f"[{utc_now().isoformat()}] Dockerfile generated based on detected dependency sources: {', '.join(k for k, v in sources.items() if v)}")
+                if has_playwright:
+                    build_logs.append(f"[{utc_now().isoformat()}] Configured Playwright Chromium browser installation with system dependencies.")
+            else:
+                # User provided custom Dockerfile
+                if has_playwright:
+                    try:
+                        with open(dockerfile_path, "r", encoding="utf-8") as df:
+                            df_content = df.read()
+                        if "playwright install" not in df_content:
+                            build_logs.append(f"[{utc_now().isoformat()}] Injecting Playwright browser installation into custom Dockerfile...")
+                            inject_block = (
+                                "\n# Injected Playwright browser dependencies\n"
+                                "ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright\n"
+                                "RUN playwright install --with-deps chromium && chmod -R 777 /ms-playwright\n"
+                            )
+                            cmd_match = re.search(r"(\n\s*(?:CMD|ENTRYPOINT)\b.*)", df_content, re.IGNORECASE | re.DOTALL)
+                            if cmd_match:
+                                idx = cmd_match.start()
+                                new_df = df_content[:idx] + inject_block + df_content[idx:]
+                            else:
+                                new_df = df_content + inject_block
+                            with open(dockerfile_path, "w", encoding="utf-8") as df:
+                                df.write(new_df)
+                    except Exception as e:
+                        build_logs.append(f"[{utc_now().isoformat()}] Warning inspecting custom Dockerfile for Playwright: {e}")
 
             # -------------------------------------------------------------
             # Stage: BUILDING (Docker image build)
@@ -697,7 +727,10 @@ class DeploymentBuilder:
         validation_cmd = "set -e; python --version; pip check; scrapy version; scrapy list"
 
         # Build environment variables
-        env = {"PYTHONUNBUFFERED": "1"}
+        env = {
+            "PYTHONUNBUFFERED": "1",
+            "PLAYWRIGHT_BROWSERS_PATH": "/ms-playwright",
+        }
         paths = ["/app", "/app/crawlers", "/app/sources", "/app/spiders"]
         for p in extra_paths:
             if p not in paths:

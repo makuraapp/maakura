@@ -51,7 +51,7 @@ export function StatusBadge({
       case "FAILED":
         return <XCircle {...iconProps} className="size-3 shrink-0 text-rose-500" />
       case "RUNNING":
-        return <Play {...iconProps} className="size-3 shrink-0 text-blue-500" />
+        return <RotateCw {...iconProps} className="size-3 shrink-0 animate-spin text-blue-500" />
       case "STARTING":
         return <RotateCw {...iconProps} className="size-3 shrink-0 animate-spin text-amber-500" />
       case "QUEUED":

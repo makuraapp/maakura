@@ -334,6 +334,7 @@ class Deployment(Base):
     image_digest: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     git_commit: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     git_branch: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(String(64), default=DeploymentStatus.READY.value, nullable=False, index=True)
     build_logs: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

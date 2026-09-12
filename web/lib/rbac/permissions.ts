@@ -84,6 +84,14 @@ export const Permissions = {
   EXPORT_DOWNLOAD: "export.download",
   EXPORT_DELETE: "export.delete",
   EXPORT_SHARE: "export.share",
+
+  // Workflows
+  WORKFLOW_VIEW: "workflow.view",
+  WORKFLOW_CREATE: "workflow.create",
+  WORKFLOW_UPDATE: "workflow.update",
+  WORKFLOW_DELETE: "workflow.delete",
+  WORKFLOW_RUN: "workflow.run",
+  WORKFLOW_SCHEDULE: "workflow.schedule",
 } as const
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions]
@@ -106,6 +114,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.CREDENTIAL_VIEW, Permissions.CREDENTIAL_MANAGE,
     Permissions.QA_VIEW, Permissions.QA_CREATE, Permissions.QA_UPDATE, Permissions.QA_DELETE, Permissions.QA_ENABLE, Permissions.QA_DISABLE, Permissions.QA_RUN,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_CREATE, Permissions.EXPORT_DOWNLOAD, Permissions.EXPORT_DELETE, Permissions.EXPORT_SHARE,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_CREATE, Permissions.WORKFLOW_UPDATE, Permissions.WORKFLOW_DELETE, Permissions.WORKFLOW_RUN, Permissions.WORKFLOW_SCHEDULE,
   ],
 
   developer: [
@@ -121,6 +130,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.SETTINGS_VIEW,
     Permissions.QA_VIEW, Permissions.QA_CREATE, Permissions.QA_UPDATE, Permissions.QA_DELETE, Permissions.QA_ENABLE, Permissions.QA_DISABLE, Permissions.QA_RUN,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_CREATE, Permissions.EXPORT_DOWNLOAD, Permissions.EXPORT_SHARE,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_CREATE, Permissions.WORKFLOW_UPDATE, Permissions.WORKFLOW_DELETE, Permissions.WORKFLOW_RUN,
   ],
 
   operator: [
@@ -135,6 +145,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.SETTINGS_VIEW,
     Permissions.QA_VIEW, Permissions.QA_RUN,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_CREATE, Permissions.EXPORT_DOWNLOAD,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_RUN,
   ],
 
   viewer: [
@@ -149,6 +160,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.SETTINGS_VIEW,
     Permissions.QA_VIEW,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_DOWNLOAD,
+    Permissions.WORKFLOW_VIEW,
   ],
 
   // Project-level roles
@@ -161,6 +173,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.STORAGE_VIEW,
     Permissions.QA_VIEW, Permissions.QA_CREATE, Permissions.QA_UPDATE, Permissions.QA_DELETE, Permissions.QA_ENABLE, Permissions.QA_DISABLE, Permissions.QA_RUN,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_CREATE, Permissions.EXPORT_DOWNLOAD, Permissions.EXPORT_SHARE,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_CREATE, Permissions.WORKFLOW_UPDATE, Permissions.WORKFLOW_DELETE, Permissions.WORKFLOW_RUN,
   ],
 
   project_operator: [
@@ -172,6 +185,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.STORAGE_VIEW,
     Permissions.QA_VIEW, Permissions.QA_RUN,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_CREATE, Permissions.EXPORT_DOWNLOAD,
+    Permissions.WORKFLOW_VIEW, Permissions.WORKFLOW_RUN,
   ],
 
   project_viewer: [
@@ -183,6 +197,7 @@ export const RolePermissions: Record<string, Permission[]> = {
     Permissions.STORAGE_VIEW,
     Permissions.QA_VIEW,
     Permissions.EXPORT_VIEW, Permissions.EXPORT_DOWNLOAD,
+    Permissions.WORKFLOW_VIEW,
   ],
 }
 

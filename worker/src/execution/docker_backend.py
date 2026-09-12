@@ -73,6 +73,7 @@ class DockerExecutionBackend:
         run: CrawlRun,
         deployment: Deployment,
         log_callback: Optional[Callable[[str, str], None]] = None,
+        item_callback: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
     ) -> ExecutionResult:
         """
         Executes a single crawl run in a managed Docker container:
@@ -191,6 +192,41 @@ class DockerExecutionBackend:
         is_cancelled = False
         all_logs: list[str] = []
 
+        # Tailing output items for real-time item streaming
+        items_file = self.storage.get_items_file(run_id)
+        items_file_offset = 0
+        seen_item_hashes: set[str] = set()
+
+        def poll_new_items():
+            nonlocal items_file_offset
+            if not item_callback or not items_file.exists():
+                return
+            try:
+                current_size = items_file.stat().st_size
+                if current_size > items_file_offset:
+                    new_items: list[dict[str, Any]] = []
+                    with open(items_file, "r", encoding="utf-8", errors="replace") as f:
+                        f.seek(items_file_offset)
+                        for line in f:
+                            line = line.strip()
+                            if not line:
+                                continue
+                            try:
+                                data = json.loads(line)
+                                if isinstance(data, dict):
+                                    norm = ScrapyCollector.normalize_item(data)
+                                    h = json.dumps(norm, sort_keys=True)
+                                    if h not in seen_item_hashes:
+                                        seen_item_hashes.add(h)
+                                        new_items.append(norm)
+                            except Exception:
+                                pass
+                        items_file_offset = f.tell()
+                    if new_items:
+                        item_callback(new_items)
+            except Exception as e:
+                logger.debug(f"Live item poll error for run {run_id}: {e}")
+
         def log_streamer():
             try:
                 for stream_name, line in self.container_manager.stream_logs(container):
@@ -199,6 +235,20 @@ class DockerExecutionBackend:
                     if log_callback:
                         try:
                             log_callback(stream_name, line)
+                        except Exception:
+                            pass
+                    # Live item streaming from log fallback if items_file not yet populated
+                    if item_callback and ("Scraped from" in line or "Scraped item" in line):
+                        try:
+                            extracted = ScrapyCollector.extract_items_from_logs([line])
+                            new_log_items: list[dict[str, Any]] = []
+                            for it in extracted:
+                                h = json.dumps(it, sort_keys=True)
+                                if h not in seen_item_hashes:
+                                    seen_item_hashes.add(h)
+                                    new_log_items.append(it)
+                            if new_log_items:
+                                item_callback(new_log_items)
                         except Exception:
                             pass
             except Exception as stream_err:
@@ -226,6 +276,9 @@ class DockerExecutionBackend:
                 )
                 break
 
+            # Poll for newly written items every monitor tick
+            poll_new_items()
+
             # Check container status
             try:
                 container.reload()
@@ -241,6 +294,9 @@ class DockerExecutionBackend:
 
         # Wait for log streamer thread to finish flushing
         stream_thread.join(timeout=3.0)
+
+        # Final check for any items written right before container exit
+        poll_new_items()
 
         # 6. Retrieve exit code and inspect execution state
         exit_code = -1

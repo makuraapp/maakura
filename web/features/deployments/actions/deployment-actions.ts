@@ -45,3 +45,32 @@ export async function deleteDeploymentAction(id: string, projectId: string) {
     return { success: false, error: err.message || "Failed to delete deployment" }
   }
 }
+
+export async function checkDeploymentImagesAction(projectId: string) {
+  try {
+    const { db } = await import("@/lib/prisma")
+    const { DockerImageService } = await import("@/lib/services/docker-image-service")
+
+    const deployments = await db.sql<{ id: string; image: string; image_digest: string | null }>`
+      SELECT id, image, image_digest
+      FROM deployments
+      WHERE project_id = ${projectId}::uuid
+      ORDER BY created_at DESC
+      LIMIT 50
+    `
+
+    const results = await DockerImageService.checkDeployments(
+      deployments.map((d) => ({
+        id: d.id,
+        image: d.image,
+        imageDigest: d.image_digest,
+      }))
+    )
+
+    return { success: true, data: results }
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to check images" }
+  }
+}
+
+

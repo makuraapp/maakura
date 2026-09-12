@@ -179,6 +179,26 @@ export async function createRunAction(input: CreateRunInput) {
       targetDeploymentId = depRows[0].id
     }
 
+    // 3b. Validate that Docker image exists locally or in registry before queueing run
+    const chosenDep = (await db.sql<{ id: string; image: string; image_digest: string | null; git_commit: string | null; version: string | null }>`
+      SELECT id, image, image_digest, git_commit, version
+      FROM deployments
+      WHERE id = ${targetDeploymentId}::uuid
+      LIMIT 1
+    `) as any[]
+
+    if (chosenDep.length > 0) {
+      const { DockerImageService } = await import("@/lib/services/docker-image-service")
+      const imageStatus = await DockerImageService.checkImage(chosenDep[0].image, chosenDep[0].image_digest)
+      if (!imageStatus.exists) {
+        const depLabel = chosenDep[0].version || chosenDep[0].git_commit?.slice(0, 7) || chosenDep[0].id.slice(0, 8)
+        return {
+          success: false,
+          error: `Docker image "${chosenDep[0].image}" (deployment ${depLabel}) was not found in local Docker daemon or connected registry. Please build or deploy the crawler first.`,
+        }
+      }
+    }
+
     const id = crypto.randomUUID()
     const inserted = await db.sql<{ id: string; spider_name: string; status: string }>`
       INSERT INTO crawl_runs (
@@ -206,8 +226,8 @@ export async function createRunAction(input: CreateRunInput) {
         ${id}::uuid,
         ${validated.projectId}::uuid,
         ${targetDeploymentId}::uuid,
-        ${targetStorageId}::uuid,
-        ${validated.scheduleId || null}::uuid,
+        ${safeStorageId}::uuid,
+        ${safeScheduleId}::uuid,
         ${validated.triggerType || "MANUAL"},
         'docker',
         ${validated.spiderName},

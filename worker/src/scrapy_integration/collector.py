@@ -5,17 +5,105 @@ import json
 import logging
 from pathlib import Path
 import re
+import decimal
+import datetime
+import uuid
 from typing import Any, Dict, List, Optional
 
+try:
+    from itemadapter import ItemAdapter, is_item
+except ImportError:
+    ItemAdapter = None  # type: ignore
+    is_item = lambda obj: False  # type: ignore
+
 logger = logging.getLogger(__name__)
+
+
+def normalize_item_payload(item: Any) -> Dict[str, Any]:
+    """
+    Normalizes any Scrapy supported item type (dict, scrapy.Item, @dataclass, @attr.s,
+    Pydantic models) into a clean, JSON-serializable Python dictionary.
+    """
+    def _clean(val: Any) -> Any:
+        if val is None or isinstance(val, (str, int, float, bool)):
+            return val
+        if is_item and is_item(val):
+            return {str(k): _clean(v) for k, v in ItemAdapter(val).asdict().items()}
+        if isinstance(val, dict):
+            return {str(k): _clean(v) for k, v in val.items()}
+        if isinstance(val, (list, tuple, set)):
+            return [_clean(x) for x in val]
+        if isinstance(val, (datetime.datetime, datetime.date)):
+            return val.isoformat()
+        if isinstance(val, decimal.Decimal):
+            return float(val)
+        if isinstance(val, uuid.UUID):
+            return str(val)
+        if isinstance(val, bytes):
+            return val.decode("utf-8", errors="replace")
+        if hasattr(val, "model_dump") and callable(val.model_dump):
+            # Pydantic v2
+            return _clean(val.model_dump())
+        if hasattr(val, "dict") and callable(val.dict):
+            # Pydantic v1
+            return _clean(val.dict())
+        if hasattr(val, "__dict__"):
+            return {str(k): _clean(v) for k, v in val.__dict__.items() if not str(k).startswith("_")}
+        return str(val)
+
+    if is_item and is_item(item):
+        raw_dict = ItemAdapter(item).asdict()
+    elif isinstance(item, dict):
+        raw_dict = item
+    elif hasattr(item, "model_dump") and callable(item.model_dump):
+        raw_dict = item.model_dump()
+    elif hasattr(item, "dict") and callable(item.dict):
+        raw_dict = item.dict()
+    elif hasattr(item, "__dict__"):
+        raw_dict = {str(k): v for k, v in item.__dict__.items() if not str(k).startswith("_")}
+    else:
+        raw_dict = {"value": item}
+
+    return {str(k): _clean(v) for k, v in raw_dict.items()}
+
+
+def _parse_call_representation(text: str) -> Optional[Dict[str, Any]]:
+    """
+    Parses class call representations from Scrapy logs like:
+    QuoteItem(author='Einstein', tags=['science', 'physics'])
+    Product(name='Laptop', price=999.99)
+    """
+    try:
+        cleaned = re.sub(r"datetime\.datetime\(([^)]+)\)", r'"\1"', text)
+        tree = ast.parse(cleaned.strip(), mode="eval")
+        if isinstance(tree.body, ast.Call):
+            result = {}
+            for kw in tree.body.keywords:
+                if kw.arg:
+                    try:
+                        result[kw.arg] = ast.literal_eval(kw.value)
+                    except Exception:
+                        try:
+                            result[kw.arg] = ast.unparse(kw.value)
+                        except Exception:
+                            result[kw.arg] = str(kw.value)
+            return result
+    except Exception:
+        pass
+    return None
 
 
 class ScrapyCollector:
     """Collects scraped items and crawl statistics from run artifacts and logs."""
 
     @staticmethod
+    def normalize_item(item: Any) -> Dict[str, Any]:
+        """Normalizes any item type into a standard JSON-compatible dict."""
+        return normalize_item_payload(item)
+
+    @staticmethod
     def read_items_from_jsonl(items_file: Path) -> List[Dict[str, Any]]:
-        """Reads yielded items from a JSON Lines file."""
+        """Reads yielded items from a JSON Lines file, normalizing all item types."""
         items: List[Dict[str, Any]] = []
         if not items_file.exists():
             return items
@@ -29,15 +117,17 @@ class ScrapyCollector:
                     try:
                         data = json.loads(line)
                         if isinstance(data, dict):
-                            items.append(data)
+                            items.append(normalize_item_payload(data))
                     except json.JSONDecodeError:
-                        # Fallback for Python dict string formatting
+                        # Fallback for Python dict or class call string formatting
                         try:
                             data = ast.literal_eval(line)
                             if isinstance(data, dict):
-                                items.append(data)
+                                items.append(normalize_item_payload(data))
                         except Exception:
-                            pass
+                            call_dict = _parse_call_representation(line)
+                            if call_dict:
+                                items.append(normalize_item_payload(call_dict))
         except Exception as e:
             logger.error(f"Failed to read items from {items_file}: {e}")
         return items
@@ -46,34 +136,54 @@ class ScrapyCollector:
     def extract_items_from_logs(cls, log_lines: List[str]) -> List[Dict[str, Any]]:
         """
         Fallback parser: Extracts scraped items logged by Scrapy to stdout/stderr.
-        Scrapy logs items in the format:
-        Scraped from <...>\n{'field': 'value', ...}
+        Supports:
+        - Dictionaries: Scraped from <...>\n{'field': 'value', ...}
+        - Class item objects: Scraped from <...>\nQuoteItem(author='...', ...)
+        - Dataclass / Attr.s / Pydantic log representations
         """
         items: List[Dict[str, Any]] = []
         full_text = "\n".join(log_lines)
 
-        # Match "Scraped from <URL>:\n{...}" or similar
-        item_patterns = [
+        # 1. Standard dict patterns: Scraped from <URL>:\n{...}
+        dict_patterns = [
             r"Scraped from\s+<[^>]+>\s*\n\s*(\{[\s\S]*?\n\s*\})",
             r"DEBUG: Scraped from\s+<[^>]+>\s*(\{.*?\})",
         ]
 
-        for pattern in item_patterns:
+        for pattern in dict_patterns:
             for match in re.finditer(pattern, full_text):
                 raw_dict = match.group(1).strip()
                 try:
                     parsed = json.loads(raw_dict)
-                    if isinstance(parsed, dict) and parsed not in items:
-                        items.append(parsed)
+                    if isinstance(parsed, dict):
+                        norm = normalize_item_payload(parsed)
+                        if norm not in items:
+                            items.append(norm)
                 except Exception:
                     try:
-                        # Safely parse python dict
                         cleaned = re.sub(r"datetime\.datetime\(([^)]+)\)", r'"\1"', raw_dict)
                         parsed = ast.literal_eval(cleaned)
-                        if isinstance(parsed, dict) and parsed not in items:
-                            items.append(parsed)
+                        if isinstance(parsed, dict):
+                            norm = normalize_item_payload(parsed)
+                            if norm not in items:
+                                items.append(norm)
                     except Exception:
                         pass
+
+        # 2. Class call patterns: Scraped from <URL>:\nClassName(...)
+        class_patterns = [
+            r"Scraped from\s+<[^>]+>\s*\n\s*([A-Za-z_][A-Za-z0-9_]*\s*\([\s\S]*?\))(?=\s*(?:DEBUG|INFO|WARNING|ERROR|CRITICAL|$|\n\s*20\d\d-))",
+            r"DEBUG: Scraped from\s+<[^>]+>\s*([A-Za-z_][A-Za-z0-9_]*\s*\(.*?\))",
+        ]
+
+        for pattern in class_patterns:
+            for match in re.finditer(pattern, full_text):
+                raw_call = match.group(1).strip()
+                parsed = _parse_call_representation(raw_call)
+                if parsed and isinstance(parsed, dict):
+                    norm = normalize_item_payload(parsed)
+                    if norm not in items:
+                        items.append(norm)
 
         return items
 

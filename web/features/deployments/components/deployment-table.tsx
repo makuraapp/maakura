@@ -49,6 +49,33 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
   const [deploymentToDelete, setDeploymentToDelete] = useState<Deployment | null>(null)
   const [selectedLogsDeployment, setSelectedLogsDeployment] = useState<Deployment | null>(null)
 
+  const [imageStatuses, setImageStatuses] = useState<
+    Record<string, { exists: boolean; location: "local" | "registry" | "none"; error?: string }>
+  >({})
+  const [loadingImages, setLoadingImages] = useState(false)
+
+  useEffect(() => {
+    if (!deployments || deployments.length === 0) return
+    let isMounted = true
+    setLoadingImages(true)
+
+    fetch(`/api/projects/${projectId}/deployments/check-images`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (isMounted && data.success && data.data) {
+          setImageStatuses(data.data)
+        }
+      })
+      .catch((e) => console.error("Error checking deployment images:", e))
+      .finally(() => {
+        if (isMounted) setLoadingImages(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [projectId, deployments.length])
+
   const handleConfirmDelete = async () => {
     if (!deploymentToDelete) return
     const { id } = deploymentToDelete
@@ -116,6 +143,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                 const isFailed = d.status === "FAILED" || d.status === "VALIDATION_FAILED"
                 const isReady = d.status === "READY"
                 const style = getStatusPillStyle(d.status || "READY")
+                const imgCheck = imageStatuses[d.id]
 
                 return (
                   <tr key={d.id} className="hover:bg-muted/20 transition-colors">
@@ -132,7 +160,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                       </div>
                     </td>
                     <td className="px-5 py-3.5 font-mono font-medium text-foreground">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <Link
                           href={`/projects/${projectId}/deployments/${d.id}`}
                           className="truncate max-w-sm font-semibold hover:underline hover:text-primary"
@@ -140,6 +168,33 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                           {d.image}
                         </Link>
                         <CopyButton value={d.image} label="Image reference copied" />
+                        {imgCheck ? (
+                          imgCheck.exists ? (
+                            <Badge
+                              variant={imgCheck.location === "local" ? "success" : "info"}
+                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0"
+                              title={
+                                imgCheck.location === "local"
+                                  ? "Image verified present in local Docker engine"
+                                  : "Image verified present in remote container registry"
+                              }
+                            >
+                              {imgCheck.location === "local" ? "✓ Local" : "✓ In Registry"}
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="destructive"
+                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0"
+                              title={imgCheck.error || "Image not found in local Docker or connected registry"}
+                            >
+                              ✗ Image Missing
+                            </Badge>
+                          )
+                        ) : loadingImages ? (
+                          <span className="text-[10px] font-sans text-muted-foreground">
+                            checking image...
+                          </span>
+                        ) : null}
                       </div>
                       {d.imageDigest && (
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
@@ -257,12 +312,10 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
         onOpenChange={(open) => !open && setSelectedLogsDeployment(null)}
       >
         <DialogContent className="sm:max-w-2xl rounded-sm p-5">
-          <DialogHeader>
-            <div className="flex items-center gap-2 mb-1">
-              <div className="flex size-7 items-center justify-center rounded-sm bg-primary/10 text-primary">
-                <FileText className="size-3.5" />
-              </div>
-              <DialogTitle className="text-sm font-bold">Deployment Build Logs</DialogTitle>
+          <DialogHeader className="space-y-1 pb-1">
+            <div className="flex items-center gap-2">
+              <FileText className="size-4 text-primary shrink-0" />
+              <DialogTitle className="text-base font-semibold">Deployment Build Logs</DialogTitle>
             </div>
             <DialogDescription className="font-mono text-xs truncate">
               {selectedLogsDeployment?.image}

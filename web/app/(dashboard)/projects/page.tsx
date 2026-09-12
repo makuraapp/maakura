@@ -4,10 +4,8 @@ import { getDefaultWorkspace, getWorkspaceMember, getWorkspacePermissions, hasPe
 import { Permissions } from "@/lib/rbac/permissions"
 import { PageHeader } from "@/components/layout/page-header"
 import { getProjects } from "@/features/projects/queries/get-projects"
-import { ProjectCard } from "@/features/projects/components/project-card"
+import { ProjectsList } from "@/features/projects/components/projects-list"
 import { ProjectActions } from "@/features/projects/components/project-actions"
-import { EmptyState } from "@/components/shared/empty-state"
-import { FolderGit2 } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
@@ -40,19 +38,7 @@ export default async function ProjectsPage() {
         actions={<ProjectActions />}
       />
 
-      {projects.length === 0 ? (
-        <EmptyState
-          icon={FolderGit2}
-          title="No projects found"
-          description="Create your first crawler project to register Docker deployments and run Scrapy spiders."
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {projects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </div>
-      )}
+      <ProjectsList projects={projects} />
     </div>
   )
 }

@@ -58,10 +58,14 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-2 border border-transparent px-4 py-1.5 text-xs font-semibold tracking-wider whitespace-nowrap text-foreground/60 uppercase transition-all group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-4 group-data-vertical/tabs:py-2 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        "data-active:bg-background data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground",
-        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
+        "group/tab relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors",
+        "[&:not([data-active]):not([data-state=active])]:hover:text-foreground [&:not([data-active]):not([data-state=active])]:hover:bg-muted/40",
+        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
+        "border border-transparent",
+        "data-active:bg-primary/10 data-[state=active]:bg-primary/10 data-active:text-primary data-[state=active]:text-primary data-active:font-semibold data-[state=active]:font-semibold data-active:border-primary/20 data-[state=active]:border-primary/20 dark:data-active:bg-primary/15 dark:data-[state=active]:bg-primary/15 dark:data-active:border-primary/30 dark:data-[state=active]:border-primary/30",
+        "data-active:hover:bg-primary/10 data-[state=active]:hover:bg-primary/10 data-active:hover:text-primary data-[state=active]:hover:text-primary data-active:hover:border-primary/20 data-[state=active]:hover:border-primary/20 dark:data-active:hover:bg-primary/15 dark:data-[state=active]:hover:bg-primary/15 dark:data-active:hover:border-primary/30 dark:data-[state=active]:hover:border-primary/30",
+        "[&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:transition-colors [&[data-active]_svg]:text-primary [&[data-state=active]_svg]:text-primary",
         className
       )}
       {...props}

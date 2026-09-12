@@ -186,7 +186,7 @@ export function MemberTable({ members, owner, currentUserId }: MemberTableProps)
                           if (val && val !== m.role) handleRoleChange(m.id, val)
                         }}
                       >
-                        <SelectTrigger size="sm" className="w-32 h-7 text-xs font-sans">
+                        <SelectTrigger size="sm" className="w-36 h-7 text-xs font-sans">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

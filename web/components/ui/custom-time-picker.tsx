@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Clock, ChevronDown, Check } from "lucide-react"
+import { Popover } from "@base-ui/react/popover"
+import { Clock, ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface TimePickerProps {
@@ -13,26 +14,74 @@ interface TimePickerProps {
   disabled?: boolean
 }
 
-// Generate 15-minute time intervals across 24 hours
-const TIME_SLOTS: string[] = []
-for (let h = 0; h < 24; h++) {
-  for (let m = 0; m < 60; m += 15) {
-    const hh = String(h).padStart(2, "0")
-    const mm = String(m).padStart(2, "0")
-    TIME_SLOTS.push(`${hh}:${mm}`)
-  }
+function parse24HourTime(timeStr: string) {
+  const [hStr, mStr] = (timeStr || "09:00").split(":")
+  const h24 = parseInt(hStr, 10) || 0
+  const m = parseInt(mStr, 10) || 0
+  const period: "AM" | "PM" = h24 >= 12 ? "PM" : "AM"
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12
+  return { h12, m, period }
 }
 
-// Format "HH:mm" to 12-hour friendly text e.g. "09:00 AM"
-function formatTo12Hour(time24: string): string {
-  if (!time24) return ""
-  const [hStr, mStr] = time24.split(":")
-  const h = parseInt(hStr, 10)
-  if (isNaN(h)) return time24
-  const period = h >= 12 ? "PM" : "AM"
-  const h12 = h % 12 === 0 ? 12 : h % 12
-  return `${String(h12).padStart(2, "0")}:${mStr || "00"} ${period}`
+function formatTo24HourTime(h12: number, m: number, period: "AM" | "PM"): string {
+  let h24: number
+  if (period === "PM") {
+    h24 = h12 === 12 ? 12 : h12 + 12
+  } else {
+    h24 = h12 === 12 ? 0 : h12
+  }
+  const hh = String(h24).padStart(2, "0")
+  const mm = String(m).padStart(2, "0")
+  return `${hh}:${mm}`
 }
+
+function formatToDisplay(h12: number, m: number, period: "AM" | "PM"): string {
+  const hh = String(h12).padStart(2, "0")
+  const mm = String(m).padStart(2, "0")
+  return `${hh}:${mm} ${period}`
+}
+
+function parseUserInput(text: string): { h12: number; m: number; period: "AM" | "PM" } | null {
+  if (!text) return null
+  const trimmed = text.trim().toLowerCase()
+
+  // 12-hour or 24-hour format: "7:30 pm", "07:30pm", "7:30 am", "14:30", "7:30"
+  const matchTime = trimmed.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/)
+  if (matchTime) {
+    let h = parseInt(matchTime[1], 10)
+    const m = parseInt(matchTime[2], 10)
+    const pStr = matchTime[3]
+    if (m >= 0 && m <= 59) {
+      if (pStr) {
+        if (h >= 1 && h <= 12) {
+          return { h12: h, m, period: pStr.toUpperCase() as "AM" | "PM" }
+        }
+      } else {
+        if (h >= 0 && h <= 23) {
+          const period: "AM" | "PM" = h >= 12 ? "PM" : "AM"
+          const h12 = h % 12 === 0 ? 12 : h % 12
+          return { h12, m, period }
+        }
+      }
+    }
+  }
+
+  // Hour with AM/PM: "7pm", "7 pm", "9am"
+  const matchHour = trimmed.match(/^(\d{1,2})\s*(am|pm)$/)
+  if (matchHour) {
+    const h = parseInt(matchHour[1], 10)
+    const pStr = matchHour[2]
+    if (h >= 1 && h <= 12) {
+      return { h12: h, m: 0, period: pStr.toUpperCase() as "AM" | "PM" }
+    }
+  }
+
+  return null
+}
+
+const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+const MINUTES_5 = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
+const PERIODS: ("AM" | "PM")[] = ["AM", "PM"]
 
 export function CustomTimePicker({
   value,
@@ -43,136 +92,255 @@ export function CustomTimePicker({
   disabled = false,
 }: TimePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false)
-  const [customInput, setCustomInput] = React.useState(value || "09:00")
+
+  const parsed = React.useMemo(() => parse24HourTime(value), [value])
+  const [inputText, setInputText] = React.useState(() =>
+    value ? formatToDisplay(parsed.h12, parsed.m, parsed.period) : ""
+  )
+
   const containerRef = React.useRef<HTMLDivElement>(null)
-  const listRef = React.useRef<HTMLDivElement>(null)
+  const hoursRef = React.useRef<HTMLDivElement>(null)
+  const minutesRef = React.useRef<HTMLDivElement>(null)
 
+  // Sync displayed text when value prop changes externally
   React.useEffect(() => {
-    if (value) setCustomInput(value)
-  }, [value])
-
-  // Close when clicking outside
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
-      }
+    if (value) {
+      setInputText(formatToDisplay(parsed.h12, parsed.m, parsed.period))
+    } else {
+      setInputText("")
     }
+  }, [value, parsed.h12, parsed.m, parsed.period])
+
+  // Include custom minute in the list if not a multiple of 5
+  const minutesList = React.useMemo(() => {
+    if (MINUTES_5.includes(parsed.m)) return MINUTES_5
+    return [...MINUTES_5, parsed.m].sort((a, b) => a - b)
+  }, [parsed.m])
+
+  // Auto-scroll selected hour and minute into view when popover opens
+  React.useEffect(() => {
     if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside)
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside)
-    }
-  }, [isOpen])
-
-  // Auto-scroll to selected time slot when opening
-  React.useEffect(() => {
-    if (isOpen && listRef.current) {
-      const selectedEl = listRef.current.querySelector('[data-selected="true"]')
-      if (selectedEl) {
-        selectedEl.scrollIntoView({ block: "center" })
-      }
+      const timer = setTimeout(() => {
+        if (hoursRef.current) {
+          const sel = hoursRef.current.querySelector('[data-selected="true"]')
+          if (sel) sel.scrollIntoView({ block: "center", behavior: "smooth" })
+        }
+        if (minutesRef.current) {
+          const sel = minutesRef.current.querySelector('[data-selected="true"]')
+          if (sel) sel.scrollIntoView({ block: "center", behavior: "smooth" })
+        }
+      }, 50)
+      return () => clearTimeout(timer)
     }
   }, [isOpen])
 
-  const handleSelectSlot = (slot: string) => {
-    onChange(slot)
-    setCustomInput(slot)
-    setIsOpen(false)
+  const update = (h12: number, m: number, period: "AM" | "PM") => {
+    const formatted = formatTo24HourTime(h12, m, period)
+    onChange(formatted)
+    setInputText(formatToDisplay(h12, m, period))
   }
 
-  const handleCustomInputApply = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleSelectHour = (h: number) => {
+    update(h, parsed.m, parsed.period)
+  }
+
+  const handleSelectMinute = (m: number) => {
+    update(parsed.h12, m, parsed.period)
+  }
+
+  const handleSelectPeriod = (p: "AM" | "PM") => {
+    update(parsed.h12, parsed.m, p)
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const text = e.target.value
+    setInputText(text)
+    const result = parseUserInput(text)
+    if (result) {
+      onChange(formatTo24HourTime(result.h12, result.m, result.period))
+    }
+  }
+
+  const handleBlur = () => {
+    const result = parseUserInput(inputText)
+    if (result) {
+      update(result.h12, result.m, result.period)
+    } else if (value) {
+      setInputText(formatToDisplay(parsed.h12, parsed.m, parsed.period))
+    } else {
+      setInputText("")
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault()
-      if (customInput.match(/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/)) {
-        onChange(customInput)
+      const result = parseUserInput(inputText)
+      if (result) {
+        update(result.h12, result.m, result.period)
         setIsOpen(false)
       }
+    } else if (e.key === "ArrowDown" && !isOpen) {
+      e.preventDefault()
+      setIsOpen(true)
     }
   }
 
-  const displayText = value ? `${formatTo12Hour(value)} (${value})` : placeholder
-
   return (
-    <div ref={containerRef} className={cn("relative w-full", className)}>
-      {/* Trigger Button */}
-      <button
-        type="button"
-        id={id}
-        disabled={disabled}
-        onClick={() => setIsOpen(!isOpen)}
+    <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+      <div
+        ref={containerRef}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-xs text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 hover:bg-muted/30",
-          !value && "text-muted-foreground",
-          isOpen && "border-ring ring-1 ring-ring"
+          "flex h-9 w-full items-center rounded-md border border-input bg-card px-2.5 py-1.5 text-xs text-foreground shadow-2xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring",
+          disabled && "opacity-50 cursor-not-allowed",
+          className
         )}
       >
-        <div className="flex items-center gap-2 truncate">
-          <Clock className="size-3.5 text-primary shrink-0" />
-          <span className="font-mono font-medium truncate">{displayText}</span>
-        </div>
-        <ChevronDown
-          className={cn(
-            "size-3.5 text-muted-foreground shrink-0 transition-transform duration-200",
-            isOpen && "rotate-180"
-          )}
+        <Clock className="size-3.5 text-primary shrink-0 mr-2" />
+        <input
+          id={id}
+          type="text"
+          disabled={disabled}
+          value={inputText}
+          onChange={handleInputChange}
+          onClick={() => !disabled && setIsOpen(true)}
+          onFocus={() => !disabled && setIsOpen(true)}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className="flex-1 min-w-0 bg-transparent text-xs font-mono outline-none text-foreground placeholder:text-muted-foreground"
         />
-      </button>
-
-      {/* Popover Dropdown */}
-      {isOpen && (
-        <div className="absolute top-full right-0 z-[100] mt-1 w-48 rounded-md border border-border bg-popover/95 backdrop-blur-sm p-1.5 text-popover-foreground shadow-xl ring-1 ring-border/50 outline-none animate-in fade-in-0 zoom-in-95">
-          {/* Quick Manual Input */}
-          <div className="p-1 pb-1.5 border-b border-border/60 mb-1">
-            <input
-              type="time"
-              value={customInput}
-              onChange={(e) => {
-                setCustomInput(e.target.value)
-                if (e.target.value) onChange(e.target.value)
-              }}
-              onKeyDown={handleCustomInputApply}
-              className="w-full h-7 px-2 rounded-sm border border-input bg-card text-foreground font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+        <Popover.Trigger
+          render={
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={disabled}
+              aria-label="Toggle time picker dropdown"
+              className="p-1 rounded text-muted-foreground hover:text-foreground cursor-pointer outline-none shrink-0"
             />
-          </div>
+          }
+        >
+          <ChevronDown
+            className={cn(
+              "size-3.5 transition-transform duration-200",
+              isOpen && "rotate-180"
+            )}
+          />
+        </Popover.Trigger>
+      </div>
 
-          {/* Preset Time Slots List */}
-          <div
-            ref={listRef}
-            className="max-h-52 overflow-y-auto space-y-0.5 scrollbar-thin pr-0.5"
+      <Popover.Portal>
+        <Popover.Positioner
+          anchor={containerRef}
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          className="z-[150]"
+        >
+          <Popover.Popup
+            initialFocus={false}
+            finalFocus={false}
+            className="z-[150] w-56 rounded-md border border-border bg-popover/98 backdrop-blur-md p-2 text-popover-foreground shadow-xl ring-1 ring-border/50 outline-none"
           >
-            {TIME_SLOTS.map((slot) => {
-              const selected = value === slot
-              return (
-                <button
-                  key={slot}
-                  type="button"
-                  data-selected={selected}
-                  onClick={() => handleSelectSlot(slot)}
-                  className={cn(
-                    "w-full flex items-center justify-between px-2 py-1.5 rounded-sm text-xs transition-colors cursor-pointer text-left font-mono",
-                    selected
-                      ? "bg-primary text-primary-foreground font-semibold"
-                      : "text-foreground hover:bg-muted"
-                  )}
+            {/* 3 Clean Columns: Hr | Min | AM/PM */}
+            <div className="grid grid-cols-3 divide-x divide-border/50 text-center">
+              {/* Hours Column */}
+              <div className="px-1">
+                <div className="text-[10px] font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
+                  Hr
+                </div>
+                <div
+                  ref={hoursRef}
+                  className="h-44 overflow-y-auto space-y-0.5 scrollbar-none py-0.5"
                 >
-                  <span className="truncate">{formatTo12Hour(slot)}</span>
-                  <span
-                    className={cn(
-                      "text-xs",
-                      selected ? "text-primary-foreground/80" : "text-muted-foreground"
-                    )}
-                  >
-                    {slot}
-                  </span>
-                  {selected && <Check className="size-3 shrink-0 ml-1" />}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-    </div>
+                  {HOURS.map((h) => {
+                    const isSelected = parsed.h12 === h
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        data-selected={isSelected}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSelectHour(h)}
+                        className={cn(
+                          "w-full h-6.5 flex items-center justify-center rounded-sm text-xs font-mono transition-colors cursor-pointer select-none",
+                          isSelected
+                            ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                            : "text-foreground hover:bg-muted"
+                        )}
+                      >
+                        {String(h).padStart(2, "0")}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Minutes Column */}
+              <div className="px-1">
+                <div className="text-[10px] font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
+                  Min
+                </div>
+                <div
+                  ref={minutesRef}
+                  className="h-44 overflow-y-auto space-y-0.5 scrollbar-none py-0.5"
+                >
+                  {minutesList.map((m) => {
+                    const isSelected = parsed.m === m
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        data-selected={isSelected}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSelectMinute(m)}
+                        className={cn(
+                          "w-full h-6.5 flex items-center justify-center rounded-sm text-xs font-mono transition-colors cursor-pointer select-none",
+                          isSelected
+                            ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                            : "text-foreground hover:bg-muted"
+                        )}
+                      >
+                        {String(m).padStart(2, "0")}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* AM / PM Column */}
+              <div className="px-1">
+                <div className="text-[10px] font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
+                  Period
+                </div>
+                <div className="h-44 space-y-1 py-0.5">
+                  {PERIODS.map((p) => {
+                    const isSelected = parsed.period === p
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        data-selected={isSelected}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSelectPeriod(p)}
+                        className={cn(
+                          "w-full h-8 flex items-center justify-center rounded-sm text-xs font-semibold transition-colors cursor-pointer select-none",
+                          isSelected
+                            ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                            : "text-foreground hover:bg-muted"
+                        )}
+                      >
+                        {p}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }

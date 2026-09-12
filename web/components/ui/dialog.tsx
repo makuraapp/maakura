@@ -7,8 +7,20 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+const DialogContext = React.createContext<boolean>(false)
+
+export function useInDialog() {
+  return React.useContext(DialogContext)
+}
+
+function Dialog({ children, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogContext.Provider value={true}>
+      <DialogPrimitive.Root data-slot="dialog" {...props}>
+        {children}
+      </DialogPrimitive.Root>
+    </DialogContext.Provider>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -53,26 +65,28 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-sm bg-popover p-6 text-sm text-popover-foreground shadow-2xl ring-1 ring-border duration-100 outline-none sm:max-w-md overflow-x-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 flex flex-col w-full min-w-0 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2.5rem)] overflow-y-auto overflow-x-hidden rounded-md bg-popover p-6 text-sm text-popover-foreground shadow-2xl ring-1 ring-border duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground cursor-pointer"
-              />
-            }
-          >
-            <XIcon className="size-4" />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
+        <DialogContext.Provider value={true}>
+          {children}
+          {showCloseButton && (
+            <DialogPrimitive.Close
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="absolute top-4 right-4 text-muted-foreground hover:text-foreground cursor-pointer z-10"
+                />
+              }
+            >
+              <XIcon className="size-4" />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+          )}
+        </DialogContext.Provider>
       </DialogPrimitive.Popup>
     </DialogPortal>
   )
@@ -82,7 +96,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-1.5 text-left min-w-0 w-full shrink-0", className)}
       {...props}
     />
   )
@@ -100,7 +114,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-5",
+        "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-4 min-w-0 w-full shrink-0",
         className
       )}
       {...props}
@@ -120,7 +134,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "text-xl leading-snug font-bold text-foreground tracking-tight",
+        "text-base sm:text-lg leading-snug font-semibold text-foreground tracking-tight min-w-0 truncate",
         className
       )}
       {...props}
@@ -136,7 +150,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground leading-relaxed *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-xs sm:text-sm text-muted-foreground leading-relaxed min-w-0 break-words *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
       )}
       {...props}

@@ -237,6 +237,7 @@ export async function getRuns(filters: RunFilters = {}): Promise<{ runs: CrawlRu
       LEFT JOIN crawl_items i ON i.run_id = r.id
       WHERE (
         (${filters.projectId || null}::uuid IS NULL OR r.project_id = ${filters.projectId || null}::uuid)
+        AND (${filters.deploymentId || null}::uuid IS NULL OR r.deployment_id = ${filters.deploymentId || null}::uuid)
         AND (${filters.status || null}::text IS NULL OR r.status = ${filters.status || null}::text)
         AND (${filters.spiderName || null}::text IS NULL OR r.spider_name ILIKE '%' || ${filters.spiderName || null} || '%')
       )

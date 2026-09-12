@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Popover } from "@base-ui/react/popover"
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -39,7 +40,6 @@ export function CustomDatePicker({
   disabled = false,
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false)
-  const containerRef = React.useRef<HTMLDivElement>(null)
 
   // Parse initial selected date or fallback to today
   const selectedDate = React.useMemo(() => {
@@ -60,21 +60,6 @@ export function CustomDatePicker({
       setViewDate(new Date(selectedDate))
     }
   }, [selectedDate])
-
-  // Close when clicking outside
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside)
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside)
-    }
-  }, [isOpen])
 
   // Helpers for calendar calculation
   const year = viewDate.getFullYear()
@@ -170,18 +155,21 @@ export function CustomDatePicker({
   }, [selectedDate, placeholder])
 
   return (
-    <div ref={containerRef} className={cn("relative w-full", className)}>
-      {/* Trigger Button */}
-      <button
-        type="button"
-        id={id}
-        disabled={disabled}
-        onClick={() => setIsOpen(!isOpen)}
-        className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-xs text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 hover:bg-muted/30",
-          !value && "text-muted-foreground",
-          isOpen && "border-ring ring-1 ring-ring"
-        )}
+    <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+      <Popover.Trigger
+        render={
+          <button
+            type="button"
+            id={id}
+            disabled={disabled}
+            className={cn(
+              "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-xs text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 hover:bg-muted/30",
+              !value && "text-muted-foreground",
+              isOpen && "border-ring ring-1 ring-ring",
+              className
+            )}
+          />
+        }
       >
         <div className="flex items-center gap-2 truncate">
           <CalendarIcon className="size-3.5 text-primary shrink-0" />
@@ -193,113 +181,114 @@ export function CustomDatePicker({
             isOpen && "rotate-180"
           )}
         />
-      </button>
+      </Popover.Trigger>
 
-      {/* Popover Calendar */}
-      {isOpen && (
-        <div className="absolute top-full left-0 z-[100] mt-1 w-64 rounded-md border border-border bg-popover/95 backdrop-blur-sm p-3 text-popover-foreground shadow-xl ring-1 ring-border/50 outline-none animate-in fade-in-0 zoom-in-95">
-          {/* Month & Year Navigation Header */}
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-border/60">
-            <span className="text-xs font-semibold text-foreground">
-              {MONTH_NAMES[month]} {year}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handlePrevMonth}
-                className="size-6 flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                title="Previous Month"
-              >
-                <ChevronLeft className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                className="size-6 flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                title="Next Month"
-              >
-                <ChevronRight className="size-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Days of Week Header */}
-          <div className="grid grid-cols-7 gap-1 text-center mb-1">
-            {DAYS_OF_WEEK.map((d) => (
-              <span
-                key={d}
-                className="text-xs font-semibold text-muted-foreground/80 select-none"
-              >
-                {d}
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={4} className="z-[150]">
+          <Popover.Popup className="z-[150] w-64 rounded-md border border-border bg-popover/95 backdrop-blur-sm p-3 text-popover-foreground shadow-xl ring-1 ring-border/50 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+            {/* Month & Year Navigation Header */}
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-border/60">
+              <span className="text-xs font-semibold text-foreground">
+                {MONTH_NAMES[month]} {year}
               </span>
-            ))}
-          </div>
-
-          {/* Calendar Day Grid */}
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {/* Previous Month Days */}
-            {prevMonthDays.map((d, i) => (
-              <span
-                key={`prev-${i}`}
-                className="h-7 w-7 flex items-center justify-center text-xs text-muted-foreground/40 select-none mx-auto"
-              >
-                {d}
-              </span>
-            ))}
-
-            {/* Current Month Days */}
-            {currentMonthDays.map((d) => {
-              const selected = isSelected(d)
-              const today = isToday(d)
-              return (
+              <div className="flex items-center gap-1">
                 <button
-                  key={`day-${d}`}
                   type="button"
-                  onClick={() => handleSelectDay(d)}
-                  className={cn(
-                    "h-7 w-7 flex items-center justify-center text-xs rounded-sm mx-auto transition-colors cursor-pointer select-none",
-                    selected
-                      ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                      : today
-                      ? "border border-primary/50 font-semibold text-foreground hover:bg-muted"
-                      : "text-foreground hover:bg-muted/80"
-                  )}
+                  onClick={handlePrevMonth}
+                  className="size-6 flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  title="Previous Month"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  className="size-6 flex items-center justify-center rounded-sm hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  title="Next Month"
+                >
+                  <ChevronRight className="size-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Days of Week Header */}
+            <div className="grid grid-cols-7 gap-1 text-center mb-1">
+              {DAYS_OF_WEEK.map((d) => (
+                <span
+                  key={d}
+                  className="text-xs font-semibold text-muted-foreground/80 select-none"
                 >
                   {d}
-                </button>
-              )
-            })}
+                </span>
+              ))}
+            </div>
 
-            {/* Next Month Days */}
-            {nextMonthDays.map((d, i) => (
-              <span
-                key={`next-${i}`}
-                className="h-7 w-7 flex items-center justify-center text-xs text-muted-foreground/40 select-none mx-auto"
+            {/* Calendar Day Grid */}
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {/* Previous Month Days */}
+              {prevMonthDays.map((d, i) => (
+                <span
+                  key={`prev-${i}`}
+                  className="h-7 w-7 flex items-center justify-center text-xs text-muted-foreground/40 select-none mx-auto"
+                >
+                  {d}
+                </span>
+              ))}
+
+              {/* Current Month Days */}
+              {currentMonthDays.map((d) => {
+                const selected = isSelected(d)
+                const today = isToday(d)
+                return (
+                  <button
+                    key={`day-${d}`}
+                    type="button"
+                    onClick={() => handleSelectDay(d)}
+                    className={cn(
+                      "h-7 w-7 flex items-center justify-center text-xs rounded-sm mx-auto transition-colors cursor-pointer select-none",
+                      selected
+                        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                        : today
+                        ? "border border-primary/50 font-semibold text-foreground hover:bg-muted"
+                        : "text-foreground hover:bg-muted/80"
+                    )}
+                  >
+                    {d}
+                  </button>
+                )
+              })}
+
+              {/* Next Month Days */}
+              {nextMonthDays.map((d, i) => (
+                <span
+                  key={`next-${i}`}
+                  className="h-7 w-7 flex items-center justify-center text-xs text-muted-foreground/40 select-none mx-auto"
+                >
+                  {d}
+                </span>
+              ))}
+            </div>
+
+            {/* Quick Footer */}
+            <div className="flex items-center justify-between pt-2 mt-2 border-t border-border/50 text-xs">
+              <button
+                type="button"
+                onClick={handleSelectToday}
+                className="text-primary hover:underline font-medium cursor-pointer"
               >
-                {d}
-              </span>
-            ))}
-          </div>
-
-          {/* Quick Footer */}
-          <div className="flex items-center justify-between pt-2 mt-2 border-t border-border/50 text-xs">
-            <button
-              type="button"
-              onClick={handleSelectToday}
-              className="text-primary hover:underline font-medium cursor-pointer"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }

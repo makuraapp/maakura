@@ -13,6 +13,7 @@ import {
   Trash2,
   Sliders,
   HardDrive,
+  AlertTriangle,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -108,6 +109,11 @@ export function RunSpiderDialog({
   const [crawlers, setCrawlers] = useState<any[]>(passedCrawlers || [])
   const [storages, setStorages] = useState<any[]>(passedStorages || [])
 
+  // Image availability state
+  const [imageStatuses, setImageStatuses] = useState<
+    Record<string, { exists: boolean; location: "local" | "registry" | "none"; error?: string }>
+  >({})
+
   // Determine effective spider name — auto-select first when only 1 spider, or when explicitly provided
   const effectiveSpiderName =
     defaultName || (crawlers.length === 1 ? crawlers[0].spiderName : "")
@@ -118,6 +124,13 @@ export function RunSpiderDialog({
     ? deployments.filter((d) => !d.crawlerId || d.crawlerId === selectedCrawler.id)
     : deployments
 
+  const selectedDep =
+    filteredDeployments.find((d) => d.id === deploymentId) ||
+    deployments.find((d) => d.id === deploymentId)
+  const isSelectedImageMissing = Boolean(
+    selectedDep && imageStatuses[selectedDep.id] && !imageStatuses[selectedDep.id].exists
+  )
+
   // Auto-select latest deployment when spider changes
   useEffect(() => {
     if (filteredDeployments.length === 0) return
@@ -127,6 +140,19 @@ export function RunSpiderDialog({
       if (latest) setDeploymentId(latest.id)
     }
   }, [spiderName, filteredDeployments])
+
+  // Check image existence for deployments
+  useEffect(() => {
+    if (!open || !projectId || isZyte || deployments.length === 0) return
+    fetch(`/api/projects/${projectId}/deployments/check-images`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && data.data) {
+          setImageStatuses(data.data)
+        }
+      })
+      .catch((err) => console.error("Error checking deployment images:", err))
+  }, [open, projectId, isZyte, deployments.length])
 
   // Load project metadata when dialog opens if not passed
   useEffect(() => {
@@ -388,40 +414,74 @@ export function RunSpiderDialog({
                   No deployments available for this spider. Please deploy a crawler first.
                 </div>
               ) : (
-                <Select value={deploymentId} onValueChange={(val: any) => setDeploymentId(val || "")}>
-                  <SelectTrigger className="font-mono text-xs">
-                    <SelectValue placeholder="Select Docker image...">
-                      {(value: any) => {
-                        const d = filteredDeployments.find((dep) => dep.id === value)
-                        if (!d) return "Select Docker image..."
+                <div className="space-y-2">
+                  <Select value={deploymentId} onValueChange={(val: any) => setDeploymentId(val || "")}>
+                    <SelectTrigger className="font-mono text-xs">
+                      <SelectValue placeholder="Select Docker image...">
+                        {(value: any) => {
+                          const d = filteredDeployments.find((dep) => dep.id === value)
+                          if (!d) return "Select Docker image..."
+                          const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
+                          const imgCheck = imageStatuses[d.id]
+                          const statusTag = imgCheck
+                            ? imgCheck.exists
+                              ? imgCheck.location === "local"
+                                ? " · Local"
+                                : " · Registry"
+                              : " · Image Missing!"
+                            : ""
+                          return (
+                            `${d.version || "v-latest"}` +
+                            (commitShort ? ` (${commitShort})` : "") +
+                            (d.isLatest ? " · Latest" : "") +
+                            statusTag
+                          )
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {filteredDeployments.map((d) => {
                         const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
-                        return (
+                        const imgCheck = imageStatuses[d.id]
+                        const statusTag = imgCheck
+                          ? imgCheck.exists
+                            ? imgCheck.location === "local"
+                              ? " [✓ Local]"
+                              : " [✓ In Registry]"
+                            : " [✗ Missing]"
+                          : ""
+                        const itemLabel =
                           `${d.version || "v-latest"}` +
                           (commitShort ? ` (${commitShort})` : "") +
-                          (d.isLatest ? " · Latest" : "")
+                          (d.isLatest ? " · Latest" : "") +
+                          statusTag
+                        return (
+                          <SelectItem
+                            key={d.id}
+                            value={d.id}
+                            label={itemLabel}
+                            className="font-mono text-xs"
+                          >
+                            <span className="truncate max-w-full">{itemLabel}</span>
+                          </SelectItem>
                         )
-                      }}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredDeployments.map((d) => {
-                      const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
-                      const itemLabel =
-                        `${d.version || "v-latest"}` +
-                        (commitShort ? ` (${commitShort})` : "") +
-                        (d.isLatest ? " · Latest" : "")
-                      return (
-                        <SelectItem
-                          key={d.id}
-                          value={d.id}
-                          className="font-mono text-xs"
-                        >
-                          {itemLabel}
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
+                      })}
+                    </SelectContent>
+                  </Select>
+
+                  {/* Warning banner if selected deployment's image is missing */}
+                  {isSelectedImageMissing && selectedDep && (
+                    <div className="p-2.5 rounded-md border border-destructive/30 bg-destructive/10 text-destructive text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <AlertTriangle className="size-3.5 shrink-0" />
+                        <span>Docker Image Not Found</span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground font-sans">
+                        The image <code className="font-mono text-destructive">{selectedDep.image}</code> was not found in the local Docker daemon or connected registry. Starting this run will fail. Please build or deploy this crawler first.
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
@@ -630,7 +690,7 @@ export function RunSpiderDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={loading || !spiderName.trim()}
+              disabled={loading || !spiderName.trim() || isSelectedImageMissing}
               className="gap-1.5 font-semibold cursor-pointer"
             >
               {loading ? (
@@ -638,7 +698,7 @@ export function RunSpiderDialog({
               ) : (
                 <Play className="size-3.5 fill-current" />
               )}
-              <span>Start Crawl Run</span>
+              <span>{isSelectedImageMissing ? "Image Missing" : "Start Crawl Run"}</span>
             </Button>
           </DialogFooter>
         </form>

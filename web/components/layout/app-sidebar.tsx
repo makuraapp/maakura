@@ -16,6 +16,7 @@ import {
 	Shield,
 	Eye,
 	Wrench,
+	Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissions, Permissions } from "@/lib/hooks/use-permissions";
@@ -47,6 +48,15 @@ const MAIN_NAV_ITEMS = [
 		title: "Team & Users",
 		href: "/users",
 		icon: Users,
+		exact: false,
+	},
+];
+
+const AUTOMATION_ITEMS = [
+	{
+		title: "Workflows",
+		href: "/workflows",
+		icon: Zap,
 		exact: false,
 	},
 ];
@@ -100,6 +110,10 @@ export function AppSidebar({ className }: { className?: string }) {
 		return can(Permissions.INTEGRATION_VIEW);
 	});
 
+	const filteredAutomationItems = AUTOMATION_ITEMS.filter(() => {
+		return can(Permissions.WORKFLOW_VIEW);
+	});
+
 	return (
 		<aside
 			suppressHydrationWarning
@@ -129,13 +143,8 @@ export function AppSidebar({ className }: { className?: string }) {
 
 			{/* Navigation */}
 			<div className="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
-				{/* Main Platform Section */}
+				{/* Main Navigation Section */}
 				<div className="space-y-1">
-					<div className="px-3 pb-1 pt-1">
-						<span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
-							Platform
-						</span>
-					</div>
 					{filteredMainNavItems.map((item) => {
 						const active = isActive(item.href, item.exact);
 						const Icon = item.icon;
@@ -147,13 +156,13 @@ export function AppSidebar({ className }: { className?: string }) {
 								className={cn(
 									"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
 									active ?
-										"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-accent"
+										"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 									:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
 								)}>
 								<Icon
 									className={cn(
 										"size-4 shrink-0 transition-colors",
-										active ? "text-accent" : "text-muted-foreground",
+										active ? "text-primary" : "text-muted-foreground",
 									)}
 								/>
 								<span>{item.title}</span>
@@ -161,6 +170,41 @@ export function AppSidebar({ className }: { className?: string }) {
 						);
 					})}
 				</div>
+
+				{/* Automations Section */}
+				{filteredAutomationItems.length > 0 && (
+					<div className="space-y-1">
+						<div className="px-3 pb-1 pt-1">
+							<span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+								Automations
+							</span>
+						</div>
+						{filteredAutomationItems.map((item) => {
+							const active = isActive(item.href, item.exact);
+							const Icon = item.icon;
+							return (
+								<Link
+									key={item.href}
+									href={item.href}
+									suppressHydrationWarning
+									className={cn(
+										"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+										active ?
+											"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
+										:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
+									)}>
+									<Icon
+										className={cn(
+											"size-4 shrink-0 transition-colors",
+											active ? "text-primary" : "text-muted-foreground",
+										)}
+									/>
+									<span>{item.title}</span>
+								</Link>
+							);
+						})}
+					</div>
+				)}
 
 				{/* Integrations Section */}
 				{filteredIntegrationItems.length > 0 && (
@@ -181,13 +225,13 @@ export function AppSidebar({ className }: { className?: string }) {
 									className={cn(
 										"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
 										active ?
-											"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-accent"
+											"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 										:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
 									)}>
 									<Icon
 										className={cn(
 											"size-4 shrink-0 transition-colors",
-											active ? "text-accent" : "text-muted-foreground",
+											active ? "text-primary" : "text-muted-foreground",
 										)}
 									/>
 									<span>{item.title}</span>
@@ -197,41 +241,31 @@ export function AppSidebar({ className }: { className?: string }) {
 					</div>
 				)}
 
-				{/* Settings Section */}
-				{can(Permissions.SETTINGS_VIEW) && (
-					<div className="space-y-1">
-						<div className="px-3 pb-1 pt-1">
-							<span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
-								Configuration
-							</span>
-						</div>
-						<Link
-							href="/settings"
-							suppressHydrationWarning
-							className={cn(
-								"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
-								pathname === "/settings" ?
-									"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-accent"
-								:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
-							)}>
-							<Settings
-								className={cn(
-									"size-4 shrink-0 transition-colors",
-									pathname === "/settings" ? "text-accent" : (
-										"text-muted-foreground"
-									),
-								)}
-							/>
-							<span>Platform Settings</span>
-						</Link>
-
-					</div>
-				)}
 			</div>
 
-			{/* Access Summary */}
-			<div className="px-3 py-3 border-t border-border">
-				<div className="flex items-center gap-2 px-2">
+			{/* Bottom Section: Settings & Access Summary */}
+			<div className="p-3 border-t border-border space-y-1.5">
+				{can(Permissions.SETTINGS_VIEW) && (
+					<Link
+						href="/settings"
+						suppressHydrationWarning
+						className={cn(
+							"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+							pathname === "/settings" ?
+								"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
+							:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
+						)}>
+						<Settings
+							className={cn(
+								"size-4 shrink-0 transition-colors",
+								pathname === "/settings" ? "text-primary" : "text-muted-foreground",
+							)}
+						/>
+						<span>Settings</span>
+					</Link>
+				)}
+
+				<div className="flex items-center gap-2 px-3 pt-1">
 					{(() => {
 						const cfg = ROLE_DISPLAY[role] || ROLE_DISPLAY.viewer;
 						const Icon = cfg.icon;
@@ -241,7 +275,7 @@ export function AppSidebar({ className }: { className?: string }) {
 								<span className="text-[10px] text-muted-foreground truncate">
 									{cfg.label} access
 								</span>
-							 </>
+							</>
 						);
 					})()}
 				</div>

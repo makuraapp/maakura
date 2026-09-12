@@ -33,7 +33,6 @@ import { QaPage } from "@/features/qa/components/qa-page"
 import { RunSpiderDialog } from "@/features/runs/components/run-spider-dialog"
 import { RunTableWithPolling } from "@/features/runs/components/run-table-with-polling"
 import { DeploymentTable } from "@/features/deployments/components/deployment-table"
-import { DeploymentBuildLogs } from "@/features/deployments/components/deployment-build-logs"
 import { DeploySpiderButton } from "@/features/spiders/components/deploy-spider-button"
 import { Badge } from "@/components/ui/badge"
 import { CopyButton } from "@/components/shared/copy-button"
@@ -117,6 +116,15 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
         backHref={`/projects/${projectId}/spiders`}
         actionSlot={
           <div className="flex items-center gap-2">
+            {!isZyte && (
+              <DeploySpiderButton
+                key={`deploy-${spider.id}-${latestSpiderDeployment?.id ?? "none"}`}
+                crawlerId={spider.id}
+                projectId={projectId}
+                spiderName={spider.spiderName}
+                variant="outline"
+              />
+            )}
             <RunSpiderDialog
               projectId={projectId}
               deployments={spiderDeployments}
@@ -166,61 +174,6 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
         deploymentsCount={spiderDeployments.length}
         overviewContent={
           <>
-            <div className="p-5 rounded-sm border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <h3 className={sectionHeader}>
-                    {latestSpiderDeployment ? (
-                      <span className="font-mono">{latestSpiderDeployment.version}</span>
-                    ) : isZyte ? (
-                      <span className="font-mono">Zyte Scrapy Cloud</span>
-                    ) : (
-                      "Current Active Version"
-                    )}
-                  </h3>
-                  {(latestSpiderDeployment || isZyte) && (
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-xs capitalize font-semibold px-2 py-0.5",
-                        getStatusPillStyle(latestSpiderDeployment?.status || "READY").bgClass,
-                        getStatusPillStyle(latestSpiderDeployment?.status || "READY").textClass,
-                        getStatusPillStyle(latestSpiderDeployment?.status || "READY").borderClass
-                      )}
-                    >
-                      {latestSpiderDeployment?.status || "READY"}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground font-mono">
-                  {isZyte ? (
-                    <span>Platform: Zyte Scrapy Cloud · Stack: {latestSpiderDeployment?.image || "scrapy:2.11"}</span>
-                  ) : latestSpiderDeployment ? (
-                    <>
-                      <span>Image: {latestSpiderDeployment.image}</span>
-                      {latestSpiderDeployment.gitCommit && (
-                        <span> · Commit: {latestSpiderDeployment.gitCommit.slice(0, 7)}</span>
-                      )}
-                    </>
-                  ) : (
-                    "No deployment built yet for this spider."
-                  )}
-                </p>
-              </div>
-
-              {!isZyte && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <DeploySpiderButton
-                    key={`deploy-${spider.id}-${latestSpiderDeployment?.id ?? "none"}`}
-                    crawlerId={spider.id}
-                    projectId={projectId}
-                    spiderName={spider.spiderName}
-                    variant="outline"
-                  />
-                </div>
-              )}
-            </div>
-
             {/* Latest build status / error alert */}
             {!isZyte && latestSpiderDeployment && isLatestFailed && latestSpiderDeployment.error && (
               <div className="p-4 rounded-sm border border-destructive/30 bg-destructive/10 text-destructive space-y-3">
@@ -242,34 +195,38 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
               </div>
             )}
 
-            {!isZyte && isLatestBuilding && (
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-sm border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Loader2 className="size-3.5 animate-spin" />
-                    <span>
-                      Deployment build in progress ({latestSpiderDeployment?.status}). Streaming live logs...
-                    </span>
+            {!isZyte && isLatestBuilding && latestSpiderDeployment && (
+              <div className="rounded-md border border-amber-500/25 bg-amber-500/5 p-3.5 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+                      <Loader2 className="size-4 animate-spin" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground text-sm">
+                          Deploying {spider.name}
+                        </span>
+                        <Badge variant="outline" className="text-[11px] font-mono border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10">
+                          {latestSpiderDeployment.status}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground mt-0.5 text-xs truncate">
+                        Building container image
+                        {latestSpiderDeployment.gitBranch ? ` from branch ${latestSpiderDeployment.gitBranch}` : ""}
+                        {latestSpiderDeployment.gitCommit ? ` (${String(latestSpiderDeployment.gitCommit).slice(0, 7)})` : ""}...
+                      </p>
+                    </div>
                   </div>
-                  {latestSpiderDeployment && (
-                    <Link
-                      href={`/projects/${projectId}/deployments/${latestSpiderDeployment.id}`}
-                      className="font-semibold underline hover:no-underline"
-                    >
-                      View Details →
-                    </Link>
-                  )}
-                </div>
 
-                {latestSpiderDeployment && (
-                  <DeploymentBuildLogs
-                    deploymentId={latestSpiderDeployment.id}
-                    projectId={projectId}
-                    initialLogs={latestSpiderDeployment.buildLogs}
-                    initialStatus={latestSpiderDeployment.status}
-                    maxHeight="max-h-56"
-                  />
-                )}
+                  <Link
+                    href={`/projects/${projectId}/deployments/${latestSpiderDeployment.id}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-foreground hover:text-foreground bg-background border border-border rounded-md shadow-2xs hover:bg-accent shrink-0 transition-colors"
+                  >
+                    <span>View Build & Logs</span>
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
               </div>
             )}
 
@@ -294,6 +251,8 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
               <RunTableWithPolling
                 runs={runs.slice(0, 5)}
                 showProjectColumn={false}
+                hideFilters
+                disablePagination
                 emptyMessage={`No runs executed yet for ${spider.name}.`}
               />
             </div>
