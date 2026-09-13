@@ -11,6 +11,7 @@ import {
   Plus,
   Edit2,
   Play,
+  Sliders,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -62,16 +63,42 @@ export function SpiderSettingsView({
   const [enabled, setEnabled] = useState(spider.enabled)
   const [defaultExportFormat, setDefaultExportFormat] = useState(spider.defaultExportFormat || "json")
 
+  const [argsList, setArgsList] = useState<Array<{ id: string; key: string; value: string }>>(() => {
+    const initial = spider.spiderArgs || {}
+    const entries = Object.entries(initial)
+    if (entries.length === 0) return []
+    return entries.map(([k, v]) => ({
+      id: Math.random().toString(36).slice(2),
+      key: k,
+      value: typeof v === "object" ? JSON.stringify(v) : String(v ?? ""),
+    }))
+  })
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     try {
+      const spiderArgs: Record<string, any> = {}
+      for (const item of argsList) {
+        const k = item.key.trim()
+        if (k) {
+          let val: any = item.value
+          try {
+            val = JSON.parse(item.value)
+          } catch {
+            val = item.value
+          }
+          spiderArgs[k] = val
+        }
+      }
+
       const res = await updateSpiderAction(spider.id, projectId, {
         name,
         spiderName,
         path,
         enabled,
         defaultExportFormat,
+        spiderArgs,
       })
 
       if (res.success) {
@@ -268,6 +295,92 @@ export function SpiderSettingsView({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Default Spider Arguments */}
+          <div className="space-y-3 pt-4 border-t border-border">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <Sliders className="size-3.5 text-primary" />
+                  <Label className="text-xs font-semibold text-foreground">
+                    Default Spider Arguments
+                  </Label>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Arguments automatically applied (<code className="font-mono text-primary">-a key=value</code>) on every execution of this spider (manual runs, schedules, and workflow steps).
+                </p>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  setArgsList((prev) => [
+                    ...prev,
+                    { id: Math.random().toString(36).slice(2), key: "", value: "" },
+                  ])
+                }}
+                className="h-7 text-xs gap-1 cursor-pointer shrink-0"
+              >
+                <Plus className="size-3" />
+                <span>Add Argument</span>
+              </Button>
+            </div>
+
+            {argsList.length === 0 ? (
+              <div className="p-3.5 rounded-md border border-dashed border-border bg-muted/20 text-center">
+                <p className="text-xs text-muted-foreground">
+                  No default arguments configured. Click <strong>Add Argument</strong> to set arguments that will automatically apply to every run.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {argsList.map((arg, idx) => (
+                  <div key={arg.id} className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <Input
+                        placeholder="Argument name (e.g. tag, depth_limit)"
+                        value={arg.key}
+                        onChange={(e) => {
+                          const updated = [...argsList]
+                          updated[idx].key = e.target.value
+                          setArgsList(updated)
+                        }}
+                        disabled={loading}
+                        className="font-mono text-xs h-8 bg-background"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Input
+                        placeholder="Value (e.g. humor, 2)"
+                        value={arg.value}
+                        onChange={(e) => {
+                          const updated = [...argsList]
+                          updated[idx].value = e.target.value
+                          setArgsList(updated)
+                        }}
+                        disabled={loading}
+                        className="font-mono text-xs h-8 bg-background"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setArgsList((prev) => prev.filter((_, i) => i !== idx))
+                      }}
+                      className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 cursor-pointer"
+                      title="Remove argument"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

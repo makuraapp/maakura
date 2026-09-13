@@ -88,7 +88,7 @@ export function SpiderCard({ spider, projectId, onRunSpider }: SpiderCardProps) 
       <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/60">
         <Link
           href={`/projects/${projectId}/spiders/${spider.id}`}
-          className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+          className="text-xs font-semibold text-muted-foreground group-hover:text-primary hover:text-primary transition-colors flex items-center gap-1"
         >
           <span>Open Spider</span>
           <ArrowRight className="size-3 group-hover:translate-x-0.5 transition-transform" />

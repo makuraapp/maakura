@@ -14,6 +14,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
         c.path,
         c.enabled,
         c.default_export_format,
+        c.spider_args,
         c.created_at,
         c.updated_at,
         COUNT(DISTINCT r.id) as runs_count,
@@ -69,7 +70,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       ) lr ON true
       WHERE c.project_id = ${projectId}::uuid
       GROUP BY
-        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.created_at, c.updated_at,
+        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.created_at, c.updated_at,
         p.provider,
         d.id, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.created_at,
         s.id, s.name, s.cron, s.timezone, s.enabled, s.next_run_at, s.last_run_at,
@@ -85,6 +86,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       path: r.path,
       enabled: r.enabled,
       defaultExportFormat: r.default_export_format || "json",
+      spiderArgs: r.spider_args || {},
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
       runsCount: Number(r.runs_count || 0),
@@ -176,6 +178,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
         c.path,
         c.enabled,
         c.default_export_format,
+        c.spider_args,
         c.created_at,
         c.updated_at,
         COUNT(DISTINCT r.id) as runs_count,
@@ -230,7 +233,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       WHERE c.id = ${spiderId}::uuid
         AND (${projectId || null}::uuid IS NULL OR c.project_id = ${projectId || null}::uuid)
       GROUP BY
-        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.created_at, c.updated_at,
+        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.created_at, c.updated_at,
         p.provider,
         d.id, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.created_at,
         s.id, s.name, s.cron, s.timezone, s.spider_args, s.max_retries, s.timeout_seconds, s.enabled, s.next_run_at, s.last_run_at,
@@ -249,6 +252,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       path: r.path,
       enabled: r.enabled,
       defaultExportFormat: r.default_export_format || "json",
+      spiderArgs: r.spider_args || {},
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
       runsCount: Number(r.runs_count || 0),

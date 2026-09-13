@@ -94,6 +94,8 @@ export interface CreateRunInput {
   memoryLimit?: string
   timeoutSeconds?: number | null
   proxyUrl?: string
+  workflowId?: string
+  skipWorkflow?: boolean
   resourceLimits?: {
     cpu?: number | null
     memory?: string | null

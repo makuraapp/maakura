@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -17,6 +18,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +29,7 @@ import {
 import { usePermissions, Permissions } from "@/lib/hooks/use-permissions"
 import { formatRelativeTime } from "@/lib/utils"
 import { normalizeWorkflowSteps } from "../lib/workflow-graph"
+import { updateWorkflowAction } from "../actions/workflow-actions"
 import type { Workflow } from "../types"
 
 interface WorkflowCardProps {
@@ -38,6 +41,33 @@ interface WorkflowCardProps {
 export function WorkflowCard({ workflow, onRun, onDelete }: WorkflowCardProps) {
   const router = useRouter()
   const { can } = usePermissions()
+
+  const [enabled, setEnabled] = useState(workflow.enabled)
+  const [toggling, setToggling] = useState(false)
+
+  useEffect(() => {
+    setEnabled(workflow.enabled)
+  }, [workflow.enabled])
+
+  const handleToggle = async (nextVal: boolean) => {
+    if (toggling) return
+    setEnabled(nextVal)
+    setToggling(true)
+    try {
+      const res = await updateWorkflowAction(workflow.id, { enabled: nextVal })
+      if (res.success) {
+        toast.success(nextVal ? `Workflow "${workflow.name}" enabled` : `Workflow "${workflow.name}" paused`)
+      } else {
+        setEnabled(!nextVal)
+        toast.error(res.error || "Failed to update workflow status")
+      }
+    } catch {
+      setEnabled(!nextVal)
+      toast.error("Failed to update workflow status")
+    } finally {
+      setToggling(false)
+    }
+  }
 
   const steps = normalizeWorkflowSteps(workflow.definition)
 
@@ -51,23 +81,24 @@ export function WorkflowCard({ workflow, onRun, onDelete }: WorkflowCardProps) {
               <div className="flex items-center gap-2 flex-wrap">
                 <Link
                   href={`/workflows/${workflow.id}`}
-                  className="font-semibold text-sm text-foreground hover:text-primary transition-colors truncate block"
+                  className="font-semibold text-sm text-foreground hover:text-primary group-hover:text-primary transition-colors truncate block"
                 >
                   {workflow.name}
                 </Link>
+
                 <Badge
-                  variant={workflow.enabled ? "success" : "secondary"}
+                  variant={enabled ? "success" : "secondary"}
                   className="text-[10px] h-4 px-1.5 font-medium gap-1 shrink-0"
                 >
-                  {workflow.enabled ? (
+                  {enabled ? (
                     <>
                       <CheckCircle2 className="size-2.5" />
-                      <span>Enabled</span>
+                      <span>Active</span>
                     </>
                   ) : (
                     <>
                       <Pause className="size-2.5" />
-                      <span>Paused</span>
+                      <span>Inactive</span>
                     </>
                   )}
                 </Badge>

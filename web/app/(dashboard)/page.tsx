@@ -28,7 +28,7 @@ export default async function DashboardPage() {
     <div className="space-y-6 w-full">
       <PageHeader
         title="Operations Dashboard"
-        description="Monitor active Scrapy crawlers, container queue state, and execution telemetry."
+        description="Monitor active Scrapy spiders, container queue state, and execution telemetry."
         actions={<DashboardActions />}
       />
 
@@ -47,7 +47,7 @@ export default async function DashboardPage() {
           runs={metrics.recentRuns}
           showProjectColumn={true}
           disablePagination
-          emptyMessage="No crawler executions recorded yet. Create a project and start a spider run."
+          emptyMessage="No spider executions recorded yet. Create a project and start a spider run."
         />
       </div>
 
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className={sectionHeader}>Active Projects ({projects.length})</h2>
-            <p className="text-xs text-muted-foreground">Quick access to crawler workspaces</p>
+            <p className="text-xs text-muted-foreground">Quick access to spider workspaces</p>
           </div>
         </div>
 
@@ -63,7 +63,7 @@ export default async function DashboardPage() {
           <EmptyState
             icon={FolderGit2}
             title="No projects configured"
-            description="Create your first crawler project to register Docker deployments and run Scrapy spiders."
+            description="Create your first spider project to register Docker deployments and run Scrapy spiders."
           />
         ) : (
           <div className={`${tableShell} w-full`}>
@@ -74,7 +74,7 @@ export default async function DashboardPage() {
                     <th className="px-4 py-3">Project</th>
                     <th className="px-4 py-3">Provider</th>
                     <th className="px-4 py-3">Deployments</th>
-                    <th className="px-4 py-3">Crawlers</th>
+                    <th className="px-4 py-3">Spiders</th>
                     <th className="px-4 py-3">Runs</th>
                     <th className="px-4 py-3">Active</th>
                     <th className="px-4 py-3">Last Run</th>
@@ -82,9 +82,9 @@ export default async function DashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {projects.map((proj) => (
-                    <tr key={proj.id} className="hover:bg-muted/20 transition-colors">
+                    <tr key={proj.id} className="hover:bg-muted/20 transition-colors group">
                       <td className="px-4 py-3">
-                        <Link href={`/projects/${proj.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
+                        <Link href={`/projects/${proj.id}`} className="font-semibold text-foreground group-hover:text-primary hover:text-primary hover:underline transition-colors">
                           {proj.name}
                         </Link>
                       </td>

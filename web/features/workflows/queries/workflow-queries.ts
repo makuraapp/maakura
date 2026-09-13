@@ -1,4 +1,5 @@
 import { db } from "@/lib/prisma"
+import { normalizeWorkflowSteps } from "../lib/workflow-graph"
 import type { Workflow, WorkflowRun, WorkflowNodeRun, WorkflowDefinition, WorkflowInput } from "../types"
 
 interface WorkflowRow {
@@ -324,4 +325,61 @@ export async function updateWorkflowNodeRunStatus(
       [status, errorMsg, id]
     )
   }
+}
+
+export async function getWorkflowsForSpider(
+  projectId: string,
+  spiderName: string
+): Promise<
+  Array<{
+    id: string
+    name: string
+    enabled: boolean
+    isStartStep: boolean
+    stepIndex: number
+    totalSteps: number
+  }>
+> {
+  const workflows = await listWorkflows(projectId)
+  const matches: Array<{
+    id: string
+    name: string
+    enabled: boolean
+    isStartStep: boolean
+    stepIndex: number
+    totalSteps: number
+  }> = []
+
+  const searchTarget = spiderName.trim().toLowerCase()
+
+  for (const wf of workflows) {
+    if (!wf.enabled) continue
+    const steps = normalizeWorkflowSteps(wf.definition)
+    if (steps.length === 0) continue
+
+    const idx = steps.findIndex((s) => {
+      const sName = (s.spiderName || s.name || "").trim().toLowerCase()
+      return sName === searchTarget
+    })
+
+    if (idx !== -1) {
+      matches.push({
+        id: wf.id,
+        name: wf.name,
+        enabled: wf.enabled,
+        isStartStep: idx === 0,
+        stepIndex: idx,
+        totalSteps: steps.length,
+      })
+    }
+  }
+
+  // Sort so start-step workflows appear first
+  matches.sort((a, b) => {
+    if (a.isStartStep && !b.isStartStep) return -1
+    if (!a.isStartStep && b.isStartStep) return 1
+    return 0
+  })
+
+  return matches
 }

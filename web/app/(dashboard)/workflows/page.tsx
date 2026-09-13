@@ -12,6 +12,9 @@ import {
   Layers,
   Activity,
   Play,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpDown,
 } from "lucide-react"
 import { PageHeader } from "@/components/layout/page-header"
 import { StatTile } from "@/components/shared/stat-tile"
@@ -41,8 +44,14 @@ export default function WorkflowsPage() {
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>("all")
   const [statusFilter, setStatusFilter] = useState<"all" | "enabled" | "disabled">("all")
+  const [sortBy, setSortBy] = useState<"updated" | "name" | "steps">("updated")
   const [search, setSearch] = useState("")
   const [loading, setLoading] = useState(true)
+
+  // Pagination states
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(8)
+  const pageSizeOptions = [8, 12, 24, 48]
 
   // Dialog states
   const [createOpen, setCreateOpen] = useState(false)
@@ -72,9 +81,9 @@ export default function WorkflowsPage() {
     loadWorkflows(selectedProjectId)
   }, [selectedProjectId])
 
-  // Filtered workflows
-  const filteredWorkflows = useMemo(() => {
-    return workflows.filter((w) => {
+  // Filtered and sorted workflows
+  const processedWorkflows = useMemo(() => {
+    const list = workflows.filter((w) => {
       // Search
       const matchesSearch =
         search.trim() === "" ||
@@ -90,7 +99,31 @@ export default function WorkflowsPage() {
 
       return matchesSearch && matchesStatus
     })
-  }, [workflows, search, statusFilter])
+
+    list.sort((a, b) => {
+      if (sortBy === "name") {
+        return a.name.localeCompare(b.name)
+      }
+      if (sortBy === "steps") {
+        const stepsA = normalizeWorkflowSteps(a.definition).length
+        const stepsB = normalizeWorkflowSteps(b.definition).length
+        return stepsB - stepsA
+      }
+      return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+    })
+
+    return list
+  }, [workflows, search, statusFilter, sortBy])
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter, selectedProjectId, sortBy, pageSize])
+
+  const totalPages = Math.max(1, Math.ceil(processedWorkflows.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const start = (safePage - 1) * pageSize
+  const pagedWorkflows = processedWorkflows.slice(start, start + pageSize)
 
   // Stats
   const totalWorkflows = workflows.length
@@ -103,7 +136,7 @@ export default function WorkflowsPage() {
       {/* Page Header matching the rest of the application */}
       <PageHeader
         title="Automations & Workflows"
-        description="Chain Scrapy spiders sequentially and automatically pass extracted data from one crawler to the next."
+        description="Chain Scrapy spiders sequentially and automatically pass extracted data from one spider to the next."
         actions={
           <div className="flex items-center gap-2">
             {can(Permissions.WORKFLOW_CREATE) && (
@@ -146,7 +179,7 @@ export default function WorkflowsPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative flex-1">
             <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -159,13 +192,13 @@ export default function WorkflowsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Project Filter */}
           <Select
             value={selectedProjectId}
             onValueChange={(val) => setSelectedProjectId(val)}
           >
-            <SelectTrigger className="w-[170px] text-xs h-9">
+            <SelectTrigger className="w-[155px] text-xs h-9">
               <SelectValue placeholder="Filter by project" />
             </SelectTrigger>
             <SelectContent>
@@ -185,13 +218,29 @@ export default function WorkflowsPage() {
             value={statusFilter}
             onValueChange={(val: any) => setStatusFilter(val)}
           >
-            <SelectTrigger className="w-[135px] text-xs h-9">
+            <SelectTrigger className="w-[125px] text-xs h-9">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all" className="text-xs">All Status</SelectItem>
-              <SelectItem value="enabled" className="text-xs">Enabled</SelectItem>
-              <SelectItem value="disabled" className="text-xs">Paused</SelectItem>
+              <SelectItem value="enabled" className="text-xs">Active</SelectItem>
+              <SelectItem value="disabled" className="text-xs">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Sort By */}
+          <Select
+            value={sortBy}
+            onValueChange={(val: any) => setSortBy(val)}
+          >
+            <SelectTrigger className="w-[145px] text-xs h-9 gap-1">
+              <ArrowUpDown className="size-3 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="updated" className="text-xs">Last Updated</SelectItem>
+              <SelectItem value="name" className="text-xs">Name (A-Z)</SelectItem>
+              <SelectItem value="steps" className="text-xs">Most Steps</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -200,7 +249,7 @@ export default function WorkflowsPage() {
       {/* Content Area */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <Card key={i} className="animate-pulse border border-border">
               <CardContent className="p-5 space-y-3">
                 <div className="h-4 bg-muted rounded w-1/3" />
@@ -211,7 +260,7 @@ export default function WorkflowsPage() {
             </Card>
           ))}
         </div>
-      ) : filteredWorkflows.length === 0 ? (
+      ) : processedWorkflows.length === 0 ? (
         <EmptyState
           icon={Zap}
           title={search || selectedProjectId !== "all" || statusFilter !== "all" ? "No workflows found" : "No automations yet"}
@@ -222,15 +271,74 @@ export default function WorkflowsPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredWorkflows.map((w) => (
-            <WorkflowCard
-              key={w.id}
-              workflow={w}
-              onRun={(wf) => setWorkflowToRun(wf)}
-              onDelete={(wf) => setWorkflowToDelete(wf)}
-            />
-          ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {pagedWorkflows.map((w) => (
+              <WorkflowCard
+                key={w.id}
+                workflow={w}
+                onRun={(wf) => setWorkflowToRun(wf)}
+                onDelete={(wf) => setWorkflowToDelete(wf)}
+              />
+            ))}
+          </div>
+
+          {/* Pagination Controls */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+              <span>
+                Showing {start + 1}-{Math.min(start + pageSize, processedWorkflows.length)} of {processedWorkflows.length} workflows
+              </span>
+              <div className="flex items-center gap-1.5 ml-2">
+                <span className="hidden sm:inline font-sans text-xs">per page:</span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(val) => setPageSize(Number(val))}
+                >
+                  <SelectTrigger className="text-xs h-7 w-[72px] font-mono">
+                    <SelectValue placeholder={String(pageSize)} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pageSizeOptions.map((opt) => (
+                      <SelectItem key={opt} value={String(opt)} className="text-xs font-mono">
+                        {opt}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="cursor-pointer size-7 p-0"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <span className="text-xs font-mono font-medium text-foreground px-1.5">
+                  Page {safePage} of {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="cursor-pointer size-7 p-0"
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

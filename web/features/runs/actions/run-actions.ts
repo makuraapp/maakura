@@ -72,6 +72,62 @@ export async function createRunAction(input: CreateRunInput) {
     const safeScheduleId = (validated.scheduleId && uuidRegex.test(validated.scheduleId)) ? validated.scheduleId : null
     const safeStorageId = (targetStorageId && uuidRegex.test(targetStorageId)) ? targetStorageId : null
 
+    // 1b. Load default spider arguments configured on the spider
+    let defaultSpiderArgs: Record<string, any> = {}
+    try {
+      const crawlerRows = (await db.sql<{ spider_args?: Record<string, any> }>`
+        SELECT spider_args
+        FROM crawlers
+        WHERE project_id = ${validated.projectId}::uuid
+          AND spider_name = ${validated.spiderName}
+        LIMIT 1
+      `) as any[]
+      if (crawlerRows.length > 0 && crawlerRows[0].spider_args) {
+        defaultSpiderArgs = crawlerRows[0].spider_args
+      }
+    } catch {
+      // Ignore if table/col issue
+    }
+    const finalSpiderArgs = { ...defaultSpiderArgs, ...(validated.spiderArgs || {}) }
+
+    // If a workflowId is explicitly requested (e.g. from manual run with workflow toggle enabled)
+    if (input.workflowId) {
+      const { runWorkflowAction } = await import("@/features/workflows/actions/workflow-actions")
+      const wfRes = await runWorkflowAction(input.workflowId, finalSpiderArgs)
+      if (wfRes.success && wfRes.data) {
+        return {
+          success: true,
+          runId: wfRes.data.id,
+          data: { id: wfRes.data.id, spider_name: validated.spiderName, status: wfRes.data.status },
+        }
+      }
+      return { success: false, error: wfRes.error }
+    }
+
+    // If an automated execution (e.g. SCHEDULE, API) triggers this spider, and it is the start step of an enabled workflow:
+    if (validated.triggerType !== "MANUAL" && !input.skipWorkflow) {
+      try {
+        const { getWorkflowsForSpider } = await import("@/features/workflows/queries/workflow-queries")
+        const matchingWfs = await getWorkflowsForSpider(validated.projectId, validated.spiderName)
+        const startWf = matchingWfs.find((w) => w.isStartStep && w.enabled)
+        if (startWf) {
+          console.log(`[RunAction] Automated (${validated.triggerType}) run for spider "${validated.spiderName}" triggering workflow "${startWf.name}" (${startWf.id})`)
+          const { runWorkflowAction } = await import("@/features/workflows/actions/workflow-actions")
+          const wfRes = await runWorkflowAction(startWf.id, finalSpiderArgs)
+          if (wfRes.success && wfRes.data) {
+            return {
+              success: true,
+              runId: wfRes.data.id,
+              data: { id: wfRes.data.id, spider_name: validated.spiderName, status: wfRes.data.status },
+            }
+          }
+          return { success: false, error: wfRes.error }
+        }
+      } catch (wfErr) {
+        console.warn("[RunAction] Failed checking workflow trigger for spider:", wfErr)
+      }
+    }
+
     // 2. Handle Zyte Scrapy Cloud Run
     if (project.provider === "zyte") {
       if (!project.zyte_project_id) {
@@ -85,7 +141,7 @@ export async function createRunAction(input: CreateRunInput) {
       const scheduleRes = await ZyteScrapyCloudClient.scheduleRun({
         projectId: project.zyte_project_id,
         spiderName: validated.spiderName,
-        spiderArgs: validated.spiderArgs,
+        spiderArgs: finalSpiderArgs,
       })
 
       const jobId = scheduleRes.jobId
@@ -133,7 +189,7 @@ export async function createRunAction(input: CreateRunInput) {
           3,
           ${JSON.stringify(resourceLimits)}::jsonb,
           ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
-          ${JSON.stringify(validated.spiderArgs)}::jsonb,
+          ${JSON.stringify(finalSpiderArgs)}::jsonb,
           ${validated.timeoutSeconds ?? null},
           ${outputFormat},
           0,
@@ -236,7 +292,7 @@ export async function createRunAction(input: CreateRunInput) {
         3,
         ${JSON.stringify(resourceLimits)}::jsonb,
         ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
-        ${JSON.stringify(validated.spiderArgs)}::jsonb,
+        ${JSON.stringify(finalSpiderArgs)}::jsonb,
         ${validated.timeoutSeconds ?? null},
         ${outputFormat},
         0,

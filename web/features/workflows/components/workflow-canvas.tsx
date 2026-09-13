@@ -7,23 +7,49 @@ import {
   Controls,
   MarkerType,
   applyNodeChanges,
-  applyEdgeChanges,
   useReactFlow,
   ReactFlowProvider,
   BackgroundVariant,
   type Node,
   type Edge,
   type OnNodesChange,
-  type OnEdgesChange,
+  type OnEdgesDelete,
   type OnConnect,
   type Connection,
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import { SpiderNode, type SpiderNodeData } from "./nodes/spider-node"
-import type { SpiderStepDef, WorkflowRun, WorkflowNodeRun } from "../types"
+import { WorkflowEdge, type WorkflowEdgeData } from "./workflow-edge"
+import type { SpiderStepDef, SpiderInputMapping, WorkflowRun, WorkflowNodeRun } from "../types"
+import { useTheme } from "@/components/theme-provider"
 
 const nodeTypes = {
   spiderStep: SpiderNode,
+}
+
+const edgeTypes = {
+  workflowEdge: WorkflowEdge,
+}
+
+function formatMappingSummary(mapping?: SpiderInputMapping): string {
+  if (!mapping) return "data"
+  if (mapping.mode === "items_json") {
+    return `items → ${mapping.targetArg || "items"}`
+  }
+  if (mapping.mode === "run_id") {
+    return `run_id → ${mapping.targetArg || "run_id"}`
+  }
+  const mappings =
+    mapping.fieldMappings && mapping.fieldMappings.length > 0
+      ? mapping.fieldMappings
+      : [{ sourceField: mapping.sourceField || "url", targetArg: mapping.targetArg || "start_urls" }]
+
+  const first = mappings[0]
+  const base = `${first.sourceField || "item"} → ${first.targetArg || "arg"}`
+  if (mappings.length > 1) {
+    return `${base} (+${mappings.length - 1})`
+  }
+  return base
 }
 
 interface WorkflowCanvasProps {
@@ -68,7 +94,7 @@ function InnerWorkflowCanvas({
       return steps.map((step, index) => {
         const existingPos = posMap.get(step.id)
         // Default sequential placement if node doesn't have a position yet
-        const position = existingPos || { x: index * 240 + 80, y: 160 }
+        const position = existingPos || { x: index * 260 + 80, y: 160 }
 
         return {
           id: step.id,
@@ -86,59 +112,96 @@ function InnerWorkflowCanvas({
     })
   }, [steps, selectedStepId, runStatusMap, onSelectStep])
 
-  // Handle node movement (dragging)
+  // Handle node movement (dragging).
+  // Filter out 'remove' changes so keyboard Delete/Backspace never deletes the node itself!
   const onNodesChange: OnNodesChange<Node<SpiderNodeData>> = useCallback((changes) => {
-    setNodes((nds) => applyNodeChanges(changes, nds))
+    const safeChanges = changes.filter((c) => c.type !== "remove")
+    setNodes((nds) => applyNodeChanges(safeChanges, nds))
   }, [])
 
-  // Generate edges connecting sequential steps
-  const edges: Edge[] = useMemo(() => {
-    const edgeList: Edge[] = []
-    for (let i = 1; i < steps.length; i++) {
-      const prev = steps[i - 1]
-      const curr = steps[i]
-      const hasDataPassing = curr.inputMapping?.enabled
+  // Delete a specific edge / link by target step ID
+  const handleDeleteEdge = useCallback(
+    (targetStepId: string) => {
+      const targetIdx = steps.findIndex((s) => s.id === targetStepId)
+      if (targetIdx === -1) return
+      const updated: SpiderStepDef = {
+        ...steps[targetIdx],
+        inputMapping: undefined, // remove connection link completely
+      }
+      onUpdateStep(targetIdx, updated)
+    },
+    [steps, onUpdateStep]
+  )
+
+  // Handle keyboard edge deletion (Delete or Backspace on selected edge)
+  const onEdgesDelete: OnEdgesDelete = useCallback(
+    (deletedEdges: Edge[]) => {
+      for (const edge of deletedEdges) {
+        const targetId = edge.target
+        const targetIdx = steps.findIndex((s) => s.id === targetId)
+        if (targetIdx !== -1) {
+          const updated: SpiderStepDef = {
+            ...steps[targetIdx],
+            inputMapping: undefined, // remove connection link completely
+          }
+          onUpdateStep(targetIdx, updated)
+        }
+      }
+    },
+    [steps, onUpdateStep]
+  )
+
+  // Generate edges for connected steps (data passing is optional)
+  const edges: Edge<WorkflowEdgeData>[] = useMemo(() => {
+    const edgeList: Edge<WorkflowEdgeData>[] = []
+
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i]
+      if (step.inputMapping === undefined) continue
+
+      // Find source step (either explicitly specified by sourceStepId or defaulting to previous step)
+      const sourceId =
+        step.inputMapping.sourceStepId || (i > 0 ? steps[i - 1]?.id : null)
+      if (!sourceId) continue
+
+      const sourceExists = steps.some((s) => s.id === sourceId)
+      if (!sourceExists) continue
+
+      const hasDataPassing = Boolean(step.inputMapping.enabled)
 
       edgeList.push({
-        id: `e-${prev.id}-${curr.id}`,
-        source: prev.id,
+        id: `e-${sourceId}-${step.id}`,
+        source: sourceId,
         sourceHandle: "source",
-        target: curr.id,
+        target: step.id,
         targetHandle: "target",
-        animated: true,
-        type: "smoothstep",
+        animated: hasDataPassing,
+        type: "workflowEdge",
         style: {
-          stroke: hasDataPassing ? "var(--primary)" : "var(--border)",
+          stroke: hasDataPassing ? "var(--primary)" : "var(--muted-foreground)",
           strokeWidth: 2,
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          width: 14,
-          height: 14,
-          color: hasDataPassing ? "var(--primary)" : "var(--muted-foreground)",
+          width: 16,
+          height: 16,
+          color: hasDataPassing
+            ? "var(--primary)"
+            : "var(--muted-foreground)",
         },
-        label: hasDataPassing
-          ? `${curr.inputMapping?.sourceField || "item"} → ${curr.inputMapping?.targetArg || "arg"}`
-          : undefined,
-        labelBgPadding: [6, 3],
-        labelBgBorderRadius: 4,
-        labelStyle: {
-          fontSize: 10,
-          fontWeight: 600,
-          fill: "var(--foreground)",
-          fontFamily: "monospace",
-        },
-        labelBgStyle: {
-          fill: "var(--card)",
-          stroke: "var(--border)",
-          strokeWidth: 1,
+        data: {
+          label: hasDataPassing ? formatMappingSummary(step.inputMapping) : "",
+          hasDataPassing,
+          onDelete: () => handleDeleteEdge(step.id),
+          onSelect: () => onSelectStep(step.id),
         },
       })
     }
-    return edgeList
-  }, [steps])
 
-  // Handle connecting handles
+    return edgeList
+  }, [steps, handleDeleteEdge, onSelectStep])
+
+  // Handle connecting handles by dragging wire
   const onConnect: OnConnect = useCallback(
     (params: Connection) => {
       const sourceId = params.source
@@ -149,16 +212,18 @@ function InnerWorkflowCanvas({
       const targetIdx = steps.findIndex((s) => s.id === targetId)
       if (sourceIdx === -1 || targetIdx === -1) return
 
-      // If connecting forward, enable data passing
+      // Connect forward
       if (targetIdx > sourceIdx) {
+        const existingMappings =
+          steps[targetIdx].inputMapping?.fieldMappings || []
+
         const updatedTarget: SpiderStepDef = {
           ...steps[targetIdx],
           inputMapping: {
-            enabled: true,
-            mode: "field",
-            sourceField: "url",
-            targetArg: "start_urls",
-            passAs: "json",
+            enabled: existingMappings.length > 0,
+            sourceStepId: sourceId,
+            mode: steps[targetIdx].inputMapping?.mode || "field",
+            fieldMappings: existingMappings,
           },
         }
         onUpdateStep(targetIdx, updatedTarget)
@@ -176,26 +241,32 @@ function InnerWorkflowCanvas({
     return () => clearTimeout(timer)
   }, [fitView])
 
+  const { resolvedTheme } = useTheme()
+
   return (
     <div className="w-full h-full relative bg-muted/5">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
+        onEdgesDelete={onEdgesDelete}
         onConnect={onConnect}
         onPaneClick={() => onSelectStep(null)}
         fitView
         minZoom={0.2}
         maxZoom={1.5}
+        colorMode={resolvedTheme === "dark" ? "dark" : "light"}
+        deleteKeyCode={["Backspace", "Delete"]}
         defaultEdgeOptions={{
-          type: "smoothstep",
-          animated: true,
+          type: "workflowEdge",
+          animated: false,
         }}
         proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} gap={16} size={1} className="opacity-50" />
-        <Controls position="bottom-left" showInteractive={false} className="bg-card border-border shadow-xs" />
+        <Controls position="bottom-left" showInteractive={false} />
       </ReactFlow>
     </div>
   )

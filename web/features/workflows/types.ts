@@ -3,13 +3,20 @@ export type WorkflowNodeType = "SPIDER"
 export type WorkflowStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED"
 export type NodeRunStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "SKIPPED" | "CANCELLED" | "WAITING"
 
+export interface FieldMappingEntry {
+  sourceField: string // e.g. "url" or "id" or comma-separated "url, link"
+  targetArg: string // argument name passed to spider, e.g. "start_urls"
+  passAs?: "json" | "comma_separated" | "first"
+}
+
 export interface SpiderInputMapping {
   enabled: boolean
   sourceStepId?: string // default: previous step in chain
   mode: "field" | "items_json" | "run_id"
   sourceField?: string // e.g. "url" or "id" or "sku"
-  targetArg: string // argument name passed to spider, e.g. "start_urls" or "urls" or "items"
+  targetArg?: string // argument name passed to spider, e.g. "start_urls" or "urls" or "items"
   passAs?: "json" | "comma_separated" | "first"
+  fieldMappings?: FieldMappingEntry[]
 }
 
 export interface SpiderStepDef {

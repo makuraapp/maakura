@@ -11,6 +11,7 @@ export interface Spider {
   description?: string | null
   enabled: boolean
   defaultExportFormat?: string | null
+  spiderArgs?: Record<string, any> | null
   createdAt: string
   updatedAt: string
   latestDeployment?: Deployment | null
@@ -29,6 +30,7 @@ export interface CreateSpiderInput {
   description?: string
   enabled?: boolean
   defaultExportFormat?: string
+  spiderArgs?: Record<string, any>
 }
 
 export interface UpdateSpiderInput {
@@ -38,4 +40,5 @@ export interface UpdateSpiderInput {
   description?: string
   enabled?: boolean
   defaultExportFormat?: string
+  spiderArgs?: Record<string, any>
 }

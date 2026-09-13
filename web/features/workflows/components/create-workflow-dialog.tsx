@@ -105,7 +105,7 @@ export function CreateWorkflowDialog({
     setError(null)
 
     if (!projectId) {
-      setError("Please select a crawler project for this workflow.")
+      setError("Please select a spider project for this workflow.")
       return
     }
 
@@ -199,7 +199,7 @@ export function CreateWorkflowDialog({
               </div>
             ) : projects.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                No crawler projects available. Please create a project first.
+                No spider projects available. Please create a project first.
               </p>
             ) : (
               <Select value={projectId} onValueChange={(val) => setProjectId(val || "")}>

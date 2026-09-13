@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { toast } from "sonner"
@@ -188,11 +189,15 @@ export default function WorkflowDetailPage() {
       inputMapping:
         steps.length > 0
           ? {
-              enabled: true,
+              enabled: false,
+              sourceStepId: steps[steps.length - 1].id,
               mode: "field",
               sourceField: "url",
               targetArg: "start_urls",
               passAs: "json",
+              fieldMappings: [
+                { sourceField: "url", targetArg: "start_urls", passAs: "json" },
+              ],
             }
           : undefined,
     }
@@ -307,25 +312,6 @@ export default function WorkflowDetailPage() {
               className="h-7 text-xs font-semibold px-2 border-transparent hover:border-border focus:border-border max-w-[220px] sm:max-w-xs truncate"
             />
 
-            <Badge
-              variant={workflow.enabled ? "success" : "secondary"}
-              className="text-[10px] h-4 px-1.5 font-medium gap-1 shrink-0 cursor-pointer"
-              onClick={() => handleToggleEnabled(!workflow.enabled)}
-              title="Click to toggle status"
-            >
-              {workflow.enabled ? (
-                <>
-                  <CheckCircle2 className="size-2.5" />
-                  <span>Enabled</span>
-                </>
-              ) : (
-                <>
-                  <Pause className="size-2.5 text-muted-foreground" />
-                  <span>Paused</span>
-                </>
-              )}
-            </Badge>
-
             <Badge variant="outline" className="text-[10px] h-4 px-1.5 font-mono text-muted-foreground shrink-0 hidden md:inline-flex">
               v{workflow.currentVersion}
             </Badge>
@@ -387,6 +373,20 @@ export default function WorkflowDetailPage() {
               <span>Run Pipeline</span>
             </Button>
           )}
+
+          {/* Active / Inactive Switch after Run Pipeline */}
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md border border-border/80 bg-muted/30 shrink-0">
+            <span className={`text-xs font-medium select-none ${workflow.enabled ? "text-foreground font-semibold" : "text-muted-foreground"}`}>
+              {workflow.enabled ? "Active" : "Inactive"}
+            </span>
+            <Switch
+              id="workflow-status-switch"
+              checked={workflow.enabled}
+              onCheckedChange={(checked) => handleToggleEnabled(checked)}
+              className="scale-80 cursor-pointer"
+              aria-label="Toggle active / inactive workflow status"
+            />
+          </div>
 
           {can(Permissions.WORKFLOW_DELETE) && (
             <Button

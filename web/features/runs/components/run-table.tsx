@@ -186,7 +186,7 @@ export function RunTable({
 										</td>
 										<td className="px-4 py-3 font-mono font-medium text-foreground">
 											<div className="flex items-center gap-1.5">
-												<span className="font-semibold text-foreground group-hover:text-accent">
+												<span className="font-semibold text-foreground group-hover:text-primary transition-colors">
 													{run.spiderName}
 												</span>
 												{run.triggerType === "SCHEDULE" && (
@@ -204,7 +204,7 @@ export function RunTable({
 												<Link
 													href={`/projects/${run.projectId}`}
 													onClick={(e) => e.stopPropagation()}
-													className="hover:underline hover:text-accent">
+													className="hover:underline hover:text-primary transition-colors">
 													{run.projectName || truncateId(run.projectId, 8)}
 												</Link>
 											</td>

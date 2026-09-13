@@ -18,7 +18,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       steps: [
         {
           id: "step-1",
-          name: "Primary Crawler",
+          name: "Primary Spider",
           projectId: "",
           spiderId: "",
           spiderName: "",
@@ -109,11 +109,41 @@ export function validateWorkflowDefinition(def: WorkflowDefinition): { valid: bo
     }
 
     if (step.inputMapping?.enabled) {
-      if (!step.inputMapping.targetArg?.trim()) {
-        errors.push(`Step "${step.name || step.id}" has data input enabled but no target argument name specified`)
-      }
-      if (step.inputMapping.mode === "field" && !step.inputMapping.sourceField?.trim()) {
-        errors.push(`Step "${step.name || step.id}" has field input mode but no source field specified`)
+      if (step.inputMapping.mode === "field") {
+        const mappings =
+          step.inputMapping.fieldMappings && step.inputMapping.fieldMappings.length > 0
+            ? step.inputMapping.fieldMappings
+            : [
+                {
+                  sourceField: step.inputMapping.sourceField || "",
+                  targetArg: step.inputMapping.targetArg || "",
+                },
+              ]
+
+        for (let mIdx = 0; mIdx < mappings.length; mIdx++) {
+          const m = mappings[mIdx]
+          const label = mappings.length > 1 ? ` (mapping ${mIdx + 1})` : ""
+          // If mapping row is completely empty, it is optional and ignored
+          if (!m.targetArg?.trim() && !m.sourceField?.trim()) {
+            continue
+          }
+          if (!m.targetArg?.trim()) {
+            errors.push(
+              `Step "${step.name || step.id}" has data input enabled but no target argument name specified${label}`
+            )
+          }
+          if (!m.sourceField?.trim()) {
+            errors.push(
+              `Step "${step.name || step.id}" has field input mode but no source field specified${label}`
+            )
+          }
+        }
+      } else {
+        if (!step.inputMapping.targetArg?.trim()) {
+          errors.push(
+            `Step "${step.name || step.id}" has data input enabled but no target argument name specified`
+          )
+        }
       }
     }
   }

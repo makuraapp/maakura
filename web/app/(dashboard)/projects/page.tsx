@@ -33,7 +33,7 @@ export default async function ProjectsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Crawler Projects"
+        title="Spider Projects"
         description="Workspaces for organizing spider implementations, Docker deployments, and crawl schedules."
         actions={<ProjectActions />}
       />

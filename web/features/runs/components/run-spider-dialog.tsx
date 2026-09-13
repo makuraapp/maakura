@@ -14,12 +14,14 @@ import {
   Sliders,
   HardDrive,
   AlertTriangle,
+  Workflow as WorkflowIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { createRunAction } from "../actions/run-actions"
+import {
+  getWorkflowsForSpiderAction,
+  runWorkflowAction,
+} from "@/features/workflows/actions/workflow-actions"
 
 export interface RunSpiderDialogProps {
   projectId: string
@@ -114,9 +120,50 @@ export function RunSpiderDialog({
     Record<string, { exists: boolean; location: "local" | "registry" | "none"; error?: string }>
   >({})
 
+  // Workflows related to current spider
+  const [spiderWorkflows, setSpiderWorkflows] = useState<
+    Array<{
+      id: string
+      name: string
+      enabled: boolean
+      isStartStep: boolean
+      stepIndex: number
+      totalSteps: number
+    }>
+  >([])
+  const [enableWorkflow, setEnableWorkflow] = useState(false)
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>("")
+
   // Determine effective spider name — auto-select first when only 1 spider, or when explicitly provided
   const effectiveSpiderName =
     defaultName || (crawlers.length === 1 ? crawlers[0].spiderName : "")
+
+  // Check if spider is part of any enabled workflow
+  useEffect(() => {
+    const targetName = spiderName || effectiveSpiderName
+    if (!open || !projectId || !targetName?.trim()) {
+      setSpiderWorkflows([])
+      setEnableWorkflow(false)
+      setSelectedWorkflowId("")
+      return
+    }
+
+    let active = true
+    getWorkflowsForSpiderAction({ projectId, spiderName: targetName.trim() })
+      .then((res) => {
+        if (active && res.success && res.data) {
+          setSpiderWorkflows(res.data)
+          if (res.data.length > 0) {
+            setSelectedWorkflowId(res.data[0].id)
+          }
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [open, projectId, spiderName, effectiveSpiderName])
 
   // Filter deployments by selected spider
   const selectedCrawler = crawlers.find((c) => c.spiderName === spiderName)
@@ -275,6 +322,28 @@ export function RunSpiderDialog({
       }
     }
 
+    // If workflow execution is enabled
+    if (enableWorkflow && selectedWorkflowId) {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await runWorkflowAction(selectedWorkflowId, finalArgs)
+        if (res.success && res.data?.id) {
+          const matchedWf = spiderWorkflows.find((w) => w.id === selectedWorkflowId)
+          toast.success(`Workflow "${matchedWf?.name || "Workflow"}" queued for execution!`)
+          setOpen(false)
+          router.push(`/workflows/${selectedWorkflowId}?tab=runs`)
+        } else {
+          setError(res.error || "Failed to trigger workflow run")
+        }
+      } catch (err: any) {
+        setError(err.message || "Failed to trigger workflow run")
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
     const cpu = cpuLimit ? parseFloat(cpuLimit) : undefined
     const timeoutSec = timeoutMinutes ? parseInt(timeoutMinutes, 10) * 60 : undefined
     const isZyteDeployment = isZyte || !deploymentId || deploymentId.startsWith("zyte") || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deploymentId)
@@ -332,7 +401,7 @@ export function RunSpiderDialog({
           <DialogHeader className="space-y-1 pb-1">
             <div className="flex items-center gap-2">
               <Play className="size-4 text-primary shrink-0" />
-              <DialogTitle className="text-base font-semibold">Run Crawler</DialogTitle>
+              <DialogTitle className="text-base font-semibold">Run Spider</DialogTitle>
             </div>
             <DialogDescription className="text-xs">
               Start a new spider crawl execution job with custom arguments, resources, and storage.
@@ -389,6 +458,68 @@ export function RunSpiderDialog({
               )}
             </div>
 
+            {/* Workflow Trigger Option (if spider belongs to an enabled workflow) */}
+            {spiderWorkflows.length > 0 && (() => {
+              const currentWf = spiderWorkflows.find((w) => w.id === selectedWorkflowId) || spiderWorkflows[0]
+              return (
+                <div className="p-3 rounded-lg border border-primary/30 bg-primary/5 space-y-2.5 transition-all">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="p-1.5 rounded-md bg-primary/10 text-primary shrink-0">
+                        <WorkflowIcon className="size-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <Label
+                          htmlFor="enable-workflow-switch"
+                          className="text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+                        >
+                          <span>Enable Workflow</span>
+                          <Badge variant="outline" className="text-[10px] h-4 px-1 font-normal text-primary border-primary/30">
+                            {currentWf?.isStartStep ? "Start Step" : `Step ${currentWf?.stepIndex + 1}`}
+                          </Badge>
+                        </Label>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {enableWorkflow
+                            ? `Running this spider will execute the full "${currentWf?.name}" pipeline.`
+                            : `Execute full "${currentWf?.name}" workflow instead of running this spider alone.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Switch
+                      id="enable-workflow-switch"
+                      checked={enableWorkflow}
+                      onCheckedChange={setEnableWorkflow}
+                      className="cursor-pointer shrink-0"
+                    />
+                  </div>
+
+                  {enableWorkflow && spiderWorkflows.length > 1 && (
+                    <div className="pt-2 border-t border-border/40 space-y-1">
+                      <label className="text-[11px] font-medium text-muted-foreground block">
+                        Select Workflow to Execute
+                      </label>
+                      <Select
+                        value={selectedWorkflowId}
+                        onValueChange={setSelectedWorkflowId}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-background">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {spiderWorkflows.map((wf) => (
+                            <SelectItem key={wf.id} value={wf.id} className="text-xs">
+                              {wf.name} {wf.isStartStep ? "(Start Step)" : `(Step ${wf.stepIndex + 1})`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+
             {/* Execution Target: Zyte info or Local Docker Select */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -411,7 +542,7 @@ export function RunSpiderDialog({
                 </div>
               ) : filteredDeployments.length === 0 ? (
                 <div className="p-2.5 text-xs rounded-md border border-destructive/20 bg-destructive/5 text-destructive">
-                  No deployments available for this spider. Please deploy a crawler first.
+                  No deployments available for this spider. Please deploy a spider first.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -477,7 +608,7 @@ export function RunSpiderDialog({
                         <span>Docker Image Not Found</span>
                       </div>
                       <p className="text-[11px] leading-relaxed text-muted-foreground font-sans">
-                        The image <code className="font-mono text-destructive">{selectedDep.image}</code> was not found in the local Docker daemon or connected registry. Starting this run will fail. Please build or deploy this crawler first.
+                        The image <code className="font-mono text-destructive">{selectedDep.image}</code> was not found in the local Docker daemon or connected registry. Starting this run will fail. Please build or deploy this spider first.
                       </p>
                     </div>
                   )}

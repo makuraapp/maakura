@@ -130,7 +130,7 @@ export default async function ProjectOverviewPage({ params }: ProjectOverviewPag
               <span>Spiders ({spiders.length})</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              The actual crawlers of this project — runs, versions and schedules live on each spider.
+              The actual spiders of this project — runs, versions and schedules live on each spider.
             </p>
           </div>
           <div className="flex items-center gap-3">

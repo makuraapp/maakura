@@ -199,7 +199,7 @@ export function ZyteRunsView({
                 </tr>
               ) : (
                 runs.map((r) => (
-                  <tr key={r.key} className="hover:bg-muted/30 transition-colors">
+                  <tr key={r.key} className="hover:bg-muted/30 transition-colors group">
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">
                       {r.key}
                     </td>

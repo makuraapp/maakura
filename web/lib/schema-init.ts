@@ -636,13 +636,21 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         await client.query(`ALTER TABLE exports ADD COLUMN expires_at TIMESTAMPTZ`)
       }
 
-      // Ensure crawlers has default_export_format
+      // Ensure crawlers has default_export_format and spider_args
       const crawlerCols = await client.query(`
         SELECT column_name FROM information_schema.columns
         WHERE table_name = 'crawlers' AND column_name = 'default_export_format'
       `)
       if (crawlerCols.rows.length === 0) {
         await client.query(`ALTER TABLE crawlers ADD COLUMN default_export_format VARCHAR(16) NOT NULL DEFAULT 'json'`)
+      }
+
+      const crawlerArgsCol = await client.query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'crawlers' AND column_name = 'spider_args'
+      `)
+      if (crawlerArgsCol.rows.length === 0) {
+        await client.query(`ALTER TABLE crawlers ADD COLUMN spider_args JSONB NOT NULL DEFAULT '{}'::jsonb`)
       }
 
       await client.query(`

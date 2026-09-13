@@ -205,6 +205,11 @@ async function executeWorkflow(runId: string, workflow: NonNullable<Awaited<Retu
     spiderName?: string
     items: any[]
   } | null = null
+  const stepOutputsMap = new Map<string, {
+    crawlRunId?: string
+    spiderName?: string
+    items: any[]
+  }>()
 
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -307,42 +312,77 @@ async function executeWorkflow(runId: string, workflow: NonNullable<Awaited<Retu
           }
         }
 
-        // Build spider arguments
-        const spiderArgs: Record<string, any> = { ...(step.arguments || {}) }
-
-        // Resolve input data from previous step if configured
-        const mapping = step.inputMapping
-        if (mapping?.enabled && prevStepOutput && prevStepOutput.crawlRunId) {
-          let prevItems = prevStepOutput.items
-          if (!prevItems || prevItems.length === 0) {
-            try {
-              const rows = await db.query<{ item: any }>(
-                `SELECT item FROM crawl_items WHERE run_id = $1 ORDER BY id ASC LIMIT 500`,
-                [prevStepOutput.crawlRunId]
-              )
-              prevItems = rows.map((r: { item: any }) => r.item)
-              prevStepOutput.items = prevItems
-            } catch {
-              prevItems = []
-            }
+        // Lookup default spider arguments configured on the spider
+        let defaultSpiderArgs: Record<string, any> = {}
+        try {
+          const crawlerRows = await db.query<{ spider_args?: Record<string, any> }>(
+            `SELECT spider_args FROM crawlers WHERE project_id = $1 AND spider_name = $2 LIMIT 1`,
+            [projId, spiderName]
+          )
+          if (crawlerRows.length > 0 && crawlerRows[0].spider_args) {
+            defaultSpiderArgs = crawlerRows[0].spider_args
           }
+        } catch {}
 
-          if (prevItems && prevItems.length > 0) {
-            const fieldPath = mapping.sourceField || ""
-            const values = prevItems
-              .map((it: any) => {
-                if (!fieldPath) return it
-                return it?.[fieldPath]
-              })
-              .filter((v: any) => v !== undefined && v !== null && v !== "")
+        // Build spider arguments starting with spider defaults
+        const spiderArgs: Record<string, any> = { ...defaultSpiderArgs, ...(step.arguments || {}) }
 
-            if (mapping.targetArg && values.length > 0) {
-              if (mapping.passAs === "first") {
-                spiderArgs[mapping.targetArg] = values.length > 0 ? String(values[0]) : ""
-              } else if (mapping.passAs === "comma_separated") {
-                spiderArgs[mapping.targetArg] = values.join(",")
-              } else {
-                spiderArgs[mapping.targetArg] = JSON.stringify(values)
+        // Resolve input data from connected/previous step if configured
+        const mapping = step.inputMapping
+        if (mapping?.enabled) {
+          const sourceOutput = (mapping.sourceStepId ? stepOutputsMap.get(mapping.sourceStepId) : null) || prevStepOutput
+          if (sourceOutput && sourceOutput.crawlRunId) {
+            let prevItems = sourceOutput.items
+            if (!prevItems || prevItems.length === 0) {
+              try {
+                const rows = await db.query<{ item: any }>(
+                  `SELECT item FROM crawl_items WHERE run_id = $1 ORDER BY id ASC LIMIT 500`,
+                  [sourceOutput.crawlRunId]
+                )
+                prevItems = rows.map((r: { item: any }) => r.item)
+                sourceOutput.items = prevItems
+              } catch {
+                prevItems = []
+              }
+            }
+
+            if (prevItems && prevItems.length > 0) {
+              const entries = (mapping.fieldMappings && mapping.fieldMappings.length > 0)
+                ? mapping.fieldMappings
+                : (mapping.sourceField || mapping.targetArg)
+                  ? [{ sourceField: mapping.sourceField || "", targetArg: mapping.targetArg || "", passAs: mapping.passAs }]
+                  : []
+
+              for (const entry of entries) {
+                if (!entry.targetArg) continue
+                const candidateFields = (entry.sourceField || "")
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+
+                const values = prevItems
+                  .map((it: any) => {
+                    if (candidateFields.length === 0) return it
+                    for (const field of candidateFields) {
+                      const val = it?.[field]
+                      if (val !== undefined && val !== null && val !== "") {
+                        return val
+                      }
+                    }
+                    return undefined
+                  })
+                  .filter((v: any) => v !== undefined && v !== null && v !== "")
+
+                if (values.length > 0) {
+                  const passAs = entry.passAs || mapping.passAs || "json"
+                  if (passAs === "first") {
+                    spiderArgs[entry.targetArg] = values.length > 0 ? String(values[0]) : ""
+                  } else if (passAs === "comma_separated") {
+                    spiderArgs[entry.targetArg] = values.join(",")
+                  } else {
+                    spiderArgs[entry.targetArg] = JSON.stringify(values)
+                  }
+                }
               }
             }
           }
@@ -443,7 +483,7 @@ async function executeWorkflow(runId: string, workflow: NonNullable<Awaited<Retu
           // If still queued and no worker claims it within 2 minutes
           if (finalRunStatus === "QUEUED" && Date.now() - stepStartTime > maxQueuedWaitMs) {
             throw new Error(
-              `Step ${i + 1} (${spiderName}) remained QUEUED for 2 minutes. Please ensure the crawler background worker is running.`
+              `Step ${i + 1} (${spiderName}) remained QUEUED for 2 minutes. Please ensure the spider background worker is running.`
             )
           }
         }
@@ -517,6 +557,7 @@ async function executeWorkflow(runId: string, workflow: NonNullable<Awaited<Retu
           spiderName,
           items: scrapedItems,
         }
+        stepOutputsMap.set(step.id, prevStepOutput)
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : "Step execution failed"
         if (nodeRunId) {
@@ -563,4 +604,20 @@ export async function listCrawlersForProjectAction(projectId?: string) {
     return { success: false, error: mapError(err) }
   }
 }
+
+export async function getWorkflowsForSpiderAction(data: {
+  projectId: string
+  spiderName: string
+}) {
+  try {
+    const auth = await requireActionPermission(Permissions.WORKFLOW_VIEW)
+    if (auth.error) return { success: false, error: auth.error, data: [] }
+
+    const workflows = await queries.getWorkflowsForSpider(data.projectId, data.spiderName)
+    return { success: true, data: workflows }
+  } catch (err) {
+    return { success: false, error: mapError(err), data: [] }
+  }
+}
+
 

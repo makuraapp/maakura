@@ -4,23 +4,13 @@ import React, { useState, useEffect } from "react"
 import {
   X,
   Box,
-  FolderGit2,
-  Sliders,
   Trash2,
-  Copy,
-  ChevronLeft,
-  ChevronRight,
   ArrowRight,
-  HelpCircle,
-  Database,
-  Check,
-  AlertCircle,
+  Plus,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import {
   Select,
@@ -30,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { listCrawlersForProjectAction } from "../actions/workflow-actions"
-import type { SpiderStepDef } from "../types"
+import type { SpiderStepDef, FieldMappingEntry } from "../types"
 
 interface StepInspectorProps {
   step: SpiderStepDef
@@ -39,9 +29,9 @@ interface StepInspectorProps {
   projects: Array<{ id: string; name: string }>
   onUpdate: (updated: SpiderStepDef) => void
   onDelete: () => void
-  onDuplicate: () => void
-  onMoveEarlier: () => void
-  onMoveLater: () => void
+  onDuplicate?: () => void
+  onMoveEarlier?: () => void
+  onMoveLater?: () => void
   onClose: () => void
 }
 
@@ -52,26 +42,14 @@ export function StepInspector({
   projects,
   onUpdate,
   onDelete,
-  onDuplicate,
-  onMoveEarlier,
-  onMoveLater,
   onClose,
 }: StepInspectorProps) {
   const isFirst = index === 0
-  const isLast = index === totalSteps - 1
 
   const [availableSpiders, setAvailableSpiders] = useState<
     Array<{ id: string; name: string; spiderName: string; projectId: string }>
   >([])
   const [loadingSpiders, setLoadingSpiders] = useState(false)
-  const [argsJson, setArgsJson] = useState(JSON.stringify(step.arguments || {}, null, 2))
-  const [jsonError, setJsonError] = useState<string | null>(null)
-
-  // Sync argsJson when step changes
-  useEffect(() => {
-    setArgsJson(JSON.stringify(step.arguments || {}, null, 2))
-    setJsonError(null)
-  }, [step.id, step.arguments])
 
   // Fetch spiders when projectId changes
   useEffect(() => {
@@ -102,26 +80,6 @@ export function StepInspector({
     }
   }
 
-  const handleJsonChange = (val: string) => {
-    setArgsJson(val)
-    if (!val.trim()) {
-      setJsonError(null)
-      onUpdate({ ...step, arguments: {} })
-      return
-    }
-    try {
-      const parsed = JSON.parse(val)
-      if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
-        setJsonError("Arguments must be a JSON object (key-value pairs)")
-        return
-      }
-      setJsonError(null)
-      onUpdate({ ...step, arguments: parsed })
-    } catch {
-      setJsonError("Invalid JSON syntax")
-    }
-  }
-
   return (
     <div className="w-96 border-l border-border bg-card flex flex-col h-full shrink-0 shadow-lg select-none">
       {/* Header */}
@@ -137,14 +95,28 @@ export function StepInspector({
             <p className="text-[11px] text-muted-foreground truncate">Configure spider execution</p>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="size-7 p-0 hover:bg-muted text-muted-foreground hover:text-foreground"
-          onClick={onClose}
-        >
-          <X className="size-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          {totalSteps > 1 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="size-7 p-0 hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+              onClick={onDelete}
+              title="Delete step"
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="size-7 p-0 hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+            onClick={onClose}
+            title="Close inspector"
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
       </div>
 
       {/* Content */}
@@ -168,7 +140,7 @@ export function StepInspector({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">Crawler Project</Label>
+            <Label className="text-[11px] text-muted-foreground">Spider Project</Label>
             <Select
               value={step.projectId || ""}
               onValueChange={(val) => {
@@ -228,220 +200,279 @@ export function StepInspector({
         </div>
 
         {/* Data Passing Section (for Step 2+) */}
-        {!isFirst && (
-          <div className="space-y-3 p-3 rounded-lg border border-border bg-muted/20">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <ArrowRight className="size-3.5 text-primary" />
-                <span className="text-xs font-semibold text-foreground">
-                  Pass Data from Previous Spider
-                </span>
+        {!isFirst && (() => {
+          if (!step.inputMapping) {
+            return (
+              <div className="p-3 rounded-lg border border-dashed border-border bg-muted/10">
+                <div className="flex items-center gap-1.5 min-w-0 text-muted-foreground">
+                  <ArrowRight className="size-3.5 shrink-0" />
+                  <span className="text-xs font-medium">
+                    No connection to previous spider. Connect this step on the canvas to pass data.
+                  </span>
+                </div>
               </div>
-              <Switch
-                checked={step.inputMapping?.enabled ?? false}
-                onCheckedChange={(checked) => {
-                  onUpdate({
-                    ...step,
-                    inputMapping: {
-                      enabled: checked,
-                      mode: step.inputMapping?.mode || "field",
-                      sourceField: step.inputMapping?.sourceField || "url",
-                      targetArg: step.inputMapping?.targetArg || "start_urls",
-                      passAs: step.inputMapping?.passAs || "json",
-                    },
-                  })
-                }}
-              />
-            </div>
+            )
+          }
 
-            {step.inputMapping?.enabled ? (
-              <div className="space-y-3 pt-2 border-t border-border/60">
-                <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">Mode</Label>
-                  <Select
-                    value={step.inputMapping.mode || "field"}
-                    onValueChange={(val: any) =>
-                      onUpdate({
-                        ...step,
-                        inputMapping: { ...step.inputMapping!, mode: val },
-                      })
-                    }
-                  >
-                    <SelectTrigger className="h-8 text-xs bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="field" className="text-xs">
-                        Field Extraction (e.g. url &rarr; start_urls)
-                      </SelectItem>
-                      <SelectItem value="items_json" className="text-xs">
-                        Raw Items JSON (pass all scraped items)
-                      </SelectItem>
-                      <SelectItem value="run_id" className="text-xs">
-                        Previous Run ID (pass crawl run UUID)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+          const fieldMappings: FieldMappingEntry[] =
+            step.inputMapping.fieldMappings && step.inputMapping.fieldMappings.length > 0
+              ? step.inputMapping.fieldMappings
+              : step.inputMapping.sourceField || step.inputMapping.targetArg
+              ? [
+                  {
+                    sourceField: step.inputMapping.sourceField || "",
+                    targetArg: step.inputMapping.targetArg || "",
+                    passAs: step.inputMapping.passAs || "json",
+                  },
+                ]
+              : []
+
+          const handleUpdateFieldMapping = (
+            mappingIdx: number,
+            field: keyof FieldMappingEntry,
+            value: string
+          ) => {
+            const updatedMappings = [...fieldMappings]
+            updatedMappings[mappingIdx] = {
+              ...updatedMappings[mappingIdx],
+              [field]: value,
+            }
+            onUpdate({
+              ...step,
+              inputMapping: {
+                ...step.inputMapping!,
+                enabled: updatedMappings.some((m) => m.targetArg?.trim() || m.sourceField?.trim()),
+                sourceField: updatedMappings[0]?.sourceField || "",
+                targetArg: updatedMappings[0]?.targetArg || "",
+                passAs: updatedMappings[0]?.passAs || "json",
+                fieldMappings: updatedMappings,
+              },
+            })
+          }
+
+          const handleAddFieldMapping = () => {
+            const updatedMappings: FieldMappingEntry[] = [
+              ...fieldMappings,
+              {
+                sourceField: "url",
+                targetArg: "start_urls",
+                passAs: "json",
+              },
+            ]
+            onUpdate({
+              ...step,
+              inputMapping: {
+                ...step.inputMapping!,
+                enabled: true,
+                sourceField: updatedMappings[0]?.sourceField || "",
+                targetArg: updatedMappings[0]?.targetArg || "",
+                passAs: updatedMappings[0]?.passAs || "json",
+                fieldMappings: updatedMappings,
+              },
+            })
+          }
+
+          const handleRemoveFieldMapping = (mappingIdx: number) => {
+            const updatedMappings = fieldMappings.filter((_, idx) => idx !== mappingIdx)
+            onUpdate({
+              ...step,
+              inputMapping: {
+                ...step.inputMapping!,
+                enabled: updatedMappings.length > 0,
+                sourceField: updatedMappings[0]?.sourceField || "",
+                targetArg: updatedMappings[0]?.targetArg || "",
+                passAs: updatedMappings[0]?.passAs || "json",
+                fieldMappings: updatedMappings,
+              },
+            })
+          }
+
+          return (
+            <div className="space-y-3 p-3 rounded-lg border border-border bg-muted/20">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <ArrowRight className="size-3.5 text-primary shrink-0" />
+                  <span className="text-xs font-semibold text-foreground truncate">
+                    Data Passing from Previous Spider
+                  </span>
                 </div>
 
-                {step.inputMapping.mode === "field" && (
-                  <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={handleAddFieldMapping}
+                  className="h-6 text-[11px] gap-1 px-2 cursor-pointer shrink-0"
+                >
+                  <Plus className="size-3" />
+                  <span>Add Field</span>
+                </Button>
+              </div>
+
+              {fieldMappings.length === 0 ? (
+                <div className="p-3.5 rounded-md border border-dashed border-border bg-muted/20 text-center space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    No data mappings configured. This spider will run sequentially with its default arguments.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={handleAddFieldMapping}
+                    className="h-7 text-xs gap-1 cursor-pointer"
+                  >
+                    <Plus className="size-3 text-primary" />
+                    <span>Add Field Mapping</span>
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3 pt-2 border-t border-border/60">
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">Mode</Label>
+                    <Select
+                      value={step.inputMapping.mode || "field"}
+                      onValueChange={(val: any) =>
+                        onUpdate({
+                          ...step,
+                          inputMapping: { ...step.inputMapping!, mode: val },
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-8 text-xs bg-background">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="field" className="text-xs">
+                          Field Extraction (Multi-field mapping)
+                        </SelectItem>
+                        <SelectItem value="items_json" className="text-xs">
+                          Raw Items JSON (pass all scraped items)
+                        </SelectItem>
+                        <SelectItem value="run_id" className="text-xs">
+                          Previous Run ID (pass crawl run UUID)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {step.inputMapping.mode === "field" ? (
+                    <div className="space-y-2.5">
+                      {fieldMappings.map((mapping, mIdx) => (
+                        <div
+                          key={mIdx}
+                          className="p-2.5 rounded-md border border-border/80 bg-background space-y-2 relative"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                              Field Mapping #{mIdx + 1}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveFieldMapping(mIdx)}
+                              className="size-5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                              title="Delete this field mapping"
+                            >
+                              <Trash2 className="size-3" />
+                            </Button>
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">
+                              Source Field(s)
+                            </Label>
+                            <Input
+                              value={mapping.sourceField}
+                              onChange={(e) =>
+                                handleUpdateFieldMapping(mIdx, "sourceField", e.target.value)
+                              }
+                              placeholder="e.g. product_url, url"
+                              className="h-7 text-xs font-mono bg-background"
+                            />
+                            <p className="text-[9px] text-muted-foreground">
+                              Comma-separated fallback fields (e.g. <code className="text-primary">product_url, url</code>)
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <Label className="text-[10px] text-muted-foreground">
+                                Target Argument
+                              </Label>
+                              <Input
+                                value={mapping.targetArg}
+                                onChange={(e) =>
+                                  handleUpdateFieldMapping(mIdx, "targetArg", e.target.value)
+                                }
+                                placeholder="e.g. start_urls"
+                                className="h-7 text-xs font-mono bg-background"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[10px] text-muted-foreground">
+                                Pass Format
+                              </Label>
+                              <Select
+                                value={mapping.passAs || "json"}
+                                onValueChange={(val: any) =>
+                                  handleUpdateFieldMapping(mIdx, "passAs", val)
+                                }
+                              >
+                                <SelectTrigger className="h-7 text-xs bg-background font-mono">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="json" className="text-xs font-mono">
+                                    JSON Array
+                                  </SelectItem>
+                                  <SelectItem value="comma_separated" className="text-xs font-mono">
+                                    Comma-delimited
+                                  </SelectItem>
+                                  <SelectItem value="first" className="text-xs font-mono">
+                                    Single / First
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+
+                          <p className="text-[10px] text-muted-foreground font-mono">
+                            CLI: <code className="text-primary">-a {mapping.targetArg || "arg"}=...</code>
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
                     <div className="space-y-1.5">
                       <Label className="text-[11px] text-muted-foreground">
-                        Source Field from Previous Items
+                        Target Argument for this Spider
                       </Label>
                       <Input
-                        value={step.inputMapping.sourceField || ""}
+                        value={step.inputMapping.targetArg || ""}
                         onChange={(e) =>
                           onUpdate({
                             ...step,
-                            inputMapping: { ...step.inputMapping!, sourceField: e.target.value },
+                            inputMapping: { ...step.inputMapping!, targetArg: e.target.value },
                           })
                         }
-                        placeholder="e.g. url or product_url"
+                        placeholder="e.g. start_urls or items"
                         className="h-8 text-xs font-mono bg-background"
                       />
+                      <p className="text-[10px] text-muted-foreground">
+                        Injected into Scrapy CLI as{" "}
+                        <code className="font-mono text-primary">
+                          -a {step.inputMapping.targetArg || "target"}=...
+                        </code>
+                      </p>
                     </div>
-
-                    <div className="space-y-1.5">
-                      <Label className="text-[11px] text-muted-foreground">
-                        Pass Values As Format
-                      </Label>
-                      <Select
-                        value={step.inputMapping.passAs || "json"}
-                        onValueChange={(val: any) =>
-                          onUpdate({
-                            ...step,
-                            inputMapping: { ...step.inputMapping!, passAs: val },
-                          })
-                        }
-                      >
-                        <SelectTrigger className="h-8 text-xs bg-background">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="json" className="text-xs font-mono">
-                            JSON Array (["https://..."])
-                          </SelectItem>
-                          <SelectItem value="comma_separated" className="text-xs font-mono">
-                            Comma-Separated List (url1,url2)
-                          </SelectItem>
-                          <SelectItem value="first" className="text-xs font-mono">
-                            Single Item (first match)
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </>
-                )}
-
-                <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">
-                    Target Argument for this Spider
-                  </Label>
-                  <Input
-                    value={step.inputMapping.targetArg || ""}
-                    onChange={(e) =>
-                      onUpdate({
-                        ...step,
-                        inputMapping: { ...step.inputMapping!, targetArg: e.target.value },
-                      })
-                    }
-                    placeholder="e.g. start_urls or items"
-                    className="h-8 text-xs font-mono bg-background"
-                  />
-                  <p className="text-[10px] text-muted-foreground">
-                    Injected into Scrapy CLI as <code className="font-mono text-primary">-a {step.inputMapping.targetArg || "target"}=...</code>
-                  </p>
+                  )}
                 </div>
-              </div>
-            ) : (
-              <p className="text-[11px] text-muted-foreground italic">
-                Enable to automatically feed items extracted by Step {index} into this spider.
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Static Spider Arguments */}
-        <div className="space-y-2 p-3 rounded-lg border border-border bg-muted/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <Sliders className="size-3.5 text-primary" />
-              <span className="text-xs font-semibold text-foreground">Static Arguments</span>
+              )}
             </div>
-            <span className="text-[10px] font-mono text-muted-foreground">JSON Object</span>
-          </div>
-
-          <Textarea
-            value={argsJson}
-            onChange={(e) => handleJsonChange(e.target.value)}
-            rows={4}
-            placeholder='{ "depth_limit": 2 }'
-            className="font-mono text-xs bg-background leading-relaxed"
-          />
-
-          {jsonError ? (
-            <div className="flex items-center gap-1 text-[11px] text-destructive">
-              <AlertCircle className="size-3 shrink-0" />
-              <span>{jsonError}</span>
-            </div>
-          ) : (
-            <p className="text-[10px] text-muted-foreground">
-              Always passed to Scrapy CLI via <code className="font-mono text-primary">-a key=value</code>.
-            </p>
-          )}
-        </div>
-
-        {/* Reordering & Actions */}
-        <div className="space-y-2 pt-2 border-t border-border">
-          <Label className="text-xs font-semibold text-foreground block">Step Actions</Label>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs h-8 cursor-pointer"
-              disabled={isFirst}
-              onClick={onMoveEarlier}
-            >
-              <ChevronLeft className="size-3 mr-1" />
-              Move Earlier
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs h-8 cursor-pointer"
-              disabled={isLast}
-              onClick={onMoveLater}
-            >
-              Move Later
-              <ChevronRight className="size-3 ml-1" />
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-2 pt-1">
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1 text-xs h-8 cursor-pointer"
-              onClick={onDuplicate}
-            >
-              <Copy className="size-3 mr-1" />
-              Duplicate
-            </Button>
-            {totalSteps > 1 && (
-              <Button
-                variant="destructive"
-                size="sm"
-                className="text-xs h-8 cursor-pointer"
-                onClick={onDelete}
-              >
-                <Trash2 className="size-3 mr-1" />
-                Delete
-              </Button>
-            )}
-          </div>
-        </div>
+          )
+        })()}
       </div>
     </div>
   )

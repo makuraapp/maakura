@@ -135,6 +135,127 @@ describe("Workflow Spider Chain Pipeline", () => {
       expect(result.valid).toBe(false)
       expect(result.errors.some((e) => e.includes("no source field specified"))).toBe(true)
     })
+
+    it("validates a step with multiple field mappings", () => {
+      const def: WorkflowDefinition = {
+        steps: [
+          { id: "step-1", name: "Spider 1", projectId: "p1", spiderId: "s1" },
+          {
+            id: "step-2",
+            name: "Spider 2",
+            projectId: "p1",
+            spiderId: "s2",
+            inputMapping: {
+              enabled: true,
+              mode: "field",
+              fieldMappings: [
+                { sourceField: "product_url, url", targetArg: "urls", passAs: "json" },
+                { sourceField: "category_id", targetArg: "cat_id", passAs: "first" },
+              ],
+            },
+          },
+        ],
+      }
+      const result = validateWorkflowDefinition(def)
+      expect(result.valid).toBe(true)
+      expect(result.errors).toHaveLength(0)
+    })
+
+    it("rejects multi-field mapping with empty sourceField in one entry", () => {
+      const def: WorkflowDefinition = {
+        steps: [
+          { id: "step-1", name: "Spider 1", projectId: "p1", spiderId: "s1" },
+          {
+            id: "step-2",
+            name: "Spider 2",
+            projectId: "p1",
+            spiderId: "s2",
+            inputMapping: {
+              enabled: true,
+              mode: "field",
+              fieldMappings: [
+                { sourceField: "url", targetArg: "start_urls" },
+                { sourceField: "", targetArg: "cat_id" },
+              ],
+            },
+          },
+        ],
+      }
+      const result = validateWorkflowDefinition(def)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some((e) => e.includes("no source field specified"))).toBe(true)
+    })
+
+    it("rejects multi-field mapping with empty targetArg in one entry", () => {
+      const def: WorkflowDefinition = {
+        steps: [
+          { id: "step-1", name: "Spider 1", projectId: "p1", spiderId: "s1" },
+          {
+            id: "step-2",
+            name: "Spider 2",
+            projectId: "p1",
+            spiderId: "s2",
+            inputMapping: {
+              enabled: true,
+              mode: "field",
+              fieldMappings: [
+                { sourceField: "url", targetArg: "start_urls" },
+                { sourceField: "category", targetArg: "" },
+              ],
+            },
+          },
+        ],
+      }
+      const result = validateWorkflowDefinition(def)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some((e) => e.includes("no target argument name specified"))).toBe(true)
+    })
+
+    it("validates a sequential workflow where data passing is disabled (enabled: false)", () => {
+      const def: WorkflowDefinition = {
+        steps: [
+          { id: "step-1", name: "Spider 1", projectId: "p1", spiderId: "s1" },
+          {
+            id: "step-2",
+            name: "Spider 2",
+            projectId: "p1",
+            spiderId: "s2",
+            inputMapping: {
+              enabled: false,
+              mode: "field",
+              sourceStepId: "step-1",
+            },
+          },
+        ],
+      }
+      const result = validateWorkflowDefinition(def)
+      expect(result.valid).toBe(true)
+      expect(result.errors).toHaveLength(0)
+    })
+
+    it("validates when data passing is enabled but mapping rows are empty (treated as optional)", () => {
+      const def: WorkflowDefinition = {
+        steps: [
+          { id: "step-1", name: "Spider 1", projectId: "p1", spiderId: "s1" },
+          {
+            id: "step-2",
+            name: "Spider 2",
+            projectId: "p1",
+            spiderId: "s2",
+            inputMapping: {
+              enabled: true,
+              mode: "field",
+              fieldMappings: [
+                { sourceField: "", targetArg: "" },
+              ],
+            },
+          },
+        ],
+      }
+      const result = validateWorkflowDefinition(def)
+      expect(result.valid).toBe(true)
+      expect(result.errors).toHaveLength(0)
+    })
   })
 
   describe("normalizeWorkflowSteps (backward compatibility)", () => {
@@ -234,4 +355,41 @@ describe("Workflow Spider Chain Pipeline", () => {
       }
     })
   })
+
+  describe("Spider Workflow Association", () => {
+    it("correctly identifies entry/start spider and step index in workflow definition", () => {
+      const def: WorkflowDefinition = {
+        steps: [
+          {
+            id: "step-1",
+            name: "Discovery",
+            projectId: "p1",
+            spiderName: "quotes_spider",
+            arguments: {},
+          },
+          {
+            id: "step-2",
+            name: "Extractor",
+            projectId: "p1",
+            spiderName: "author_spider",
+            arguments: {},
+          },
+        ],
+      }
+
+      const steps = normalizeWorkflowSteps(def)
+      expect(steps[0].spiderName).toBe("quotes_spider")
+      expect(steps[1].spiderName).toBe("author_spider")
+
+      // Entry step
+      const isStartQuotes = steps.findIndex((s) => s.spiderName === "quotes_spider") === 0
+      expect(isStartQuotes).toBe(true)
+
+      // Secondary step
+      const authorIdx = steps.findIndex((s) => s.spiderName === "author_spider")
+      expect(authorIdx).toBe(1)
+      expect(authorIdx === 0).toBe(false)
+    })
+  })
 })
+

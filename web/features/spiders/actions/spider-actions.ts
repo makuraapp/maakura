@@ -59,6 +59,8 @@ export async function updateSpiderAction(spiderId: string, projectId: string, in
     const { error } = await requireActionPermission(Permissions.SPIDER_UPDATE, projectId)
     if (error) return { success: false, error }
 
+    const spiderArgsJson = input.spiderArgs !== undefined ? JSON.stringify(input.spiderArgs) : null
+
     await db.sql`
       UPDATE crawlers
       SET
@@ -67,6 +69,7 @@ export async function updateSpiderAction(spiderId: string, projectId: string, in
         path = COALESCE(${input.path?.trim() || null}, path),
         enabled = COALESCE(${input.enabled ?? null}, enabled),
         default_export_format = COALESCE(${input.defaultExportFormat || null}, default_export_format),
+        spider_args = CASE WHEN ${spiderArgsJson}::jsonb IS NOT NULL THEN ${spiderArgsJson}::jsonb ELSE spider_args END,
         updated_at = NOW()
       WHERE id = ${spiderId}::uuid AND project_id = ${projectId}::uuid
     `

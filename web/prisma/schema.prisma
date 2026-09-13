@@ -78,6 +78,7 @@ model Crawler {
   spiderName  String       @map("spider_name") @db.VarChar(255)
   path        String       @db.VarChar(512)
   enabled     Boolean      @default(true)
+  spiderArgs  Json         @default("{}") @map("spider_args")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

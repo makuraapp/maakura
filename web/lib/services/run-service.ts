@@ -28,7 +28,16 @@ export class RunService {
     const projectId = input.projectId
     const deploymentId = input.deploymentId
     const spiderName = input.spiderName.trim()
-    const spiderArgs = input.spiderArgs || {}
+    let defaultSpiderArgs: Record<string, any> = {}
+    try {
+      const crawlerRows = (await db.sql<{ spider_args?: Record<string, any> }>`
+        SELECT spider_args FROM crawlers WHERE project_id = ${projectId}::uuid AND spider_name = ${spiderName} LIMIT 1
+      `) as any[]
+      if (crawlerRows.length > 0 && crawlerRows[0].spider_args) {
+        defaultSpiderArgs = crawlerRows[0].spider_args
+      }
+    } catch {}
+    const spiderArgs = { ...defaultSpiderArgs, ...(input.spiderArgs || {}) }
     const resourceLimits = input.resourceLimits || { cpu: 1, memory: "512m" }
     const timeoutSeconds = input.timeoutSeconds ?? 1800
     const proxyConfig = input.proxyConfig || null
