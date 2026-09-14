@@ -5,7 +5,8 @@ import { SettingsService } from "../settings"
 const execFileAsync = promisify(execFile)
 
 export interface ImageCheckResult {
-  exists: boolean
+  // null means the check could not determine availability, not that the image is missing.
+  exists: boolean | null
   location: "local" | "registry" | "none"
   imageId?: string
   sizeBytes?: number
@@ -21,16 +22,33 @@ interface CacheEntry {
   expiresAt: number
 }
 
+interface LocalImageEntry {
+  ref: string
+  id: string
+  repo: string
+  tag: string
+}
+
 const cache = new Map<string, CacheEntry>()
-const CACHE_TTL_MS = 20_000
+const CACHE_TTL_MS = 30_000
+const NEGATIVE_CACHE_TTL_MS = 8_000
 
 export class DockerImageService {
+  /**
+   * Clear in-memory image check cache
+   */
+  static clearCache(): void {
+    cache.clear()
+  }
+
   /**
    * Check whether a Docker image exists locally in the Docker daemon or in a remote registry.
    */
   static async checkImage(
     imageRef: string,
-    expectedDigest?: string | null
+    expectedDigest?: string | null,
+    gitCommit?: string | null,
+    localInventory?: LocalImageEntry[]
   ): Promise<ImageCheckResult> {
     const trimmed = (imageRef || "").trim()
     if (!trimmed) {
@@ -41,7 +59,7 @@ export class DockerImageService {
       }
     }
 
-    const cacheKey = `${trimmed}::${expectedDigest || ""}`
+    const cacheKey = `${trimmed}::${expectedDigest || ""}::${gitCommit || ""}`
     const cached = cache.get(cacheKey)
     if (cached && cached.expiresAt > Date.now()) {
       return cached.result
@@ -49,8 +67,8 @@ export class DockerImageService {
 
     let result: ImageCheckResult
 
-    // 1. Try local Docker daemon inspect
-    const localResult = await this.inspectLocal(trimmed, expectedDigest)
+    // 1. Try local Docker daemon inspect (with digest and commit matching)
+    const localResult = await this.inspectLocal(trimmed, expectedDigest, gitCommit, localInventory)
     if (localResult.exists) {
       result = localResult
     } else {
@@ -60,7 +78,7 @@ export class DockerImageService {
         result = registryResult
       } else {
         result = {
-          exists: false,
+          exists: localResult.exists === false && registryResult.exists === false ? false : null,
           location: "none",
           error:
             localResult.error ||
@@ -70,29 +88,68 @@ export class DockerImageService {
       }
     }
 
-    cache.set(cacheKey, {
-      result,
-      expiresAt: Date.now() + CACHE_TTL_MS,
-    })
+    // Cache positive results so newly built or pulled images are detected immediately
+    if (result.exists === true) {
+      cache.set(cacheKey, {
+        result,
+        expiresAt: Date.now() + CACHE_TTL_MS,
+      })
+    }
 
     return result
   }
 
   /**
-   * Batch inspect images for multiple deployments
+   * Batch inspect images for multiple deployments with fast-path local inventory pre-fetching
    */
   static async checkDeployments(
-    deployments: Array<{ id: string; image: string; imageDigest?: string | null }>
+    deployments: Array<{ id: string; image: string; imageDigest?: string | null; gitCommit?: string | null }>
   ): Promise<Record<string, ImageCheckResult>> {
     const results: Record<string, ImageCheckResult> = {}
+    if (!deployments || deployments.length === 0) return results
+
+    // 1. Check cache first
+    const uncached: Array<{ id: string; image: string; imageDigest?: string | null; gitCommit?: string | null }> = []
+    for (const dep of deployments) {
+      const trimmed = (dep.image || "").trim()
+      const cacheKey = `${trimmed}::${dep.imageDigest || ""}::${dep.gitCommit || ""}`
+      const cached = cache.get(cacheKey)
+      if (cached && cached.expiresAt > Date.now()) {
+        results[dep.id] = cached.result
+      } else {
+        uncached.push(dep)
+      }
+    }
+
+    if (uncached.length === 0) return results
+
+    // 2. Fast-path: Pre-fetch all local images in ONE single command (sub-200ms)
+    let localInventory: LocalImageEntry[] | undefined
+    try {
+      const { stdout } = await execFileAsync("docker", ["images", "--format", "{{.Repository}}:{{.Tag}}\t{{.ID}}"], {
+        timeout: 4000,
+        windowsHide: true,
+      })
+      localInventory = []
+      for (const line of stdout.split(/\r?\n/)) {
+        const [ref, id] = line.split("\t")
+        if (!ref || !id) continue
+        const [repo, tag] = ref.split(":")
+        localInventory.push({ ref: ref.trim(), id: id.trim(), repo: (repo || "").trim(), tag: (tag || "").trim() })
+      }
+    } catch {
+      // Local daemon might be unreachable or timed out
+    }
+
+    // 3. Process uncached deployments in parallel
     await Promise.all(
-      deployments.map(async (dep) => {
+      uncached.map(async (dep) => {
         try {
-          const res = await this.checkImage(dep.image, dep.imageDigest)
+          const res = await this.checkImage(dep.image, dep.imageDigest, dep.gitCommit, localInventory)
           results[dep.id] = res
         } catch (err: any) {
           results[dep.id] = {
-            exists: false,
+            exists: null,
             location: "none",
             error: err.message || "Failed to inspect image",
           }
@@ -103,36 +160,96 @@ export class DockerImageService {
   }
 
   /**
-   * Inspect Docker image locally using `docker image inspect`
+   * Remove or untag a Docker image locally.
+   */
+  static async removeImage(imageRef: string): Promise<boolean> {
+    try {
+      const trimmed = imageRef.trim()
+      if (!trimmed) return false
+
+      const refs = [trimmed]
+      if (trimmed.startsWith("docker.io/")) {
+        refs.push(trimmed.replace(/^docker\.io\//, ""))
+      }
+
+      for (const ref of refs) {
+        try {
+          await execFileAsync("docker", ["image", "rm", ref], {
+            timeout: 15000,
+            windowsHide: true,
+          })
+          cache.delete(ref)
+        } catch (err: any) {
+          const errText = `${err.stderr || ""} ${err.message || ""}`
+          if (!/No such image|not found/i.test(errText)) {
+            console.warn(`[DockerImageService] Failed to remove ${ref}:`, err.message)
+          }
+        }
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Prune dangling/untagged images in the local Docker daemon.
+   */
+  static async pruneDanglingImages(): Promise<{ success: boolean; output?: string }> {
+    try {
+      const { stdout } = await execFileAsync("docker", ["image", "prune", "-f"], {
+        timeout: 30000,
+        windowsHide: true,
+      })
+      return { success: true, output: stdout.trim() }
+    } catch (err: any) {
+      console.warn("[DockerImageService] Failed to prune dangling images:", err.message)
+      return { success: false }
+    }
+  }
+
+  /**
+   * Inspect Docker image locally using `docker image inspect`.
+   * Also verifies presence via digest or commit SHA fallback and auto-tags local images.
    */
   private static async inspectLocal(
     imageRef: string,
-    expectedDigest?: string | null
+    expectedDigest?: string | null,
+    gitCommit?: string | null,
+    localInventory?: LocalImageEntry[]
   ): Promise<ImageCheckResult> {
-    try {
-      const { stdout } = await execFileAsync("docker", ["image", "inspect", imageRef], {
-        timeout: 4000,
-        windowsHide: true,
-      })
+    const normalize = (value: string) => value.replace(/^.*@/, "").replace(/^sha256:/, "").trim()
+    const cleanExpected = expectedDigest ? normalize(expectedDigest) : ""
 
-      const parsed = JSON.parse(stdout)
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        return { exists: false, location: "none" }
+    const inspectRaw = async (ref: string): Promise<any | null> => {
+      try {
+        const { stdout } = await execFileAsync("docker", ["image", "inspect", ref], {
+          timeout: 10000,
+          windowsHide: true,
+        })
+        if (!stdout || !stdout.trim()) return null
+        const parsed = JSON.parse(stdout)
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : null
+      } catch (err: any) {
+        const errText = `${err.stderr || ""} ${err.message || ""}`
+        if (!/No such image:|not found/i.test(errText)) {
+          // Re-throw non-"not found" errors (e.g. daemon inaccessible, timeout)
+          throw err
+        }
+        return null
       }
+    }
 
-      const info = parsed[0]
+    const buildSuccessResult = (info: any): ImageCheckResult => {
       const id: string = info.Id || ""
       const sizeBytes: number = info.Size || 0
       const repoDigests: string[] = Array.isArray(info.RepoDigests) ? info.RepoDigests : []
       const created: string = info.Created || ""
 
       let digestMatch = true
-      if (expectedDigest) {
-        const cleanExpected = expectedDigest.replace(/^.*@/, "").trim()
-        const cleanId = id.replace(/^sha256:/, "")
-        const inDigests = repoDigests.some((d) => d.includes(cleanExpected))
-        const inId = cleanId.includes(cleanExpected) || cleanExpected.includes(cleanId)
-        digestMatch = inDigests || inId
+      if (cleanExpected) {
+        digestMatch = [id, ...repoDigests, info.Descriptor?.digest || ""]
+          .some((digest) => normalize(digest) === cleanExpected)
       }
 
       return {
@@ -144,9 +261,143 @@ export class DockerImageService {
         created,
         digestMatch,
       }
-    } catch (err: any) {
+    }
+
+    try {
+      const altRef = imageRef.startsWith("docker.io/")
+        ? imageRef.replace(/^docker\.io\//, "")
+        : `docker.io/${imageRef}`
+
+      // Fast-path: Check against pre-fetched local Docker inventory in memory
+      if (localInventory) {
+        const commitMatch = (gitCommit ? gitCommit.slice(0, 7) : "") ||
+          (imageRef.match(/[-:]([0-9a-f]{7,40})$/i)?.[1] ?? "")
+        const { repo: parsedRepo } = this.parseImageRef(imageRef)
+        const cleanRepo = parsedRepo.replace(/^library\//, "")
+
+        let matchedRefOrId: string | null = null
+        let matchedNeedsTagging = false
+
+        for (const entry of localInventory) {
+          if (entry.ref === imageRef || entry.ref === altRef) {
+            matchedRefOrId = entry.ref
+            if (entry.ref === altRef && entry.ref !== imageRef) {
+              matchedNeedsTagging = true
+            }
+            break
+          }
+
+          if (cleanExpected) {
+            if (normalize(entry.id) === cleanExpected || entry.ref.includes(cleanExpected)) {
+              matchedRefOrId = entry.id
+              matchedNeedsTagging = true
+              break
+            }
+          }
+
+          if (commitMatch && commitMatch.length >= 7) {
+            const matchesRepo = entry.ref.includes(cleanRepo) || cleanRepo.includes(entry.repo)
+            const matchesCommit = entry.ref.includes(commitMatch)
+            if (matchesRepo && matchesCommit) {
+              matchedRefOrId = entry.id
+              matchedNeedsTagging = true
+              break
+            }
+          }
+        }
+
+        if (!matchedRefOrId) {
+          return {
+            exists: false,
+            location: "none",
+            error: "Image not found locally",
+          }
+        }
+
+        const matchedInfo = await inspectRaw(matchedRefOrId)
+        if (matchedInfo) {
+          if (matchedNeedsTagging) {
+            execFileAsync("docker", ["tag", matchedRefOrId, imageRef], { windowsHide: true }).catch(() => {})
+          }
+          return buildSuccessResult(matchedInfo)
+        }
+        return {
+          exists: false,
+          location: "none",
+          error: "Image not found locally",
+        }
+      }
+
+      // 1. Direct inspect by imageRef
+      let info = await inspectRaw(imageRef)
+      if (info) return buildSuccessResult(info)
+
+      // 2. Try alternate repository prefix (with / without docker.io/)
+      info = await inspectRaw(altRef)
+      if (info) {
+        execFileAsync("docker", ["tag", altRef, imageRef], { windowsHide: true }).catch(() => {})
+        return buildSuccessResult(info)
+      }
+
+      // 3. Try inspect by expectedDigest (e.g. sha256:... or repo@sha256:...)
+      if (cleanExpected) {
+        const candidates = [
+          expectedDigest!,
+          `sha256:${cleanExpected}`,
+          cleanExpected,
+        ]
+        for (const cand of candidates) {
+          info = await inspectRaw(cand)
+          if (info) {
+            execFileAsync("docker", ["tag", cand, imageRef], { windowsHide: true }).catch(() => {})
+            return buildSuccessResult(info)
+          }
+        }
+      }
+
+      // 4. Try matching local images by repository and commit SHA
+      const commitMatch = (gitCommit ? gitCommit.slice(0, 7) : "") ||
+        (imageRef.match(/[-:]([0-9a-f]{7,40})$/i)?.[1] ?? "")
+
+      if (commitMatch && commitMatch.length >= 7) {
+        try {
+          const { stdout } = await execFileAsync("docker", ["images", "--format", "{{.Repository}}:{{.Tag}}\t{{.ID}}"], {
+            timeout: 5000,
+            windowsHide: true,
+          })
+          const { repo } = this.parseImageRef(imageRef)
+          const cleanRepo = repo.replace(/^library\//, "")
+          const lines = stdout.split(/\r?\n/)
+
+          for (const line of lines) {
+            const [entryRef, entryId] = line.split("\t")
+            if (!entryRef || !entryId) continue
+
+            const matchesRepo = entryRef.includes(cleanRepo) || cleanRepo.includes(entryRef.split(":")[0])
+            const matchesCommit = entryRef.includes(commitMatch)
+
+            if (matchesRepo && matchesCommit) {
+              const matchedInfo = await inspectRaw(entryId)
+              if (matchedInfo) {
+                await execFileAsync("docker", ["tag", entryId, imageRef], { windowsHide: true }).catch(() => {})
+                return buildSuccessResult(matchedInfo)
+              }
+            }
+          }
+        } catch {
+          // Ignore listing errors and fall through
+        }
+      }
+
       return {
         exists: false,
+        location: "none",
+        error: "Image not found locally",
+      }
+    } catch (err: any) {
+      const errText = `${err.stderr || ""} ${err.message || ""}`
+      return {
+        exists: /No such image:|not found/i.test(errText) ? false : null,
         location: "none",
         error: err.message || "Image not found locally",
       }
@@ -159,64 +410,61 @@ export class DockerImageService {
   private static async inspectRegistry(imageRef: string): Promise<ImageCheckResult> {
     try {
       const { host, repo, tag } = this.parseImageRef(imageRef)
-      const settings = await SettingsService.getAll().catch(() => ({} as any))
-
-      if (host === "docker.io" || !host.includes(".")) {
-        // Docker Hub registry API check
-        // repo format: namespace/repository (or library/ubuntu for official)
-        const fullRepo = repo.includes("/") ? repo : `library/${repo}`
-        const url = `https://hub.docker.com/v2/repositories/${fullRepo}/tags/${encodeURIComponent(
-          tag || "latest"
-        )}`
-
-        const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), 3500)
-
-        const res = await fetch(url, {
-          signal: controller.signal,
-          headers: { "User-Agent": "Scrapy-Platform-ImageChecker" },
-        }).finally(() => clearTimeout(timer))
-
-        if (res.ok) {
-          return {
-            exists: true,
-            location: "registry",
+      const settings = await SettingsService.getAll().catch(() => null)
+      const registryHost = host === "docker.io" ? "registry-1.docker.io" : host
+      const url = `https://${registryHost}/v2/${repo}/manifests/${encodeURIComponent(tag)}`
+      const headers: Record<string, string> = {
+        Accept: [
+          "application/vnd.oci.image.index.v1+json",
+          "application/vnd.oci.image.manifest.v1+json",
+          "application/vnd.docker.distribution.manifest.list.v2+json",
+          "application/vnd.docker.distribution.manifest.v2+json",
+        ].join(", "),
+      }
+      const request = (target: string, requestHeaders: Record<string, string>) => fetch(target, {
+        headers: requestHeaders,
+        signal: AbortSignal.timeout(1500),
+        cache: "no-store",
+        redirect: "error",
+      })
+      const configuredHost = this.parseImageRef(`${(settings?.containerRegistry || "docker.io").replace(/^https?:\/\//, "").replace(/\/$/, "")}/placeholder`).host
+      const basicAuth = configuredHost === host && settings?.containerRegistryUsername && settings?.containerRegistryPassword
+        ? `Basic ${Buffer.from(`${settings.containerRegistryUsername}:${settings.containerRegistryPassword}`).toString("base64")}`
+        : undefined
+      let res = await request(url, headers)
+      if (res.status === 401) {
+        const challenge = res.headers.get("www-authenticate") || ""
+        if (/^Bearer\s/i.test(challenge)) {
+          const params = Object.fromEntries(Array.from(challenge.matchAll(/(\w+)="([^"]*)"/g), (match) => [match[1].toLowerCase(), match[2]]))
+          const tokenUrl = new URL(params.realm)
+          // Never forward saved credentials to an arbitrary challenge URL.
+          if (tokenUrl.protocol !== "https:" || (tokenUrl.host !== registryHost && !(host === "docker.io" && tokenUrl.host === "auth.docker.io"))) {
+            return { exists: null, location: "none", error: "Registry authentication endpoint could not be verified" }
           }
-        }
-      } else if (host === "ghcr.io") {
-        // GitHub Container Registry API check
-        const url = `https://ghcr.io/v2/${repo}/manifests/${encodeURIComponent(tag || "latest")}`
-        const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), 3500)
-
-        const headers: Record<string, string> = {
-          Accept: "application/vnd.docker.distribution.manifest.v2+json",
-        }
-        if (settings?.containerRegistryToken) {
-          headers["Authorization"] = `Bearer ${settings.containerRegistryToken}`
-        }
-
-        const res = await fetch(url, {
-          signal: controller.signal,
-          headers,
-        }).finally(() => clearTimeout(timer))
-
-        if (res.ok) {
-          return {
-            exists: true,
-            location: "registry",
+          if (params.service) tokenUrl.searchParams.set("service", params.service)
+          tokenUrl.searchParams.set("scope", `repository:${repo}:pull`)
+          const tokenResponse = await request(tokenUrl.toString(), basicAuth ? { Authorization: basicAuth } : {})
+          if (!tokenResponse.ok) {
+            return { exists: null, location: "none", error: `Registry authentication failed (${tokenResponse.status})` }
           }
+          const tokenData = await tokenResponse.json()
+          const token = tokenData.token || tokenData.access_token
+          if (!token) return { exists: null, location: "none", error: "Registry returned no access token" }
+          res = await request(url, { ...headers, Authorization: `Bearer ${token}` })
+        } else if (/^Basic\s/i.test(challenge) && basicAuth) {
+          res = await request(url, { ...headers, Authorization: basicAuth })
         }
       }
+      if (res.ok) return { exists: true, location: "registry" }
 
       return {
-        exists: false,
+        exists: res.status === 404 ? false : null,
         location: "none",
-        error: `Image not found in registry ${host}`,
+        error: res.status === 404 ? `Image not found in registry ${host}` : `Registry check unavailable (${res.status})`,
       }
     } catch {
       return {
-        exists: false,
+        exists: null,
         location: "none",
         error: "Registry check failed or timed out",
       }
@@ -233,7 +481,7 @@ export class DockerImageService {
     const slashIdx = imageRef.indexOf("/")
     if (slashIdx !== -1) {
       const firstSegment = imageRef.slice(0, slashIdx)
-      if (firstSegment.includes(".") || firstSegment.includes(":")) {
+      if (firstSegment.includes(".") || firstSegment.includes(":") || firstSegment === "localhost") {
         host = firstSegment
         remainder = imageRef.slice(slashIdx + 1)
       }
@@ -242,11 +490,19 @@ export class DockerImageService {
     let repo = remainder
     let tag = "latest"
 
-    const colonIdx = remainder.lastIndexOf(":")
-    if (colonIdx !== -1) {
-      repo = remainder.slice(0, colonIdx)
-      tag = remainder.slice(colonIdx + 1)
+    const atIdx = remainder.indexOf("@")
+    if (atIdx !== -1) {
+      tag = remainder.slice(atIdx + 1)
+      remainder = remainder.slice(0, atIdx)
     }
+    const colonIdx = remainder.lastIndexOf(":")
+    repo = colonIdx !== -1 ? remainder.slice(0, colonIdx) : remainder
+    if (colonIdx !== -1) {
+      if (atIdx === -1) tag = remainder.slice(colonIdx + 1)
+    }
+
+    if (["index.docker.io", "registry-1.docker.io"].includes(host)) host = "docker.io"
+    if (host === "docker.io" && !repo.includes("/")) repo = `library/${repo}`
 
     return { host, repo, tag }
   }

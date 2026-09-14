@@ -51,8 +51,8 @@ export async function checkDeploymentImagesAction(projectId: string) {
     const { db } = await import("@/lib/prisma")
     const { DockerImageService } = await import("@/lib/services/docker-image-service")
 
-    const deployments = await db.sql<{ id: string; image: string; image_digest: string | null }>`
-      SELECT id, image, image_digest
+    const deployments = await db.sql<{ id: string; image: string; image_digest: string | null; git_commit: string | null }>`
+      SELECT id, image, image_digest, git_commit
       FROM deployments
       WHERE project_id = ${projectId}::uuid
       ORDER BY created_at DESC
@@ -64,6 +64,7 @@ export async function checkDeploymentImagesAction(projectId: string) {
         id: d.id,
         image: d.image,
         imageDigest: d.image_digest,
+        gitCommit: d.git_commit,
       }))
     )
 

@@ -246,7 +246,7 @@ export async function createRunAction(input: CreateRunInput) {
     if (chosenDep.length > 0) {
       const { DockerImageService } = await import("@/lib/services/docker-image-service")
       const imageStatus = await DockerImageService.checkImage(chosenDep[0].image, chosenDep[0].image_digest)
-      if (!imageStatus.exists) {
+      if (imageStatus.exists === false) {
         const depLabel = chosenDep[0].version || chosenDep[0].git_commit?.slice(0, 7) || chosenDep[0].id.slice(0, 8)
         return {
           success: false,

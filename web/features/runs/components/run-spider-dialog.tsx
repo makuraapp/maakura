@@ -165,40 +165,54 @@ export function RunSpiderDialog({
     }
   }, [open, projectId, spiderName, effectiveSpiderName])
 
-  // Filter deployments by selected spider
+  // Filter deployments by selected spider; fallback to all deployments if none match
   const selectedCrawler = crawlers.find((c) => c.spiderName === spiderName)
-  const filteredDeployments = spiderName && selectedCrawler
+  const spiderSpecificDeployments = spiderName && selectedCrawler
     ? deployments.filter((d) => !d.crawlerId || d.crawlerId === selectedCrawler.id)
     : deployments
+  const filteredDeployments = spiderSpecificDeployments.length > 0 ? spiderSpecificDeployments : deployments
 
   const selectedDep =
     filteredDeployments.find((d) => d.id === deploymentId) ||
     deployments.find((d) => d.id === deploymentId)
   const isSelectedImageMissing = Boolean(
-    selectedDep && imageStatuses[selectedDep.id] && !imageStatuses[selectedDep.id].exists
+    selectedDep && imageStatuses[selectedDep.id]?.exists === false
   )
 
-  // Auto-select latest deployment when spider changes
+  // Auto-select latest deployment when spider changes or when image check completes
   useEffect(() => {
     if (filteredDeployments.length === 0) return
     const currentValid = filteredDeployments.find((d) => d.id === deploymentId)
-    if (!currentValid || !deploymentId) {
-      const latest = filteredDeployments.find((d: any) => d.isLatest || d.status === "READY") || filteredDeployments[0]
-      if (latest) setDeploymentId(latest.id)
+    const isCurrentMissing = currentValid && imageStatuses[currentValid.id]?.exists === false
+
+    if (!currentValid || !deploymentId || isCurrentMissing) {
+      const preferred =
+        filteredDeployments.find(
+          (d: any) => (d.isLatest || d.status === "READY") && imageStatuses[d.id]?.exists !== false
+        ) ||
+        filteredDeployments.find((d: any) => d.isLatest || d.status === "READY") ||
+        filteredDeployments[0]
+      if (preferred && preferred.id !== deploymentId) {
+        setDeploymentId(preferred.id)
+      }
     }
-  }, [spiderName, filteredDeployments])
+  }, [spiderName, filteredDeployments, imageStatuses, deploymentId])
 
   // Check image existence for deployments
   useEffect(() => {
     if (!open || !projectId || isZyte || deployments.length === 0) return
+    let active = true
     fetch(`/api/projects/${projectId}/deployments/check-images`)
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.data) {
+        if (active && data.success && data.data) {
           setImageStatuses(data.data)
         }
       })
       .catch((err) => console.error("Error checking deployment images:", err))
+    return () => {
+      active = false
+    }
   }, [open, projectId, isZyte, deployments.length])
 
   // Load project metadata when dialog opens if not passed
@@ -821,7 +835,7 @@ export function RunSpiderDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={loading || !spiderName.trim() || isSelectedImageMissing}
+              disabled={loading || !spiderName.trim()}
               className="gap-1.5 font-semibold cursor-pointer"
             >
               {loading ? (
@@ -829,7 +843,7 @@ export function RunSpiderDialog({
               ) : (
                 <Play className="size-3.5 fill-current" />
               )}
-              <span>{isSelectedImageMissing ? "Image Missing" : "Start Crawl Run"}</span>
+              <span>Start Crawl Run</span>
             </Button>
           </DialogFooter>
         </form>

@@ -9,8 +9,8 @@ export async function GET(
   try {
     const { id } = await context.params
 
-    const deployments = await db.sql<{ id: string; image: string; image_digest: string | null }>`
-      SELECT id, image, image_digest
+    const deployments = await db.sql<{ id: string; image: string; image_digest: string | null; git_commit: string | null }>`
+      SELECT id, image, image_digest, git_commit
       FROM deployments
       WHERE project_id = ${id}::uuid
       ORDER BY created_at DESC
@@ -22,6 +22,7 @@ export async function GET(
         id: d.id,
         image: d.image,
         imageDigest: d.image_digest,
+        gitCommit: d.git_commit,
       }))
     )
 

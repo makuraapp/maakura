@@ -1,4 +1,5 @@
 import { db } from "@/lib/prisma"
+import { DockerImageService } from "./docker-image-service"
 import { getDeployments, getDeploymentById } from "@/features/deployments/queries/get-deployments"
 import type { CreateDeploymentInput, Deployment } from "@/features/deployments/types"
 
@@ -128,7 +129,30 @@ export class DeploymentService {
   }
 
   static async delete(id: string) {
+    const [dep] = await db.sql<{ id: string; image: string; image_digest: string | null }>`
+      SELECT id, image, image_digest
+      FROM deployments
+      WHERE id = ${id}::uuid
+    `
+
     await db.sql`DELETE FROM deployments WHERE id = ${id}::uuid`
+
+    if (dep?.image) {
+      try {
+        const remaining = await db.sql<{ count: number }>`
+          SELECT COUNT(*)::int as count
+          FROM deployments
+          WHERE image = ${dep.image}
+        `
+        if (!remaining[0] || remaining[0].count === 0) {
+          await DockerImageService.removeImage(dep.image)
+        }
+        await DockerImageService.pruneDanglingImages()
+      } catch (err) {
+        console.warn("[DeploymentService] Error during post-deletion image cleanup:", err)
+      }
+    }
+
     return true
   }
 }

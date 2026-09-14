@@ -2,12 +2,14 @@ import { db } from "@/lib/prisma"
 import { SettingsService } from "@/lib/settings"
 import { markStaleExportsExpired, deleteExpiredExports } from "@/features/exports/queries/exports"
 import { cleanupExportFile } from "@/features/exports/service"
+import { DockerImageService } from "@/lib/services/docker-image-service"
 
 export interface CleanupResult {
   logsDeleted: number
   itemsDeleted: number
   runsDeleted: number
   exportsDeleted: number
+  imagesPruned?: boolean
 }
 
 /**
@@ -59,6 +61,14 @@ export async function runCleanup(): Promise<CleanupResult> {
   result.exportsDeleted = expiredExports.deleted
   for (const filePath of expiredExports.files) {
     cleanupExportFile(filePath)
+  }
+
+  // Prune untagged/dangling Docker images
+  try {
+    const pruneRes = await DockerImageService.pruneDanglingImages()
+    result.imagesPruned = pruneRes.success
+  } catch {
+    result.imagesPruned = false
   }
 
   return result

@@ -127,3 +127,72 @@ def test_image_manager_missing_local_triggers_pull(mock_docker_client):
 
     assert img.id == "sha256:pulled123"
     mock_docker_client.images.pull.assert_called_once()
+
+
+def test_image_manager_matches_by_digest_and_tags(mock_docker_client):
+    """When the tag is missing locally, ImageManager finds the image by digest and tags it."""
+    from docker.errors import ImageNotFound
+
+    mock_img = MagicMock()
+    mock_img.id = "sha256:foundbydigest123"
+    mock_img.attrs = {"RepoDigests": ["myorg/platform-crawler@sha256:foundbydigest123"]}
+
+    def get_side_effect(name):
+        if name == "myorg/platform-crawler:quotes-abc1234":
+            raise ImageNotFound("tag not found")
+        if "foundbydigest123" in name:
+            return mock_img
+        raise ImageNotFound("not found")
+
+    mock_docker_client.images.get.side_effect = get_side_effect
+
+    image_manager = ImageManager(mock_docker_client)
+    assert image_manager.image_exists_locally(
+        "myorg/platform-crawler:quotes-abc1234",
+        image_digest="myorg/platform-crawler@sha256:foundbydigest123",
+    ) is True
+
+    # Verify that Docker SDK Image.tag() was called with repository and tag
+    mock_img.tag.assert_called_with("myorg/platform-crawler", tag="quotes-abc1234")
+
+
+def test_image_manager_matches_by_commit_tag_and_tags(mock_docker_client):
+    """When the spider tag is missing, ImageManager matches a sibling spider image by commit suffix and tags it."""
+    from docker.errors import ImageNotFound
+
+    mock_docker_client.images.get.side_effect = ImageNotFound("tag not found")
+    mock_img = MagicMock()
+    mock_img.id = "sha256:sibling123"
+    mock_img.tags = ["myorg/platform-crawler:authors-71ffbfb"]
+    mock_img.attrs = {"RepoDigests": []}
+    mock_docker_client.images.list.return_value = [mock_img]
+
+    image_manager = ImageManager(mock_docker_client)
+    assert image_manager.image_exists_locally(
+        "myorg/platform-crawler:quotes-71ffbfb",
+        image_digest=None,
+    ) is True
+
+    mock_img.tag.assert_called_with("myorg/platform-crawler", tag="quotes-71ffbfb")
+
+
+def test_image_manager_remove_image(mock_docker_client):
+    """Verifies that remove_image calls client.images.remove."""
+    image_manager = ImageManager(mock_docker_client)
+    res = image_manager.remove_image("myorg/platform-crawler:quotes-71ffbfb")
+    assert res is True
+    mock_docker_client.images.remove.assert_called_once_with("myorg/platform-crawler:quotes-71ffbfb", force=False)
+
+
+def test_image_manager_prune_dangling_images(mock_docker_client):
+    """Verifies that prune_dangling_images calls client.images.prune with dangling filter."""
+    mock_docker_client.images.prune.return_value = {
+        "ImagesDeleted": [{"Deleted": "sha256:dangling123"}],
+        "SpaceReclaimed": 1048576,
+    }
+    image_manager = ImageManager(mock_docker_client)
+    res = image_manager.prune_dangling_images()
+    assert res.get("SpaceReclaimed") == 1048576
+    mock_docker_client.images.prune.assert_called_once_with(filters={"dangling": True})
+
+

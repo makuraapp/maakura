@@ -12,6 +12,9 @@ import {
   Play,
   Loader2,
   FileText,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -172,27 +175,30 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                           imgCheck.exists ? (
                             <Badge
                               variant={imgCheck.location === "local" ? "success" : "info"}
-                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0"
+                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
                               title={
                                 imgCheck.location === "local"
                                   ? "Image verified present in local Docker engine"
                                   : "Image verified present in remote container registry"
                               }
                             >
-                              {imgCheck.location === "local" ? "✓ Local" : "✓ In Registry"}
+                              <CheckCircle2 className="size-2.5 text-current shrink-0" />
+                              <span>{imgCheck.location === "local" ? "Local" : "In Registry"}</span>
                             </Badge>
                           ) : (
                             <Badge
                               variant="destructive"
-                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0"
+                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
                               title={imgCheck.error || "Image not found in local Docker or connected registry"}
                             >
-                              ✗ Image Missing
+                              <AlertTriangle className="size-2.5 text-current shrink-0" />
+                              <span>Image Missing</span>
                             </Badge>
                           )
                         ) : loadingImages ? (
-                          <span className="text-[10px] font-sans text-muted-foreground">
-                            checking image...
+                          <span className="text-[10px] font-sans text-muted-foreground flex items-center gap-1">
+                            <Loader2 className="size-2.5 animate-spin text-muted-foreground" />
+                            <span>checking image...</span>
                           </span>
                         ) : null}
                       </div>
@@ -227,20 +233,27 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
 
                     <td className="px-5 py-3.5">
                       <Badge
+                        variant="outline"
                         onClick={() => d.buildLogs && setSelectedLogsDeployment(d)}
                         className={cn(
-                          "text-xs capitalize font-medium gap-1 select-none rounded-sm",
+                          "text-xs capitalize font-medium gap-1.5 select-none rounded-sm px-2 py-0.5",
                           style.bgClass,
                           style.textClass,
                           style.borderClass,
                           d.buildLogs ? "cursor-pointer hover:opacity-80" : ""
                         )}
                       >
-                        {isBuilding && (
-                          <Loader2 className="size-2.5 animate-spin" />
+                        {isBuilding ? (
+                          <Loader2 className="size-3 animate-spin text-current" />
+                        ) : isReady ? (
+                          <CheckCircle2 className="size-3 text-current" />
+                        ) : isFailed ? (
+                          <XCircle className="size-3 text-current" />
+                        ) : (
+                          <span className={cn("size-1.5 rounded-full shrink-0", style.dotClass)} />
                         )}
                         <span>{d.status || "Ready"}</span>
-                        {d.buildLogs && <FileText className="size-2.5 ml-0.5 text-white/80" />}
+                        {d.buildLogs && <FileText className="size-3 ml-0.5 opacity-70 text-current" />}
                       </Badge>
                     </td>
 

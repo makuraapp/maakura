@@ -1,4 +1,5 @@
 import { db } from "@/lib/prisma"
+import { DockerImageService } from "./docker-image-service"
 import { getProjects, getProjectById } from "@/features/projects/queries/get-projects"
 import type { CreateProjectInput, UpdateProjectInput } from "@/features/projects/types"
 
@@ -73,7 +74,29 @@ export class ProjectService {
   }
 
   static async delete(id: string) {
+    const deps = await db.sql<{ image: string }>`
+      SELECT image FROM deployments WHERE project_id = ${id}::uuid
+    `
+
     await db.sql`DELETE FROM projects WHERE id = ${id}::uuid`
+
+    if (deps.length > 0) {
+      try {
+        for (const dep of deps) {
+          if (!dep.image) continue
+          const remaining = await db.sql<{ count: number }>`
+            SELECT COUNT(*)::int as count FROM deployments WHERE image = ${dep.image}
+          `
+          if (!remaining[0] || remaining[0].count === 0) {
+            await DockerImageService.removeImage(dep.image).catch(() => {})
+          }
+        }
+        await DockerImageService.pruneDanglingImages().catch(() => {})
+      } catch (err) {
+        console.warn("[ProjectService] Error during post-deletion image cleanup:", err)
+      }
+    }
+
     return true
   }
 }

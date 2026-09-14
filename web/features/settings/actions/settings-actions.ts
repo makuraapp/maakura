@@ -632,3 +632,16 @@ export async function runRetentionCleanupAction() {
     return { success: false, error: err.message || "Failed to run cleanup" }
   }
 }
+
+export async function pruneDockerImagesAction() {
+  try {
+    const { error } = await requireActionPermission(Permissions.SETTINGS_MANAGE)
+    if (error) return { success: false, error }
+
+    const { DockerImageService } = await import("@/lib/services/docker-image-service")
+    const res = await DockerImageService.pruneDanglingImages()
+    return { success: true, output: res.output || "Pruned unused images" }
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to prune Docker images" }
+  }
+}

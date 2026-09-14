@@ -301,7 +301,7 @@ async function executeWorkflow(runId: string, workflow: NonNullable<Awaited<Retu
           if (depCheck.length > 0) {
             const { DockerImageService } = await import("@/lib/services/docker-image-service")
             const imageStatus = await DockerImageService.checkImage(depCheck[0].image, depCheck[0].image_digest)
-            if (!imageStatus.exists) {
+            if (imageStatus.exists === false) {
               const errMsg = `Step ${i + 1} (${spiderName}): Docker image "${depCheck[0].image}" was not found in local Docker or connected registry. Please build or deploy this spider before running the workflow.`
               if (nodeRunId) {
                 await queries.updateWorkflowNodeRunStatus(nodeRunId, "FAILED", { error: errMsg })
@@ -619,5 +619,4 @@ export async function getWorkflowsForSpiderAction(data: {
     return { success: false, error: mapError(err), data: [] }
   }
 }
-
 

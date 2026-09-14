@@ -102,6 +102,10 @@ class DeploymentBuilder:
             session.commit()
         if count:
             logger.info("orphaned_deployments_recovered_to_queued", count=count)
+        try:
+            self.docker_client.images.prune(filters={"dangling": True})
+        except Exception:
+            pass
         return count
 
     def process_queued_deployments(self) -> int:
@@ -256,6 +260,22 @@ class DeploymentBuilder:
             if not validation_ok:
                 raise RuntimeError(f"Deployment validation failed: {validation_error}")
 
+            # Tag the image for all discovered spiders in this project at this commit
+            try:
+                discovered = metadata.get("discovered_spiders") or []
+                if ":" in image_tag and discovered and self.docker_client:
+                    img = self.docker_client.images.get(image_tag)
+                    repo_part, tag_part = image_tag.rsplit(":", 1)
+                    commit_suffix = tag_part.split("-")[-1] if "-" in tag_part else tag_part
+                    for s_name in discovered:
+                        alt_tag = f"{s_name}-{commit_suffix}"
+                        if f"{repo_part}:{alt_tag}" != image_tag:
+                            img.tag(repo_part, tag=alt_tag)
+                    # Also tag generic commit tag (e.g. repo:71ffbfb)
+                    img.tag(repo_part, tag=commit_suffix)
+            except Exception as tag_err:
+                logger.warning("tag_discovered_spiders_warning", error=str(tag_err))
+
             build_logs.append(f"[{utc_now().isoformat()}] Validation successful. Deployment is READY.")
 
             # -------------------------------------------------------------
@@ -308,6 +328,12 @@ class DeploymentBuilder:
                     shutil.rmtree(workspace_dir, ignore_errors=True)
                 except Exception:
                     pass
+
+            # Prune dangling/untagged intermediate images left after the build
+            try:
+                self.docker_client.images.prune(filters={"dangling": True})
+            except Exception as pe:
+                logger.debug(f"Failed to prune dangling images: {pe}")
 
     def _update_status(self, deployment_id: uuid.UUID, status: str, logs: str) -> None:
         with self.session_factory() as session:
@@ -643,6 +669,7 @@ class DeploymentBuilder:
                 path=workspace_dir,
                 tag=image_tag,
                 rm=True,
+                forcerm=True,
                 decode=True,
             )
 
@@ -817,6 +844,7 @@ class DeploymentBuilder:
                     self._update_build_logs(deployment_id, build_logs)
                     return False, error_msg
 
+            metadata["discovered_spiders"] = spider_names_found
             build_logs.append(f"[{utc_now().isoformat()}] Validation passed. Discovered spiders: {', '.join(spider_names_found) if spider_names_found else 'none (scrapy list returned empty)'}")
             self._update_build_logs(deployment_id, build_logs)
             return True, None
