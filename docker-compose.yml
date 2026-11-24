@@ -27,6 +27,7 @@ services:
     image: aakashdhakal/platform-web:latest
     container_name: scrapy-platform-web
     restart: unless-stopped
+    user: root
     depends_on:
       postgres:
         condition: service_healthy
