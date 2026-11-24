@@ -9,6 +9,10 @@ import { ProjectActions } from "@/features/projects/components/project-actions"
 
 export const dynamic = "force-dynamic"
 
+export const metadata = {
+  title: "Projects - Maakura",
+}
+
 export default async function ProjectsPage() {
   const session = await auth()
   if (!session?.user?.id) redirect("/login")

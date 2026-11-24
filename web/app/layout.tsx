@@ -3,7 +3,10 @@ import "./globals.css"
 import { Providers } from "@/components/providers"
 
 export const metadata: Metadata = {
-  title: "MAAKURA — Crawler Control Plane",
+  title: {
+    default: "Maakura - Crawler Control Plane",
+    template: "%s - Maakura",
+  },
   description: "Self-hosted crawler control plane for Scrapy crawlers and isolated Docker execution",
   icons: {
     icon: [

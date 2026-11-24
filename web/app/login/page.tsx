@@ -509,7 +509,7 @@ export default function LoginPage() {
 					}
 
 					<p className="text-center text-xs text-muted-foreground/60">
-						MAAKURA &middot; Self-hosted crawler control plane
+						Maakura &middot; Self-hosted crawler control plane
 					</p>
 				</div>
 			</div>

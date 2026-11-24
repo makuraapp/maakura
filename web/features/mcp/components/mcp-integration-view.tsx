@@ -12,8 +12,8 @@ import {
   Laptop,
   Workflow,
   Sparkles,
-  Bot,
 } from "lucide-react"
+import { McpIcon } from "@/components/icons/mcp-icon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -322,7 +322,7 @@ console.log("Tools available:", tools.tools.map(t => t.name));`
                 { id: "codex", label: "Codex & OpenAI", icon: Cpu },
                 { id: "clis", label: "CLIs", icon: Terminal },
                 { id: "web", label: "Web & n8n", icon: Workflow },
-                { id: "python", label: "Python SDK", icon: Bot },
+                { id: "python", label: "Python SDK", icon: McpIcon },
                 { id: "node", label: "Node.js SDK", icon: Globe },
               ].map((tab) => {
                 const Icon = tab.icon
@@ -350,7 +350,7 @@ console.log("Tools available:", tools.tools.map(t => t.name));`
           {/* Quick Endpoint Info Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-md border bg-muted/25 text-xs text-muted-foreground">
             <div className="flex items-center gap-2 truncate">
-              <Globe className="size-3.5 text-muted-foreground shrink-0" />
+              <McpIcon className="size-3.5 text-muted-foreground shrink-0" />
               <span className="font-semibold text-foreground">Endpoint:</span>
               <span className="font-mono text-foreground select-all truncate">{mcpEndpointUrl}</span>
               <CopyButton value={mcpEndpointUrl} label="Endpoint URL copied" />

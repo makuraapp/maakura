@@ -9,6 +9,10 @@ import { Permissions } from "@/lib/rbac/permissions"
 
 export const dynamic = "force-dynamic"
 
+export const metadata = {
+  title: "Users & Teams - Maakura",
+}
+
 export default async function UsersPage() {
   const session = await auth()
   if (!session?.user?.id) redirect("/login")

@@ -17,8 +17,8 @@ import {
 	Eye,
 	Wrench,
 	Zap,
-	Bot,
 } from "lucide-react";
+import { McpIcon } from "@/components/icons/mcp-icon";
 import { cn } from "@/lib/utils";
 import { usePermissions, Permissions } from "@/lib/hooks/use-permissions";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +66,7 @@ const INTEGRATION_ITEMS = [
 	{
 		title: "AI Agents (MCP)",
 		href: "/integrations/mcp",
-		icon: Bot,
+		icon: McpIcon,
 		exact: false,
 	},
 	{

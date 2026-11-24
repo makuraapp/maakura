@@ -13,7 +13,7 @@ import { SettingsView } from "@/features/settings/components/settings-view";
 import { TwoFactorSetup } from "@/features/users/components/two-factor-setup";
 
 export const metadata = {
-	title: "Settings — MAAKURA",
+	title: "Settings - Maakura",
 };
 
 export const dynamic = "force-dynamic";

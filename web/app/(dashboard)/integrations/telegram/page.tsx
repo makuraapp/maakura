@@ -5,7 +5,7 @@ import { Permissions } from "@/lib/rbac/permissions"
 import { TelegramIntegrationView } from "@/features/integrations/components/telegram-integration-view"
 
 export const metadata = {
-  title: "Telegram Integration — MAAKURA",
+  title: "Telegram Integration - Maakura",
 }
 
 export const dynamic = "force-dynamic"

@@ -5,7 +5,7 @@ import { Permissions } from "@/lib/rbac/permissions"
 import { EmailIntegrationView } from "@/features/integrations/components/email-integration-view"
 
 export const metadata = {
-  title: "Email (SMTP) Integration — MAAKURA",
+  title: "Email (SMTP) Integration - Maakura",
 }
 
 export const dynamic = "force-dynamic"
