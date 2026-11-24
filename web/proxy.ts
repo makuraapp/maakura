@@ -5,10 +5,11 @@ export default auth((req) => {
   const isLoggedIn = !!req.auth
   const { pathname } = req.nextUrl
 
-  // Public API routes that don't need auth
+  // Public API routes that don't need auth (or handle their own token/key auth)
   const isPublicApi =
     pathname.startsWith("/api/auth") ||
     pathname === "/api/health" ||
+    pathname.startsWith("/api/mcp") ||
     pathname.startsWith("/api/integrations/deployments") ||
     pathname.startsWith("/api/integrations/github/webhook") ||
     pathname.startsWith("/api/cron") ||

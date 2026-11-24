@@ -17,6 +17,7 @@ import {
 	Eye,
 	Wrench,
 	Zap,
+	Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissions, Permissions } from "@/lib/hooks/use-permissions";
@@ -62,6 +63,12 @@ const AUTOMATION_ITEMS = [
 ];
 
 const INTEGRATION_ITEMS = [
+	{
+		title: "AI Agents (MCP)",
+		href: "/integrations/mcp",
+		icon: Bot,
+		exact: false,
+	},
 	{
 		title: "GitHub App",
 		href: "/integrations/github",

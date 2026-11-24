@@ -719,6 +719,25 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_workflow_node_runs_crawl_run ON workflow_node_runs (crawl_run_id);
       `)
 
+      // 27. API Keys for AI Agents & MCP
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS api_keys (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          name VARCHAR(255) NOT NULL,
+          key_hash VARCHAR(255) NOT NULL UNIQUE,
+          key_prefix VARCHAR(32) NOT NULL,
+          user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+          role VARCHAR(50) NOT NULL DEFAULT 'member',
+          project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+          expires_at TIMESTAMPTZ,
+          last_used_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash);
+        CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
+      `)
+
       // Seed RBAC data for pre-existing databases
       const { seedRbac } = await import("./rbac/seed")
       await seedRbac(pool)

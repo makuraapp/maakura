@@ -27,12 +27,12 @@ services:
     image: aakashdhakal/platform-web:latest
     container_name: scrapy-platform-web
     restart: unless-stopped
-    user: root
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-3000}:3000"
+    user: root
     volumes:
       # Mount host Docker socket so web service can inspect/manage spider images
       - /var/run/docker.sock:/var/run/docker.sock
