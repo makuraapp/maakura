@@ -1,3 +1,4 @@
+import http from "node:http"
 import { execFile } from "child_process"
 import { promisify } from "util"
 import { SettingsService } from "../settings"
@@ -32,6 +33,119 @@ interface LocalImageEntry {
 const cache = new Map<string, CacheEntry>()
 const CACHE_TTL_MS = 30_000
 const NEGATIVE_CACHE_TTL_MS = 8_000
+
+export type DockerApiTransport = (
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  timeoutMs?: number
+) => Promise<{ status: number; data: any }>
+
+let customApiTransport: DockerApiTransport | null = null
+
+export function setDockerApiTransportForTesting(transport: DockerApiTransport | null): void {
+  customApiTransport = transport
+}
+
+interface DockerConnectionOptions {
+  socketPath?: string
+  host?: string
+  port?: number
+  protocol?: "http:" | "https:"
+}
+
+function getDockerConnectionOptions(): DockerConnectionOptions {
+  const dockerHost = process.env.DOCKER_HOST?.trim()
+  if (dockerHost) {
+    if (dockerHost.startsWith("unix://")) {
+      return { socketPath: dockerHost.replace(/^unix:\/\//, "") }
+    }
+    if (dockerHost.startsWith("npipe://")) {
+      return { socketPath: dockerHost.replace(/^npipe:\/\//, "").replace(/\//g, "\\") }
+    }
+    if (dockerHost.startsWith("tcp://") || dockerHost.startsWith("http://") || dockerHost.startsWith("https://")) {
+      try {
+        const url = new URL(dockerHost.replace(/^tcp:/, "http:"))
+        return {
+          host: url.hostname,
+          port: parseInt(url.port || "2375", 10),
+          protocol: (url.protocol as "http:" | "https:") || "http:",
+        }
+      } catch {
+        // Fall through
+      }
+    }
+  }
+
+  if (process.platform === "win32") {
+    return { socketPath: "//./pipe/docker_engine" }
+  }
+  return { socketPath: "/var/run/docker.sock" }
+}
+
+function dockerApiRequest<T = any>(
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  timeoutMs = 4000
+): Promise<{ status: number; data: T }> {
+  if (customApiTransport) {
+    return customApiTransport(method, path, timeoutMs)
+  }
+
+  if (process.env.VITEST && process.env.ENABLE_TEST_DOCKER_API !== "true") {
+    return Promise.reject(new Error("Docker socket bypassed in test environment"))
+  }
+
+  return new Promise((resolve, reject) => {
+    const conn = getDockerConnectionOptions()
+    const reqOptions: http.RequestOptions = {
+      method,
+      path,
+      headers: {
+        Host: "docker",
+        Accept: "application/json",
+      },
+      timeout: timeoutMs,
+      ...(conn.socketPath ? { socketPath: conn.socketPath } : { host: conn.host, port: conn.port }),
+    }
+
+    const req = http.request(reqOptions, (res) => {
+      let body = ""
+      res.on("data", (chunk) => {
+        body += chunk
+      })
+      res.on("end", () => {
+        try {
+          const parsed = body ? JSON.parse(body) : null
+          resolve({ status: res.statusCode || 200, data: parsed })
+        } catch {
+          if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            resolve({ status: res.statusCode, data: body as any })
+          } else {
+            resolve({ status: res.statusCode || 500, data: null as any })
+          }
+        }
+      })
+    })
+
+    req.on("timeout", () => {
+      req.destroy(new Error(`Docker API request timed out after ${timeoutMs}ms`))
+    })
+
+    req.on("error", (err) => {
+      reject(err)
+    })
+
+    req.end()
+  })
+}
+
+function isNoSuchImageError(err: any): boolean {
+  if (!err) return false
+  if (err.statusCode === 404 || err.status === 404) return true
+
+  const errText = `${err.stderr || ""} ${err.stdout || ""} ${err.message || ""}`
+  return /No such image:|reference does not exist|tag does not exist|No such id:/i.test(errText)
+}
 
 export class DockerImageService {
   /**
@@ -123,22 +237,49 @@ export class DockerImageService {
 
     if (uncached.length === 0) return results
 
-    // 2. Fast-path: Pre-fetch all local images in ONE single command (sub-200ms)
+    // 2. Fast-path: Pre-fetch all local images in ONE single command / API call (sub-200ms)
     let localInventory: LocalImageEntry[] | undefined
     try {
-      const { stdout } = await execFileAsync("docker", ["images", "--format", "{{.Repository}}:{{.Tag}}\t{{.ID}}"], {
-        timeout: 4000,
-        windowsHide: true,
-      })
-      localInventory = []
-      for (const line of stdout.split(/\r?\n/)) {
-        const [ref, id] = line.split("\t")
-        if (!ref || !id) continue
-        const [repo, tag] = ref.split(":")
-        localInventory.push({ ref: ref.trim(), id: id.trim(), repo: (repo || "").trim(), tag: (tag || "").trim() })
+      const res = await dockerApiRequest<any[]>("GET", "/images/json", 3000)
+      if (res.status === 200 && Array.isArray(res.data)) {
+        localInventory = []
+        for (const img of res.data) {
+          const id = (img.Id || "").trim()
+          const repoTags: string[] = Array.isArray(img.RepoTags) ? img.RepoTags : []
+          for (const tagRef of repoTags) {
+            const [repo, tag] = tagRef.split(":")
+            localInventory.push({
+              ref: tagRef.trim(),
+              id,
+              repo: (repo || "").trim(),
+              tag: (tag || "").trim(),
+            })
+          }
+          if (repoTags.length === 0 && id) {
+            localInventory.push({ ref: id, id, repo: "", tag: "" })
+          }
+        }
       }
     } catch {
-      // Local daemon might be unreachable or timed out
+      // Fall through to CLI
+    }
+
+    if (!localInventory) {
+      try {
+        const { stdout } = await execFileAsync("docker", ["images", "--format", "{{.Repository}}:{{.Tag}}\t{{.ID}}"], {
+          timeout: 4000,
+          windowsHide: true,
+        })
+        localInventory = []
+        for (const line of stdout.split(/\r?\n/)) {
+          const [ref, id] = line.split("\t")
+          if (!ref || !id) continue
+          const [repo, tag] = ref.split(":")
+          localInventory.push({ ref: ref.trim(), id: id.trim(), repo: (repo || "").trim(), tag: (tag || "").trim() })
+        }
+      } catch {
+        // Local daemon might be unreachable or timed out
+      }
     }
 
     // 3. Process uncached deployments in parallel
@@ -173,18 +314,29 @@ export class DockerImageService {
       }
 
       for (const ref of refs) {
+        let removed = false
         try {
-          await execFileAsync("docker", ["image", "rm", ref], {
-            timeout: 15000,
-            windowsHide: true,
-          })
-          cache.delete(ref)
-        } catch (err: any) {
-          const errText = `${err.stderr || ""} ${err.message || ""}`
-          if (!/No such image|not found/i.test(errText)) {
-            console.warn(`[DockerImageService] Failed to remove ${ref}:`, err.message)
+          const res = await dockerApiRequest("DELETE", `/images/${encodeURIComponent(ref)}`, 10000)
+          if (res.status === 200 || res.status === 404) {
+            removed = true
+          }
+        } catch {
+          // Fall through to CLI
+        }
+
+        if (!removed) {
+          try {
+            await execFileAsync("docker", ["image", "rm", ref], {
+              timeout: 15000,
+              windowsHide: true,
+            })
+          } catch (err: any) {
+            if (!isNoSuchImageError(err)) {
+              console.warn(`[DockerImageService] Failed to remove ${ref}:`, err.message)
+            }
           }
         }
+        cache.delete(ref)
       }
       return true
     } catch {
@@ -196,6 +348,17 @@ export class DockerImageService {
    * Prune dangling/untagged images in the local Docker daemon.
    */
   static async pruneDanglingImages(): Promise<{ success: boolean; output?: string }> {
+    try {
+      const res = await dockerApiRequest("POST", `/images/prune?filters=${encodeURIComponent(JSON.stringify({ dangling: ["true"] }))}`, 30000)
+      if (res.status === 200 && res.data) {
+        const reclaimed = res.data.SpaceReclaimed || 0
+        const mb = (reclaimed / (1024 * 1024)).toFixed(1)
+        return { success: true, output: `Total reclaimed space: ${mb}MB` }
+      }
+    } catch {
+      // Fall through to CLI
+    }
+
     try {
       const { stdout } = await execFileAsync("docker", ["image", "prune", "-f"], {
         timeout: 30000,
@@ -209,7 +372,7 @@ export class DockerImageService {
   }
 
   /**
-   * Inspect Docker image locally using `docker image inspect`.
+   * Inspect Docker image locally using `docker image inspect` or direct Docker Engine API.
    * Also verifies presence via digest or commit SHA fallback and auto-tags local images.
    */
   private static async inspectLocal(
@@ -221,7 +384,41 @@ export class DockerImageService {
     const normalize = (value: string) => value.replace(/^.*@/, "").replace(/^sha256:/, "").trim()
     const cleanExpected = expectedDigest ? normalize(expectedDigest) : ""
 
+    const tagLocal = async (source: string, target: string): Promise<void> => {
+      const { repo, tag } = this.parseImageRef(target)
+      try {
+        const res = await dockerApiRequest(
+          "POST",
+          `/images/${encodeURIComponent(source)}/tag?repo=${encodeURIComponent(repo)}&tag=${encodeURIComponent(tag)}`,
+          5000
+        )
+        if (res.status === 200 || res.status === 201) return
+      } catch {
+        // Fall through to CLI
+      }
+      try {
+        await execFileAsync("docker", ["tag", source, target], { windowsHide: true })
+      } catch {
+        // Ignore tagging failure
+      }
+    }
+
     const inspectRaw = async (ref: string): Promise<any | null> => {
+      // 1. Try direct Docker Engine API (socket / HTTP)
+      try {
+        const res = await dockerApiRequest("GET", `/images/${encodeURIComponent(ref)}/json`, 3000)
+        if (res.status === 200 && res.data) {
+          return res.data
+        }
+        if (res.status === 404) {
+          return null
+        }
+      } catch (apiErr: any) {
+        if (apiErr.status === 404 || apiErr.statusCode === 404) return null
+        // Fall through to docker CLI inspect
+      }
+
+      // 2. Fallback to docker CLI inspect
       try {
         const { stdout } = await execFileAsync("docker", ["image", "inspect", ref], {
           timeout: 10000,
@@ -231,12 +428,11 @@ export class DockerImageService {
         const parsed = JSON.parse(stdout)
         return Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : null
       } catch (err: any) {
-        const errText = `${err.stderr || ""} ${err.message || ""}`
-        if (!/No such image:|not found/i.test(errText)) {
-          // Re-throw non-"not found" errors (e.g. daemon inaccessible, timeout)
-          throw err
+        if (isNoSuchImageError(err)) {
+          return null
         }
-        return null
+        // Re-throw non-"no such image" errors (e.g. daemon inaccessible, timeout)
+        throw err
       }
     }
 
@@ -317,7 +513,7 @@ export class DockerImageService {
         const matchedInfo = await inspectRaw(matchedRefOrId)
         if (matchedInfo) {
           if (matchedNeedsTagging) {
-            execFileAsync("docker", ["tag", matchedRefOrId, imageRef], { windowsHide: true }).catch(() => {})
+            tagLocal(matchedRefOrId, imageRef).catch(() => {})
           }
           return buildSuccessResult(matchedInfo)
         }
@@ -335,7 +531,7 @@ export class DockerImageService {
       // 2. Try alternate repository prefix (with / without docker.io/)
       info = await inspectRaw(altRef)
       if (info) {
-        execFileAsync("docker", ["tag", altRef, imageRef], { windowsHide: true }).catch(() => {})
+        tagLocal(altRef, imageRef).catch(() => {})
         return buildSuccessResult(info)
       }
 
@@ -349,7 +545,7 @@ export class DockerImageService {
         for (const cand of candidates) {
           info = await inspectRaw(cand)
           if (info) {
-            execFileAsync("docker", ["tag", cand, imageRef], { windowsHide: true }).catch(() => {})
+            tagLocal(cand, imageRef).catch(() => {})
             return buildSuccessResult(info)
           }
         }
@@ -379,7 +575,7 @@ export class DockerImageService {
             if (matchesRepo && matchesCommit) {
               const matchedInfo = await inspectRaw(entryId)
               if (matchedInfo) {
-                await execFileAsync("docker", ["tag", entryId, imageRef], { windowsHide: true }).catch(() => {})
+                await tagLocal(entryId, imageRef).catch(() => {})
                 return buildSuccessResult(matchedInfo)
               }
             }
@@ -395,11 +591,11 @@ export class DockerImageService {
         error: "Image not found locally",
       }
     } catch (err: any) {
-      const errText = `${err.stderr || ""} ${err.message || ""}`
+      const isMissing = isNoSuchImageError(err)
       return {
-        exists: /No such image:|not found/i.test(errText) ? false : null,
+        exists: isMissing ? false : null,
         location: "none",
-        error: err.message || "Image not found locally",
+        error: err.message || (isMissing ? "Image not found locally" : "Local Docker daemon check unavailable"),
       }
     }
   }

@@ -27,8 +27,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
+# Install docker-cli and libc6-compat for containerized docker management
+RUN apk add --no-cache docker-cli libc6-compat
+
 RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nextjs
+    adduser --system --uid 1001 nextjs && \
+    (addgroup docker || true) && \
+    addgroup nextjs docker
 
 # Copy built application and node_modules
 COPY --from=builder /app/package.json ./package.json

@@ -32,11 +32,15 @@ services:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-3000}:3000"
+    volumes:
+      # Mount host Docker socket so web service can inspect/manage spider images
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-platform}:${POSTGRES_PASSWORD:-platform}@postgres:5432/${POSTGRES_DB:-platform}?schema=public&sslmode=disable
       AUTH_SECRET: ${AUTH_SECRET:-scrapy-platform-secret-key-32-chars-minimum-prod}
       AUTH_URL: ${AUTH_URL:-http://localhost:3000}
       NODE_ENV: production
+      DOCKER_HOST: unix:///var/run/docker.sock
     networks:
       - scrapy-network
 

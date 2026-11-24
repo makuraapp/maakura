@@ -172,7 +172,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                         </Link>
                         <CopyButton value={d.image} label="Image reference copied" />
                         {imgCheck ? (
-                          imgCheck.exists ? (
+                          imgCheck.exists === true ? (
                             <Badge
                               variant={imgCheck.location === "local" ? "success" : "info"}
                               className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
@@ -185,7 +185,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                               <CheckCircle2 className="size-2.5 text-current shrink-0" />
                               <span>{imgCheck.location === "local" ? "Local" : "In Registry"}</span>
                             </Badge>
-                          ) : (
+                          ) : imgCheck.exists === false ? (
                             <Badge
                               variant="destructive"
                               className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
@@ -193,6 +193,14 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                             >
                               <AlertTriangle className="size-2.5 text-current shrink-0" />
                               <span>Image Missing</span>
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1 text-muted-foreground"
+                              title={imgCheck.error || "Image availability unverified (Docker engine check unavailable)"}
+                            >
+                              <span>Unverified</span>
                             </Badge>
                           )
                         ) : loadingImages ? (

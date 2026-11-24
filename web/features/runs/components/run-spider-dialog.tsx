@@ -569,11 +569,13 @@ export function RunSpiderDialog({
                           const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
                           const imgCheck = imageStatuses[d.id]
                           const statusTag = imgCheck
-                            ? imgCheck.exists
+                            ? imgCheck.exists === true
                               ? imgCheck.location === "local"
                                 ? " · Local"
                                 : " · Registry"
-                              : " · Image Missing!"
+                              : imgCheck.exists === false
+                                ? " · Image Missing!"
+                                : ""
                             : ""
                           return (
                             `${d.version || "v-latest"}` +
@@ -589,11 +591,13 @@ export function RunSpiderDialog({
                         const commitShort = d.gitCommit ? String(d.gitCommit).slice(0, 7) : ""
                         const imgCheck = imageStatuses[d.id]
                         const statusTag = imgCheck
-                          ? imgCheck.exists
+                          ? imgCheck.exists === true
                             ? imgCheck.location === "local"
                               ? " [✓ Local]"
                               : " [✓ In Registry]"
-                            : " [✗ Missing]"
+                            : imgCheck.exists === false
+                              ? " [✗ Missing]"
+                              : ""
                           : ""
                         const itemLabel =
                           `${d.version || "v-latest"}` +

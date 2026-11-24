@@ -130,4 +130,83 @@ describe("Docker image availability", () => {
     expect(result.output).toContain("413.8MB")
     expect(mocks.exec).toHaveBeenCalledWith("docker", ["image", "prune", "-f"], expect.any(Object))
   })
+
+  it("inspects and verifies images directly via Docker Engine API transport", async () => {
+    const { setDockerApiTransportForTesting } = await import("../docker-image-service")
+    try {
+      setDockerApiTransportForTesting(async (method, path) => {
+        if (method === "GET" && path.includes("crawler%3Av1")) {
+          return {
+            status: 200,
+            data: {
+              Id: "sha256:api123",
+              Size: 1048576,
+              RepoDigests: ["crawler@sha256:api123"],
+              Created: "2026-11-24T00:00:00Z",
+            },
+          }
+        }
+        return { status: 404, data: null }
+      })
+
+      const res = await service.checkImage("crawler:v1")
+      expect(res).toMatchObject({
+        exists: true,
+        location: "local",
+        imageId: "sha256:api123",
+      })
+      // Should not fall back to CLI when API succeeds
+      expect(mocks.exec).not.toHaveBeenCalled()
+    } finally {
+      setDockerApiTransportForTesting(null)
+    }
+  })
+
+  it("handles fast-path batch inventory inspection via Docker Engine API", async () => {
+    const { setDockerApiTransportForTesting } = await import("../docker-image-service")
+    try {
+      setDockerApiTransportForTesting(async (method, path) => {
+        if (method === "GET" && path === "/images/json") {
+          return {
+            status: 200,
+            data: [
+              {
+                Id: "sha256:dep123",
+                RepoTags: ["my-org/my-crawler:v1.0"],
+                Size: 500000,
+              },
+            ],
+          }
+        }
+        if (method === "GET" && path.includes("my-org%2Fmy-crawler%3Av1.0")) {
+          return {
+            status: 200,
+            data: {
+              Id: "sha256:dep123",
+              RepoTags: ["my-org/my-crawler:v1.0"],
+              Size: 500000,
+            },
+          }
+        }
+        return { status: 404, data: null }
+      })
+
+      const batchRes = await service.checkDeployments([
+        { id: "dep-1", image: "my-org/my-crawler:v1.0" },
+      ])
+      expect(batchRes["dep-1"]).toMatchObject({
+        exists: true,
+        location: "local",
+        imageId: "sha256:dep123",
+      })
+    } finally {
+      setDockerApiTransportForTesting(null)
+    }
+  })
+
+  it("does not report missing when CLI returns docker not found error message", async () => {
+    mocks.exec.mockRejectedValue(new Error("/bin/sh: docker: not found"))
+    const res = await service.checkImage("crawler:v1")
+    expect(res.exists).toBeNull()
+  })
 })
