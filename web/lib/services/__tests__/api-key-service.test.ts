@@ -33,7 +33,7 @@ describe("ApiKeyService", () => {
         key_prefix: "mk_live_1234567",
         role: "admin",
         project_id: null,
-        user_id: "user-1",
+        user_id: "f9498cbc-8879-4371-939a-ea929da79f95",
         expires_at: null,
         last_used_at: null,
         created_at: now,
@@ -43,14 +43,18 @@ describe("ApiKeyService", () => {
 
     const res = await ApiKeyService.createKey({
       name: "Claude Desktop",
-      userId: "user-1",
+      userId: "f9498cbc-8879-4371-939a-ea929da79f95",
       role: "admin",
     })
 
     expect(res.rawKey).toMatch(/^mk_live_/)
     expect(res.apiKey.name).toBe("Claude Desktop")
     expect(res.apiKey.role).toBe("admin")
+    expect(res.apiKey.userId).toBe("f9498cbc-8879-4371-939a-ea929da79f95")
     expect(mocks.sql).toHaveBeenCalled()
+    // Verify parameters do not contain ::uuid string interpolation
+    const sqlCalls = mocks.sql.mock.calls[0]
+    expect(sqlCalls).not.toContain("f9498cbc-8879-4371-939a-ea929da79f95::uuid")
   })
 
   it("validates a correct API key", async () => {

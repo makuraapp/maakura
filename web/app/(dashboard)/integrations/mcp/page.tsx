@@ -8,7 +8,7 @@ import { MCP_TOOLS } from "@/lib/mcp/mcp-tools"
 import { McpIntegrationView } from "@/features/mcp/components/mcp-integration-view"
 
 export const metadata = {
-  title: "AI Agents & MCP — MAAKURA",
+  title: "Model Context Protocol (MCP) — MAAKURA",
 }
 
 export const dynamic = "force-dynamic"
@@ -31,13 +31,19 @@ export default async function McpIntegrationPage() {
 
   const permissions = getWorkspacePermissions(workspaceRole)
   if (!hasPermission(permissions, Permissions.INTEGRATION_VIEW)) redirect("/")
+  const canManage = hasPermission(permissions, Permissions.INTEGRATION_MANAGE)
 
   const baseUrl = (await SettingsService.getPlatformPublicUrl()) || process.env.AUTH_URL || "https://maakura.aakashdhakal.com.np"
   const keys = await ApiKeyService.listKeys()
 
   return (
     <div className="space-y-6 w-full">
-      <McpIntegrationView initialKeys={keys} baseUrl={baseUrl} tools={MCP_TOOLS} />
+      <McpIntegrationView
+        initialKeys={keys}
+        baseUrl={baseUrl}
+        tools={MCP_TOOLS}
+        canManage={canManage}
+      />
     </div>
   )
 }

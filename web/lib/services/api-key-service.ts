@@ -92,9 +92,9 @@ export class ApiKeyService {
         ${params.name.trim()},
         ${keyHash},
         ${keyPrefix},
-        ${params.userId ? `${params.userId}::uuid` : null},
+        ${params.userId || null},
         ${role},
-        ${params.projectId ? `${params.projectId}::uuid` : null},
+        ${params.projectId || null},
         ${expiresAt ? expiresAt.toISOString() : null}
       )
       RETURNING
@@ -181,7 +181,7 @@ export class ApiKeyService {
 
       // Asynchronously update last_used_at (non-blocking)
       try {
-        const p = db.sql`UPDATE api_keys SET last_used_at = NOW() WHERE id = ${match.id}::uuid`
+        const p = db.sql`UPDATE api_keys SET last_used_at = NOW() WHERE id = ${match.id}`
         if (p && typeof p.catch === "function") {
           p.catch(() => {})
         }
@@ -236,7 +236,7 @@ export class ApiKeyService {
           }>`
             SELECT id, name, key_prefix, role, project_id, user_id, expires_at, last_used_at, created_at, updated_at
             FROM api_keys
-            WHERE user_id = ${userId}::uuid
+            WHERE user_id = ${userId}
             ORDER BY created_at DESC
           `
         : await db.sql<{
@@ -280,9 +280,9 @@ export class ApiKeyService {
   static async revokeKey(id: string, userId?: string | null): Promise<boolean> {
     try {
       if (userId) {
-        await db.sql`DELETE FROM api_keys WHERE id = ${id}::uuid AND user_id = ${userId}::uuid`
+        await db.sql`DELETE FROM api_keys WHERE id = ${id} AND user_id = ${userId}`
       } else {
-        await db.sql`DELETE FROM api_keys WHERE id = ${id}::uuid`
+        await db.sql`DELETE FROM api_keys WHERE id = ${id}`
       }
       return true
     } catch (err) {

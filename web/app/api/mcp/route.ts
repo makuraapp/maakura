@@ -1,65 +1,22 @@
 import { NextRequest, NextResponse } from "next/server"
-import { ApiKeyService } from "@/lib/services/api-key-service"
-import { auth } from "@/auth"
+import { authenticateMcpRequest } from "@/lib/mcp/mcp-auth"
 import { handleMcpMessage, MCP_SERVER_INFO } from "@/lib/mcp/mcp-server"
 import { MCP_TOOLS } from "@/lib/mcp/mcp-tools"
 import { MCP_RESOURCES } from "@/lib/mcp/mcp-resources"
 import { MCP_PROMPTS } from "@/lib/mcp/mcp-prompts"
 import { JsonRpcRequest } from "@/lib/mcp/mcp-types"
 
-/**
- * Authenticate incoming MCP request via Bearer token, x-api-key, query param, or session
- */
-async function authenticateMcpRequest(req: NextRequest): Promise<{
-  authenticated: boolean
-  error?: string
-  user?: any
-  role?: string
-}> {
-  // 1. Authorization header: "Bearer mk_live_..."
-  const authHeader = req.headers.get("authorization") || ""
-  if (authHeader.startsWith("Bearer ")) {
-    const rawKey = authHeader.replace(/^Bearer\s+/i, "").trim()
-    const result = await ApiKeyService.validateKey(rawKey)
-    if (result.valid) {
-      return { authenticated: true, user: result.user, role: result.apiKey?.role }
-    }
-    return { authenticated: false, error: result.error || "Invalid API key" }
-  }
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, x-api-key, accept",
+}
 
-  // 2. x-api-key header
-  const xApiKey = req.headers.get("x-api-key")
-  if (xApiKey) {
-    const result = await ApiKeyService.validateKey(xApiKey)
-    if (result.valid) {
-      return { authenticated: true, user: result.user, role: result.apiKey?.role }
-    }
-    return { authenticated: false, error: result.error || "Invalid API key" }
-  }
-
-  // 3. Query param ?apiKey=mk_live_...
-  const url = new URL(req.url)
-  const queryKey = url.searchParams.get("apiKey")
-  if (queryKey) {
-    const result = await ApiKeyService.validateKey(queryKey)
-    if (result.valid) {
-      return { authenticated: true, user: result.user, role: result.apiKey?.role }
-    }
-    return { authenticated: false, error: result.error || "Invalid API key" }
-  }
-
-  // 4. Session auth fallback (for in-browser calls/testing)
-  try {
-    const session = await auth()
-    if (session?.user) {
-      return { authenticated: true, user: session.user, role: (session.user as any).role || "admin" }
-    }
-  } catch {}
-
-  return {
-    authenticated: false,
-    error: "Unauthorized: Missing Maakura API key. Provide via 'Authorization: Bearer mk_live_...' or '?apiKey=' query param.",
-  }
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: CORS_HEADERS,
+  })
 }
 
 /**
@@ -78,7 +35,7 @@ export async function POST(req: NextRequest) {
           message: authResult.error || "Unauthorized",
         },
       },
-      { status: 401 }
+      { status: 401, headers: CORS_HEADERS }
     )
   }
 
@@ -92,16 +49,16 @@ export async function POST(req: NextRequest) {
           return handleMcpMessage(item)
         })
       )
-      return NextResponse.json(responses.filter(Boolean))
+      return NextResponse.json(responses.filter(Boolean), { headers: CORS_HEADERS })
     }
 
     // Handle single JSON-RPC request
     const response = await handleMcpMessage(body as JsonRpcRequest)
     if (!response) {
-      return new NextResponse(null, { status: 204 })
+      return new NextResponse(null, { status: 204, headers: CORS_HEADERS })
     }
 
-    return NextResponse.json(response)
+    return NextResponse.json(response, { headers: CORS_HEADERS })
   } catch (err: any) {
     return NextResponse.json(
       {
@@ -112,7 +69,7 @@ export async function POST(req: NextRequest) {
           message: `Parse error: ${err.message}`,
         },
       },
-      { status: 400 }
+      { status: 400, headers: CORS_HEADERS }
     )
   }
 }
