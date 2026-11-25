@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { DeploymentDetailsView } from "@/features/deployments/components/deployment-details-view"
+import { useBreadcrumbs } from "@/components/layout/breadcrumb-context"
 import type { Deployment } from "@/features/deployments/types"
 import type { CrawlRun } from "@/features/runs/types"
 
@@ -41,6 +42,7 @@ export default function DeploymentDetailPage({
   const [storages, setStorages] = useState<Storage[]>([])
   const [runs, setRuns] = useState<CrawlRun[]>([])
   const [loading, setLoading] = useState(true)
+  const { setTitle } = useBreadcrumbs()
 
   useEffect(() => {
     async function fetchData() {
@@ -64,6 +66,14 @@ export default function DeploymentDetailPage({
 
         setProject(projectData.data)
         setDeployment(deploymentData.data)
+        if (deploymentData?.data) {
+          const d = deploymentData.data
+          const label = d.version
+            ? (String(d.version).startsWith("v") || String(d.version).startsWith("V") ? String(d.version) : `v${d.version}`)
+            : d.image
+          document.title = `${label} - Deployments - Maakura`
+          setTitle(deploymentId, label)
+        }
         setSpiders(spidersData.data || [])
         setStorages(storagesData.data || [])
         setRuns(runsData.data || [])

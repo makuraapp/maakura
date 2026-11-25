@@ -1,26 +1,40 @@
 "use client"
 
 import { useEffect, useState, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import Link from "next/link"
 import {
   Zap,
   Plus,
   Search,
   Filter,
+  X,
   CheckCircle2,
   FolderGit2,
-  Loader2,
   Layers,
   Activity,
   Play,
   ChevronLeft,
   ChevronRight,
   ArrowUpDown,
+  Pause,
+  MoreHorizontal,
+  Trash2,
+  Pencil,
 } from "lucide-react"
 import { PageHeader } from "@/components/layout/page-header"
 import { StatTile } from "@/components/shared/stat-tile"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -28,18 +42,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Card, CardContent } from "@/components/ui/card"
 import { usePermissions, Permissions } from "@/lib/hooks/use-permissions"
-import { listWorkflowsAction } from "@/features/workflows/actions/workflow-actions"
+import { listWorkflowsAction, updateWorkflowAction } from "@/features/workflows/actions/workflow-actions"
 import { normalizeWorkflowSteps } from "@/features/workflows/lib/workflow-graph"
-import { WorkflowCard } from "@/features/workflows/components/workflow-card"
+import { formatRelativeTime } from "@/lib/utils"
+import { tableShell } from "@/lib/ui-classes"
 import { CreateWorkflowDialog } from "@/features/workflows/components/create-workflow-dialog"
 import { RunWorkflowDialog } from "@/features/workflows/components/run-workflow-dialog"
 import { DeleteWorkflowDialog } from "@/features/workflows/components/delete-workflow-dialog"
+import { toast } from "sonner"
 import type { Workflow } from "@/features/workflows/types"
 
 export default function WorkflowsPage() {
   const { can } = usePermissions()
+  const router = useRouter()
   const [workflows, setWorkflows] = useState<Workflow[]>([])
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>("all")
@@ -50,8 +66,8 @@ export default function WorkflowsPage() {
 
   // Pagination states
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(8)
-  const pageSizeOptions = [8, 12, 24, 48]
+  const [pageSize, setPageSize] = useState(10)
+  const pageSizeOptions = [10, 20, 50]
 
   // Dialog states
   const [createOpen, setCreateOpen] = useState(false)
@@ -131,6 +147,46 @@ export default function WorkflowsPage() {
   const totalSteps = workflows.reduce((acc, w) => acc + normalizeWorkflowSteps(w.definition).length, 0)
   const activeProjectsCount = new Set(workflows.map((w) => w.projectId)).size
 
+  const stepsCount = (workflow: Workflow) => normalizeWorkflowSteps(workflow.definition).length
+
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+    selectedProjectId !== "all" ||
+    statusFilter !== "all" ||
+    sortBy !== "updated"
+  )
+
+  const handleClearFilters = () => {
+    setSearch("")
+    setSelectedProjectId("all")
+    setStatusFilter("all")
+    setSortBy("updated")
+    setPage(1)
+  }
+
+  const handleToggleEnabled = async (workflow: Workflow) => {
+    const nextVal = !workflow.enabled
+    setWorkflows((prev) =>
+      prev.map((w) => (w.id === workflow.id ? { ...w, enabled: nextVal } : w))
+    )
+    try {
+      const res = await updateWorkflowAction(workflow.id, { enabled: nextVal })
+      if (res.success) {
+        toast.success(nextVal ? `Workflow "${workflow.name}" enabled` : `Workflow "${workflow.name}" paused`)
+      } else {
+        setWorkflows((prev) =>
+          prev.map((w) => (w.id === workflow.id ? { ...w, enabled: !nextVal } : w))
+        )
+        toast.error(res.error || "Failed to update workflow status")
+      }
+    } catch {
+      setWorkflows((prev) =>
+        prev.map((w) => (w.id === workflow.id ? { ...w, enabled: !nextVal } : w))
+      )
+      toast.error("Failed to update workflow status")
+    }
+  }
+
   return (
     <div className="space-y-6 w-full">
       {/* Page Header matching the rest of the application */}
@@ -178,28 +234,40 @@ export default function WorkflowsPage() {
         />
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-1 max-w-md">
-          <div className="relative flex-1">
-            <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search workflows by name, project, or description..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 text-xs h-9"
-            />
-          </div>
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        {/* Search Input on the Left */}
+        <div className="relative flex-1 max-w-sm sm:max-w-md">
+          <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
+          <Input
+            type="search"
+            placeholder="Search workflows by name, project, description..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:text-muted-foreground font-mono"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
+              title="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Dropdown Filters & Actions on the Right */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
           {/* Project Filter */}
           <Select
             value={selectedProjectId}
             onValueChange={(val) => setSelectedProjectId(val)}
           >
-            <SelectTrigger className="w-[155px] text-xs h-9">
-              <SelectValue placeholder="Filter by project" />
+            <SelectTrigger className="w-[155px] text-xs h-9 shrink-0">
+              <FolderGit2 className="size-3.5 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="All Projects" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all" className="text-xs">
@@ -218,8 +286,9 @@ export default function WorkflowsPage() {
             value={statusFilter}
             onValueChange={(val: any) => setStatusFilter(val)}
           >
-            <SelectTrigger className="w-[125px] text-xs h-9">
-              <SelectValue placeholder="Status" />
+            <SelectTrigger className="w-[130px] text-xs h-9 shrink-0">
+              <Filter className="size-3.5 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="All Status" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all" className="text-xs">All Status</SelectItem>
@@ -233,8 +302,8 @@ export default function WorkflowsPage() {
             value={sortBy}
             onValueChange={(val: any) => setSortBy(val)}
           >
-            <SelectTrigger className="w-[145px] text-xs h-9 gap-1">
-              <ArrowUpDown className="size-3 text-muted-foreground shrink-0" />
+            <SelectTrigger className="w-[145px] text-xs h-9 shrink-0">
+              <ArrowUpDown className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
             <SelectContent>
@@ -243,22 +312,33 @@ export default function WorkflowsPage() {
               <SelectItem value="steps" className="text-xs">Most Steps</SelectItem>
             </SelectContent>
           </Select>
+
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={handleClearFilters}
+              className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Reset
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Content Area */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-            <Card key={i} className="animate-pulse border border-border">
-              <CardContent className="p-5 space-y-3">
-                <div className="h-4 bg-muted rounded w-1/3" />
-                <div className="h-3 bg-muted rounded w-2/3" />
-                <div className="h-8 bg-muted/60 rounded" />
-                <div className="h-3 bg-muted rounded w-1/2 pt-2" />
-              </CardContent>
-            </Card>
-          ))}
+        <div className={`${tableShell} w-full`}>
+          <div className="divide-y divide-border/60">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div key={i} className="flex items-center gap-4 px-4 py-3.5 animate-pulse">
+                <div className="h-4 bg-muted rounded w-1/4" />
+                <div className="h-3 bg-muted rounded w-1/6" />
+                <div className="h-3 bg-muted rounded w-1/6" />
+                <div className="h-3 bg-muted rounded w-1/6" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : processedWorkflows.length === 0 ? (
         <EmptyState
@@ -272,35 +352,177 @@ export default function WorkflowsPage() {
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {pagedWorkflows.map((w) => (
-              <WorkflowCard
-                key={w.id}
-                workflow={w}
-                onRun={(wf) => setWorkflowToRun(wf)}
-                onDelete={(wf) => setWorkflowToDelete(wf)}
-              />
-            ))}
+          <div className={`${tableShell} w-full overflow-x-auto`}>
+            <table className="w-full text-xs text-left">
+              <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
+                <tr>
+                  <th className="px-4 py-3">Workflow</th>
+                  <th className="px-4 py-3">Project</th>
+                  <th className="px-4 py-3">Steps</th>
+                  <th className="px-4 py-3">Version</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Updated</th>
+                  <th className="px-4 py-3 w-10"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {pagedWorkflows.map((w) => {
+                  const steps = stepsCount(w)
+
+                  return (
+                    <tr
+                      key={w.id}
+                      className="hover:bg-muted/20 transition-colors group cursor-pointer"
+                      onClick={() => router.push(`/workflows/${w.id}`)}
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <Zap className="size-3.5 text-primary shrink-0" />
+                          <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                            {w.name}
+                          </span>
+                        </div>
+                        <p className="text-muted-foreground line-clamp-1 max-w-sm">
+                          {w.description || "No description provided"}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-muted-foreground">
+                        <span className="truncate max-w-[160px] inline-block">
+                          {w.projectName || "—"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-foreground">
+                        {steps}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-muted-foreground">
+                        v{w.currentVersion}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          variant={w.enabled ? "success" : "secondary"}
+                          className="gap-1 select-none"
+                        >
+                          {w.enabled ? (
+                            <>
+                              <CheckCircle2 className="size-2.5" />
+                              <span>Active</span>
+                            </>
+                          ) : (
+                            <>
+                              <Pause className="size-2.5" />
+                              <span>Inactive</span>
+                            </>
+                          )}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {formatRelativeTime(w.updatedAt)}
+                      </td>
+                      <td className="px-2 py-3">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <button
+                                type="button"
+                                onClick={(e) => e.stopPropagation()}
+                                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                              >
+                                <MoreHorizontal className="size-4" />
+                              </button>
+                            }
+                          />
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                router.push(`/workflows/${w.id}`)
+                              }}
+                              className="cursor-pointer gap-2 text-xs"
+                            >
+                              <Pencil className="size-3.5" />
+                              <span>Edit Pipeline</span>
+                            </DropdownMenuItem>
+                            {can(Permissions.WORKFLOW_RUN) && (
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setWorkflowToRun(w)
+                                }}
+                                className="cursor-pointer gap-2 text-xs"
+                              >
+                                <Play className="size-3.5 text-primary" />
+                                <span>Run Pipeline</span>
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                router.push(`/workflows/${w.id}?tab=runs`)
+                              }}
+                              className="cursor-pointer gap-2 text-xs"
+                            >
+                              <Activity className="size-3.5" />
+                              <span>Execution History</span>
+                            </DropdownMenuItem>
+                            {can(Permissions.WORKFLOW_UPDATE) && (
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleToggleEnabled(w)
+                                }}
+                                className="cursor-pointer gap-2 text-xs"
+                              >
+                                {w.enabled ? (
+                                  <Pause className="size-3.5" />
+                                ) : (
+                                  <Play className="size-3.5 text-emerald-500" />
+                                )}
+                                <span>{w.enabled ? "Pause" : "Enable"}</span>
+                              </DropdownMenuItem>
+                            )}
+                            {can(Permissions.WORKFLOW_DELETE) && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setWorkflowToDelete(w)
+                                  }}
+                                  className="text-xs text-destructive focus:text-destructive cursor-pointer gap-2"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  <span>Delete</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
 
           {/* Pagination Controls */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>
                 Showing {start + 1}-{Math.min(start + pageSize, processedWorkflows.length)} of {processedWorkflows.length} workflows
               </span>
               <div className="flex items-center gap-1.5 ml-2">
-                <span className="hidden sm:inline font-sans text-xs">per page:</span>
+                <span className="hidden sm:inline">per page</span>
                 <Select
                   value={String(pageSize)}
                   onValueChange={(val) => setPageSize(Number(val))}
                 >
-                  <SelectTrigger className="text-xs h-7 w-[72px] font-mono">
+                  <SelectTrigger className="text-xs h-8 w-20">
                     <SelectValue placeholder={String(pageSize)} />
                   </SelectTrigger>
                   <SelectContent>
                     {pageSizeOptions.map((opt) => (
-                      <SelectItem key={opt} value={String(opt)} className="text-xs font-mono">
+                      <SelectItem key={opt} value={String(opt)} className="text-xs">
                         {opt}
                       </SelectItem>
                     ))}
@@ -317,13 +539,13 @@ export default function WorkflowsPage() {
                   size="sm"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={safePage <= 1}
-                  className="cursor-pointer size-7 p-0"
+                  className="cursor-pointer p-0"
                   aria-label="Previous page"
                 >
                   <ChevronLeft className="size-3.5" />
                 </Button>
-                <span className="text-xs font-mono font-medium text-foreground px-1.5">
-                  Page {safePage} of {totalPages}
+                <span className="text-xs font-semibold text-foreground tabular-nums px-1">
+                  {safePage} / {totalPages}
                 </span>
                 <Button
                   type="button"
@@ -331,7 +553,7 @@ export default function WorkflowsPage() {
                   size="sm"
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={safePage >= totalPages}
-                  className="cursor-pointer size-7 p-0"
+                  className="cursor-pointer p-0"
                   aria-label="Next page"
                 >
                   <ChevronRight className="size-3.5" />

@@ -13,6 +13,14 @@ interface ProjectSettingsPageProps {
   params: Promise<{ projectId: string }>
 }
 
+export async function generateMetadata({ params }: ProjectSettingsPageProps) {
+  const { projectId } = await params
+  const project = await getProjectById(projectId)
+  return {
+    title: project ? `Settings - ${project.name}` : "Settings",
+  }
+}
+
 export default async function ProjectSettingsPage({ params }: ProjectSettingsPageProps) {
   const { projectId } = await params
   const session = await auth()

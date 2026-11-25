@@ -10,6 +10,7 @@ const ACTIVE_STATUSES = new Set(["QUEUED", "STARTING", "RUNNING"])
 interface RunTableWithPollingProps {
   runs: CrawlRun[]
   showProjectColumn?: boolean
+  showSpiderColumn?: boolean
   emptyMessage?: string
   defaultPageSize?: number
   pageSizeOptions?: number[]

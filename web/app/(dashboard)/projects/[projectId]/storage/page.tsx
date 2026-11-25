@@ -12,6 +12,14 @@ interface StoragePageProps {
   params: Promise<{ projectId: string }>
 }
 
+export async function generateMetadata({ params }: StoragePageProps) {
+  const { projectId } = await params
+  const project = await getProjectById(projectId)
+  return {
+    title: project ? `Storage - ${project.name}` : "Storage",
+  }
+}
+
 export default async function ProjectStoragePage({ params }: StoragePageProps) {
   const { projectId } = await params
   const session = await auth()

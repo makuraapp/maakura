@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { LayoutDashboard, Bug, Clock, HardDrive, Settings, Bell } from "lucide-react"
+import { LayoutDashboard, Bug, HardDrive, Settings } from "lucide-react"
 
 interface ProjectTabsProps {
   projectId: string
@@ -12,9 +12,7 @@ interface ProjectTabsProps {
 const TABS = [
   { key: "overview", label: "Overview", href: "", icon: LayoutDashboard },
   { key: "spiders", label: "Spiders", href: "/spiders", icon: Bug },
-  { key: "schedules", label: "Schedules", href: "/schedules", icon: Clock },
   { key: "storage", label: "Storage", href: "/storage", icon: HardDrive },
-  { key: "notifications", label: "Notifications", href: "/notifications", icon: Bell },
   { key: "settings", label: "Settings", href: "/settings", icon: Settings },
 ] as const
 
@@ -30,9 +28,7 @@ export function ProjectTabs({
   const activeTab: TabKey = (() => {
     if (pathname === `/projects/${projectId}`) return "overview"
     if (pathname.startsWith(`/projects/${projectId}/spiders`)) return "spiders"
-    if (pathname.startsWith(`/projects/${projectId}/schedules`)) return "schedules"
     if (pathname.startsWith(`/projects/${projectId}/storage`)) return "storage"
-    if (pathname.startsWith(`/projects/${projectId}/notifications`)) return "notifications"
     if (pathname.startsWith(`/projects/${projectId}/settings`)) return "settings"
     return "overview"
   })()

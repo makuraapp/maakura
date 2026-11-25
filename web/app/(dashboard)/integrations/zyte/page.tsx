@@ -8,7 +8,7 @@ import { ZyteIntegrationView } from "@/features/integrations/components/zyte-int
 import { db } from "@/lib/prisma"
 
 export const metadata = {
-  title: "Zyte Scrapy Cloud Integration - Maakura",
+  title: "Zyte Scrapy Cloud Integration",
 }
 
 export const dynamic = "force-dynamic"

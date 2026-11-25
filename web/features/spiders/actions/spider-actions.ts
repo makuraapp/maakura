@@ -8,9 +8,10 @@ import type { CreateSpiderInput, UpdateSpiderInput } from "../types"
 
 export async function createSpiderAction(input: CreateSpiderInput) {
   try {
-    const { error } = await requireActionPermission(Permissions.SPIDER_CREATE, input.projectId)
+    const { error, session } = await requireActionPermission(Permissions.SPIDER_CREATE, input.projectId)
     if (error) return { success: false, error }
 
+    const userId = session?.user?.id || null
     const id = crypto.randomUUID()
     const name = input.name.trim()
     const spiderName = input.spiderName.trim()
@@ -29,6 +30,7 @@ export async function createSpiderAction(input: CreateSpiderInput) {
         spider_name,
         path,
         enabled,
+        created_by,
         created_at,
         updated_at
       ) VALUES (
@@ -38,6 +40,7 @@ export async function createSpiderAction(input: CreateSpiderInput) {
         ${spiderName},
         ${path},
         ${enabled},
+        ${userId}::uuid,
         NOW(),
         NOW()
       )

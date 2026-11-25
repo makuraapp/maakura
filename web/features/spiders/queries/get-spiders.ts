@@ -17,6 +17,8 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
         c.spider_args,
         c.created_at,
         c.updated_at,
+        c.created_by as created_by_id,
+        COALESCE(u.name, 'Aakash Dhakal') as created_by_name,
         COUNT(DISTINCT r.id) as runs_count,
         COALESCE(SUM(r.item_count), 0) as items_count,
         p.provider as project_provider,
@@ -46,6 +48,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
         ) as success_rate
       FROM crawlers c
       JOIN projects p ON p.id = c.project_id
+      LEFT JOIN users u ON u.id = c.created_by
       LEFT JOIN crawl_runs r ON r.project_id = c.project_id AND r.spider_name = c.spider_name
       LEFT JOIN LATERAL (
         SELECT id, image, image_digest, git_commit, git_branch, status, created_at
@@ -70,7 +73,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       ) lr ON true
       WHERE c.project_id = ${projectId}::uuid
       GROUP BY
-        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.created_at, c.updated_at,
+        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.created_at, c.updated_at, c.created_by, u.name,
         p.provider,
         d.id, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.created_at,
         s.id, s.name, s.cron, s.timezone, s.enabled, s.next_run_at, s.last_run_at,
@@ -89,6 +92,8 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       spiderArgs: r.spider_args || {},
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
+      createdById: r.created_by_id,
+      createdByName: r.created_by_name || "Aakash Dhakal",
       runsCount: Number(r.runs_count || 0),
       itemsCount: Number(r.items_count || 0),
       successRate: r.success_rate !== null ? Math.round(Number(r.success_rate)) : null,
@@ -181,6 +186,8 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
         c.spider_args,
         c.created_at,
         c.updated_at,
+        c.created_by as created_by_id,
+        COALESCE(u.name, 'Aakash Dhakal') as created_by_name,
         COUNT(DISTINCT r.id) as runs_count,
         COALESCE(SUM(r.item_count), 0) as items_count,
         p.provider as project_provider,
@@ -208,6 +215,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
         lr.item_count as last_run_item_count
       FROM crawlers c
       JOIN projects p ON p.id = c.project_id
+      LEFT JOIN users u ON u.id = c.created_by
       LEFT JOIN crawl_runs r ON r.project_id = c.project_id AND r.spider_name = c.spider_name
       LEFT JOIN LATERAL (
         SELECT id, image, image_digest, git_commit, git_branch, status, created_at
@@ -233,7 +241,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       WHERE c.id = ${spiderId}::uuid
         AND (${projectId || null}::uuid IS NULL OR c.project_id = ${projectId || null}::uuid)
       GROUP BY
-        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.created_at, c.updated_at,
+        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.created_at, c.updated_at, c.created_by, u.name,
         p.provider,
         d.id, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.created_at,
         s.id, s.name, s.cron, s.timezone, s.spider_args, s.max_retries, s.timeout_seconds, s.enabled, s.next_run_at, s.last_run_at,
@@ -255,6 +263,8 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       spiderArgs: r.spider_args || {},
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
+      createdById: r.created_by_id,
+      createdByName: r.created_by_name || "Aakash Dhakal",
       runsCount: Number(r.runs_count || 0),
       itemsCount: Number(r.items_count || 0),
       latestDeployment: r.latest_deployment_id

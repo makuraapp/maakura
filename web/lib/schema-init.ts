@@ -330,7 +330,10 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         ADD COLUMN IF NOT EXISTS repository_owner VARCHAR(255),
         ADD COLUMN IF NOT EXISTS repository_name VARCHAR(255),
         ADD COLUMN IF NOT EXISTS provider VARCHAR(64) NOT NULL DEFAULT 'github',
-        ADD COLUMN IF NOT EXISTS zyte_project_id VARCHAR(128);
+        ADD COLUMN IF NOT EXISTS zyte_project_id VARCHAR(128),
+        ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(id) ON DELETE SET NULL;
+
+        UPDATE projects SET created_by = (SELECT id FROM users ORDER BY created_at ASC LIMIT 1) WHERE created_by IS NULL;
       `)
 
       // Ensure all columns exist on deployments
@@ -368,6 +371,8 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
       // Ensure crawlers table columns
       await client.query(`
         ALTER TABLE crawlers ALTER COLUMN path TYPE VARCHAR(1024);
+        ALTER TABLE crawlers ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(id) ON DELETE SET NULL;
+        UPDATE crawlers SET created_by = (SELECT id FROM users ORDER BY created_at ASC LIMIT 1) WHERE created_by IS NULL;
       `)
 
       // Ensure project_notifications table columns

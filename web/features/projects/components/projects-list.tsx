@@ -1,7 +1,21 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Search, X, ChevronLeft, ChevronRight, FolderGit2, ArrowUpDown, Filter } from "lucide-react"
+import { useRouter } from "next/navigation"
+import {
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  FolderGit2,
+  ArrowUpDown,
+  Filter,
+  Cloud,
+  Check,
+  CircleStop,
+  Loader2,
+  Clock,
+} from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,8 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/shared/empty-state"
-import { ProjectCard } from "./project-card"
+import { RelativeTime } from "@/components/shared/relative-time"
+import { tableShell } from "@/lib/ui-classes"
 import type { ProjectWithCounts } from "../types"
 
 interface ProjectsListProps {
@@ -20,9 +36,10 @@ interface ProjectsListProps {
   defaultPageSize?: number
 }
 
-const PAGE_SIZE_OPTIONS = [9, 18, 27, 45]
+const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
-export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProps) {
+export function ProjectsList({ projects, defaultPageSize = 10 }: ProjectsListProps) {
+  const router = useRouter()
   const [search, setSearch] = useState("")
   const [providerFilter, setProviderFilter] = useState("ALL")
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name" | "runs" | "spiders">("newest")
@@ -120,32 +137,33 @@ export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProp
     <div className="space-y-4">
       {/* Search & Filter Toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="flex flex-1 items-center gap-2">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              type="search"
-              placeholder="Search projects by name, description, repo..."
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="pl-8 pr-8 h-8 text-xs bg-background border-border placeholder:text-muted-foreground"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange("")}
-                className="absolute right-2 top-2 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
-                title="Clear search"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
+        {/* Search Input on the Left */}
+        <div className="relative flex-1 max-w-sm sm:max-w-md">
+          <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
+          <Input
+            type="search"
+            placeholder="Search projects by name, description, repo..."
+            value={search}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:text-muted-foreground font-mono"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              className="absolute right-2 top-2.5 text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer"
+              title="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
 
+        {/* Dropdown Filters & Actions on the Right */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
           {/* Provider Filter Select */}
           <Select value={providerFilter} onValueChange={handleProviderChange}>
-            <SelectTrigger className="h-8 text-xs w-[160px] shrink-0">
+            <SelectTrigger className="h-9 text-xs w-[160px] shrink-0">
               <Filter className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Provider" />
             </SelectTrigger>
@@ -155,12 +173,10 @@ export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProp
               <SelectItem value="zyte" className="text-xs">Zyte Cloud</SelectItem>
             </SelectContent>
           </Select>
-        </div>
 
-        {/* Sort Select */}
-        <div className="flex items-center gap-2 shrink-0">
+          {/* Sort Select */}
           <Select value={sortBy} onValueChange={handleSortChange}>
-            <SelectTrigger className="h-8 text-xs w-[160px] shrink-0">
+            <SelectTrigger className="h-9 text-xs w-[160px] shrink-0">
               <ArrowUpDown className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
@@ -178,7 +194,7 @@ export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProp
               variant="ghost"
               size="xs"
               onClick={handleClearFilters}
-              className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
             >
               Reset
             </Button>
@@ -204,29 +220,112 @@ export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProp
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {pagedProjects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
+        <div className={`${tableShell} w-full overflow-x-auto`}>
+          <table className="w-full text-xs text-left">
+            <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
+              <tr>
+                <th className="px-4 py-3">Project</th>
+                <th className="px-4 py-3">Repository</th>
+                <th className="px-4 py-3">Created By</th>
+                <th className="px-4 py-3">Spiders</th>
+                <th className="px-4 py-3">Deployments</th>
+                <th className="px-4 py-3">Runs</th>
+                <th className="px-4 py-3">Last Run</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {pagedProjects.map((project) => (
+                <tr
+                  key={project.id}
+                  className="hover:bg-muted/20 transition-colors group cursor-pointer"
+                  onClick={() => router.push(`/projects/${project.id}`)}
+                >
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                        {project.name}
+                      </span>
+                      {project.provider === "zyte" && (
+                        <Badge variant="success" className="text-[10px] gap-1 px-1.5 py-0">
+                          <Cloud className="size-2.5" />
+                          Zyte
+                        </Badge>
+                      )}
+                      {project.activeRunsCount > 0 && (
+                        <Badge variant="info" className="text-[10px] px-1.5 py-0">
+                          {project.activeRunsCount} active
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground line-clamp-1 max-w-sm">
+                      {project.description || "No description provided"}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-muted-foreground">
+                    <span
+                      className="truncate max-w-[180px] inline-block"
+                      title={project.githubRepositoryFullName || project.repositoryUrl || undefined}
+                    >
+                      {project.githubRepositoryFullName || project.repositoryName || "—"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    <span>{project.createdByName || "Aakash Dhakal"}</span>
+                  </td>
+                  <td className="px-4 py-3 font-mono font-bold text-foreground">
+                    {project.crawlersCount ?? 0}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-muted-foreground">
+                    {project.deploymentsCount}
+                  </td>
+                  <td className="px-4 py-3 font-mono font-bold text-foreground">
+                    {project.runsCount}
+                  </td>
+                  <td className="px-4 py-3">
+                    {project.lastRunAt ? (
+                      <div className="flex items-center gap-1.5">
+                        {project.lastRunStatus === "SUCCEEDED" ? (
+                          <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5] shrink-0" />
+                        ) : project.lastRunStatus === "FAILED" ? (
+                          <X className="size-3.5 text-rose-600 dark:text-rose-400 stroke-[2.5] shrink-0" />
+                        ) : project.lastRunStatus === "CANCELLED" ? (
+                          <CircleStop className="size-3.5 text-muted-foreground stroke-[2] shrink-0" />
+                        ) : project.lastRunStatus === "RUNNING" ? (
+                          <Loader2 className="size-3.5 animate-spin text-amber-500 shrink-0" />
+                        ) : (
+                          <Clock className="size-3.5 text-muted-foreground shrink-0" />
+                        )}
+                        <span className="text-muted-foreground">
+                          <RelativeTime date={project.lastRunAt} />
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground italic">No runs yet</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
       {/* Pagination Controls */}
       {sorted.length > 0 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>
               Showing {start + 1}-{Math.min(start + pageSize, sorted.length)} of {sorted.length} projects
             </span>
             <div className="flex items-center gap-1.5 ml-2">
-              <span className="hidden sm:inline font-sans text-xs">per page:</span>
+              <span className="hidden sm:inline">per page</span>
               <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-                <SelectTrigger className="text-xs h-7 w-[76px] font-mono">
+                <SelectTrigger className="text-xs h-8 w-20">
                   <SelectValue placeholder={String(pageSize)} />
                 </SelectTrigger>
                 <SelectContent>
                   {PAGE_SIZE_OPTIONS.map((opt) => (
-                    <SelectItem key={opt} value={String(opt)} className="text-xs font-mono">
+                    <SelectItem key={opt} value={String(opt)} className="text-xs">
                       {opt}
                     </SelectItem>
                   ))}
@@ -243,13 +342,13 @@ export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProp
                 size="icon-xs"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
-                className="cursor-pointer size-7"
+                className="cursor-pointer"
                 aria-label="Previous page"
               >
                 <ChevronLeft className="size-3.5" />
               </Button>
-              <span className="text-xs font-mono font-medium text-foreground px-1.5">
-                Page {safePage} of {totalPages}
+              <span className="text-xs font-semibold text-foreground tabular-nums px-1">
+                {safePage} / {totalPages}
               </span>
               <Button
                 type="button"
@@ -257,7 +356,7 @@ export function ProjectsList({ projects, defaultPageSize = 9 }: ProjectsListProp
                 size="icon-xs"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
-                className="cursor-pointer size-7"
+                className="cursor-pointer"
                 aria-label="Next page"
               >
                 <ChevronRight className="size-3.5" />

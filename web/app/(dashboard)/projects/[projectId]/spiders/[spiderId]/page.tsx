@@ -28,8 +28,11 @@ import { getStoragesByProject } from "@/features/storage/queries/get-storages"
 import { getSchedulesBySpider } from "@/features/schedules/queries/get-schedules"
 import { SpiderHeader } from "@/features/spiders/components/spider-header"
 import { SpiderSettingsView } from "@/features/spiders/components/spider-settings-view"
+import { SpiderNotificationsView } from "@/features/spiders/components/spider-notifications-view"
 import { SpiderTabs } from "@/features/spiders/components/spider-tabs"
 import { QaPage } from "@/features/qa/components/qa-page"
+import { SchedulesView } from "@/features/schedules/components/schedules-view"
+import { ZyteSchedulesView } from "@/features/schedules/components/zyte-schedules-view"
 import { RunSpiderDialog } from "@/features/runs/components/run-spider-dialog"
 import { RunTableWithPolling } from "@/features/runs/components/run-table-with-polling"
 import { DeploymentTable } from "@/features/deployments/components/deployment-table"
@@ -47,6 +50,17 @@ export const dynamic = "force-dynamic"
 interface SpiderDetailPageProps {
   params: Promise<{ projectId: string; spiderId: string }>
   searchParams?: Promise<{ tab?: string }>
+}
+
+export async function generateMetadata({ params }: SpiderDetailPageProps) {
+  const { projectId, spiderId } = await params
+  const [project, spider] = await Promise.all([
+    getProjectById(projectId),
+    getSpiderById(spiderId),
+  ])
+  return {
+    title: spider ? `${spider.name} - ${project?.name || "Project"}` : "Spider Details",
+  }
 }
 
 export default async function SpiderDetailPage({ params, searchParams }: SpiderDetailPageProps) {
@@ -85,14 +99,14 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
   }
 
   const [{ runs }, allDeployments, spiderSchedules] = await Promise.all([
-    getRuns({ projectId, spiderName: spider.spiderName, limit: 15 }),
+    getRuns({ projectId, spiderName: spider.spiderName, limit: 100 }),
     getDeployments(projectId),
     getSchedulesBySpider(projectId, spider.spiderName),
   ])
 
-  // Filter deployments for this spider or project-wide
+  // Filter deployments strictly for this spider
   const spiderDeployments = allDeployments.filter(
-    (d) => d.crawlerId === spider.id || d.spiderName === spider.spiderName || !d.crawlerId
+    (d) => d.crawlerId === spider.id || d.spiderName === spider.spiderName
   )
 
   const activeDeployment = spider.latestDeployment
@@ -172,6 +186,7 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
         defaultTab={tab}
         runsCount={runs.length}
         deploymentsCount={spiderDeployments.length}
+        schedulesCount={spiderSchedules.length}
         overviewContent={
           <>
             {/* Latest build status / error alert */}
@@ -243,7 +258,7 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
                   href={`/projects/${projectId}/spiders/${spider.id}?tab=runs`}
                   className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
                 >
-                  <span>All Runs</span>
+                  <span>All Executions</span>
                   <ArrowRight className="size-3" />
                 </Link>
               </div>
@@ -251,6 +266,7 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
               <RunTableWithPolling
                 runs={runs.slice(0, 5)}
                 showProjectColumn={false}
+                showSpiderColumn={false}
                 hideFilters
                 disablePagination
                 emptyMessage={`No runs executed yet for ${spider.name}.`}
@@ -296,11 +312,34 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
             <RunTableWithPolling
               runs={runs}
               showProjectColumn={false}
+              showSpiderColumn={false}
               defaultPageSize={10}
               pageSizeOptions={[10, 20, 50]}
               emptyMessage={`No runs found for ${spider.name}.`}
             />
           </>
+        }
+        schedulesContent={
+          isZyte ? (
+            <ZyteSchedulesView
+              projectId={projectId}
+              zyteProjectId={project.zyteProjectId!}
+              crawlers={[{ spiderName: spider.spiderName, name: spider.name }]}
+            />
+          ) : (
+            <SchedulesView
+              projectId={projectId}
+              schedules={spiderSchedules}
+              crawlers={[{ spiderName: spider.spiderName, name: spider.name }]}
+              spiderName={spider.spiderName}
+            />
+          )
+        }
+        notificationsContent={
+          <SpiderNotificationsView
+            projectId={projectId}
+            spider={spider}
+          />
         }
         deploymentsContent={
           <>

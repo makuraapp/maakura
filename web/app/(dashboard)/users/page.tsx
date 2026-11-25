@@ -10,7 +10,7 @@ import { Permissions } from "@/lib/rbac/permissions"
 export const dynamic = "force-dynamic"
 
 export const metadata = {
-  title: "Users & Teams - Maakura",
+  title: "Users & Teams",
 }
 
 export default async function UsersPage() {

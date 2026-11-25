@@ -38,6 +38,7 @@ import { WorkflowCanvas } from "@/features/workflows/components/workflow-canvas"
 import { StepInspector } from "@/features/workflows/components/step-inspector"
 import { RunWorkflowDialog } from "@/features/workflows/components/run-workflow-dialog"
 import { DeleteWorkflowDialog } from "@/features/workflows/components/delete-workflow-dialog"
+import { useBreadcrumbs } from "@/components/layout/breadcrumb-context"
 import type {
   Workflow as WorkflowType,
   SpiderStepDef,
@@ -89,6 +90,7 @@ export default function WorkflowDetailPage() {
   // Platform projects
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([])
   const [tab, setTab] = useState(searchParams.get("tab") || "editor")
+  const { setTitle } = useBreadcrumbs()
 
   // Load workflow & projects
   useEffect(() => {
@@ -96,6 +98,8 @@ export default function WorkflowDetailPage() {
       const res = await getWorkflowAction(id)
       if (res.success && res.data) {
         setWorkflow(res.data)
+        document.title = `${res.data.name} - Workflows - Maakura`
+        setTitle(id, res.data.name)
         const initialSteps = normalizeWorkflowSteps(res.data.definition)
         const loadedSteps =
           initialSteps.length > 0

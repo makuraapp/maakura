@@ -8,10 +8,8 @@ import {
   Calendar,
   Loader2,
   ShieldAlert,
-  Plus,
-  Edit2,
-  Play,
   Sliders,
+  Plus,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -21,13 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { updateSpiderAction, deleteSpiderAction, toggleSpiderAction } from "../actions/spider-actions"
-import {
-  toggleScheduleAction,
-  deleteScheduleAction,
-  runScheduleNowAction,
-} from "@/features/schedules/actions/schedule-actions"
-import { ScheduleDialog } from "@/features/schedules/components/schedule-dialog"
-import { formatDate, cn } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import type { Spider } from "../types"
 import type { CrawlSchedule } from "@/features/schedules/types"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
@@ -41,21 +33,11 @@ interface SpiderSettingsViewProps {
 export function SpiderSettingsView({
   spider,
   projectId,
-  schedules: initialSchedules,
 }: SpiderSettingsViewProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false)
-  const [scheduleToEdit, setScheduleToEdit] = useState<CrawlSchedule | null>(null)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
-  const [runningScheduleId, setRunningScheduleId] = useState<string | null>(null)
-
-  const [schedules, setSchedules] = useState<CrawlSchedule[]>(() => {
-    if (initialSchedules && initialSchedules.length > 0) return initialSchedules
-    if (spider.schedule) return [spider.schedule]
-    return []
-  })
 
   const [name, setName] = useState(spider.name)
   const [spiderName, setSpiderName] = useState(spider.spiderName)
@@ -126,55 +108,6 @@ export function SpiderSettingsView({
       }
     } catch {
       toast.error("Failed to toggle spider")
-    }
-  }
-
-  const handleToggleSchedule = async (schedule: CrawlSchedule) => {
-    try {
-      const res = await toggleScheduleAction(schedule.id, !schedule.enabled, projectId)
-      if (res.success) {
-        setSchedules((prev) =>
-          prev.map((s) => (s.id === schedule.id ? { ...s, enabled: !s.enabled } : s))
-        )
-        toast.success(schedule.enabled ? "Schedule paused" : "Schedule enabled")
-        router.refresh()
-      } else {
-        toast.error(res.error || "Failed to toggle schedule")
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Error toggling schedule")
-    }
-  }
-
-  const handleDeleteSchedule = async (scheduleId: string) => {
-    try {
-      const res = await deleteScheduleAction(scheduleId, projectId)
-      if (res.success) {
-        setSchedules((prev) => prev.filter((s) => s.id !== scheduleId))
-        toast.success("Schedule deleted")
-        router.refresh()
-      } else {
-        toast.error(res.error || "Failed to delete schedule")
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to delete schedule")
-    }
-  }
-
-  const handleRunScheduleNow = async (schedule: CrawlSchedule) => {
-    setRunningScheduleId(schedule.id)
-    try {
-      const res = await runScheduleNowAction(schedule.id, projectId)
-      if (res.success) {
-        toast.success(`Run dispatched for "${schedule.spiderName}"`)
-        router.refresh()
-      } else {
-        toast.error(res.error || "Failed to trigger schedule execution")
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to run schedule")
-    } finally {
-      setRunningScheduleId(null)
     }
   }
 
@@ -392,142 +325,29 @@ export function SpiderSettingsView({
         </div>
       </form>
 
-      {/* Multiple Schedules Configuration Card */}
-      <div className="p-6 rounded-sm border border-border bg-card space-y-4 shadow-xs">
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Calendar className="size-4 text-primary shrink-0" />
-              <h2 className="text-base font-bold text-foreground">
-                Crawl Schedules ({schedules.length})
-              </h2>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Configure and automate recurring or single-run executions for this spider.
-            </p>
+      {/* Schedules Quick Reference */}
+      <div className="p-5 rounded-sm border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Calendar className="size-4 text-primary shrink-0" />
+            <h2 className="text-sm font-semibold text-foreground">
+              Crawl Schedules
+            </h2>
           </div>
-
-          <Button
-            size="sm"
-            onClick={() => {
-              setScheduleToEdit(null)
-              setScheduleDialogOpen(true)
-            }}
-            className="gap-1.5 cursor-pointer text-xs font-semibold"
-          >
-            <Plus className="size-3.5" />
-            <span>Add Schedule</span>
-          </Button>
+          <p className="text-xs text-muted-foreground">
+            Schedules and automated recurring executions for this spider are managed in the dedicated Schedules tab.
+          </p>
         </div>
-
-        {schedules.length === 0 ? (
-          <div className="py-6 text-center text-xs text-muted-foreground space-y-2">
-            <p>No automated schedules configured for this spider yet.</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setScheduleToEdit(null)
-                setScheduleDialogOpen(true)
-              }}
-              className="gap-1.5 cursor-pointer text-xs"
-            >
-              <Plus className="size-3.5" />
-              <span>Create First Schedule</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {schedules.map((sch) => (
-              <div
-                key={sch.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-md border border-border bg-muted/20 hover:border-border transition-colors"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-xs text-foreground">
-                      {sch.name || `${spider.spiderName} Schedule`}
-                    </span>
-                    <Badge variant="outline" className="font-mono text-xs bg-card px-1.5 py-0">
-                      {sch.cron}
-                    </Badge>
-                  </div>
-                  <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap font-mono">
-                    <span>TZ: {sch.timezone}</span>
-                    <span>·</span>
-                    <span>Next: {formatDate(sch.nextRunAt)}</span>
-                  </div>
-                </div>
-
-                {/* Right side: Status Switch and Actions */}
-                <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                  <div className="flex items-center gap-1.5">
-                    <Badge
-                      variant={sch.enabled ? "success" : "muted"}
-                      className="text-xs px-1.5 py-0"
-                    >
-                      {sch.enabled ? "Active" : "Paused"}
-                    </Badge>
-                    <Switch
-                      checked={sch.enabled}
-                      onCheckedChange={() => handleToggleSchedule(sch)}
-                      className="scale-75 cursor-pointer"
-                      aria-label="Toggle schedule status"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      onClick={() => handleRunScheduleNow(sch)}
-                      disabled={runningScheduleId === sch.id}
-                      className="gap-1 text-xs cursor-pointer h-7"
-                      title="Run Now"
-                    >
-                      {runningScheduleId === sch.id ? (
-                        <Loader2 className="size-3 animate-spin" />
-                      ) : (
-                        <Play className="size-3 fill-current" />
-                      )}
-                      <span>Run</span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => {
-                        setScheduleToEdit(sch)
-                        setScheduleDialogOpen(true)
-                      }}
-                      className="h-7 w-7 p-0 cursor-pointer"
-                      title="Edit Schedule"
-                    >
-                      <Edit2 className="size-3.5 text-muted-foreground hover:text-foreground" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => handleDeleteSchedule(sch.id)}
-                      className="h-7 w-7 p-0 cursor-pointer text-destructive hover:bg-destructive/10"
-                      title="Delete Schedule"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <ScheduleDialog
-          open={scheduleDialogOpen}
-          onOpenChange={setScheduleDialogOpen}
-          projectId={projectId}
-          spiderName={spider.spiderName}
-          scheduleToEdit={scheduleToEdit}
-          onSuccess={() => router.refresh()}
-        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => router.push(`/projects/${projectId}/spiders/${spider.id}?tab=schedules`)}
+          className="shrink-0 gap-1.5 cursor-pointer text-xs"
+        >
+          <Calendar className="size-3.5" />
+          <span>Go to Schedules</span>
+        </Button>
       </div>
 
       {/* Danger Zone */}

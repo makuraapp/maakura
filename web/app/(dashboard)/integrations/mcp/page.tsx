@@ -8,7 +8,7 @@ import { MCP_TOOLS } from "@/lib/mcp/mcp-tools"
 import { McpIntegrationView } from "@/features/mcp/components/mcp-integration-view"
 
 export const metadata = {
-  title: "Model Context Protocol (MCP) - Maakura",
+  title: "Model Context Protocol (MCP)",
 }
 
 export const dynamic = "force-dynamic"

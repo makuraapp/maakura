@@ -19,6 +19,11 @@ const ROUTE_LABELS: Record<string, string> = {
   integrations: "Integrations",
   github: "GitHub",
   zyte: "Zyte Cloud",
+  workflows: "Workflows",
+  mcp: "AI Agents (MCP)",
+  email: "Email (SMTP)",
+  telegram: "Telegram",
+  notifications: "Notifications",
 }
 
 interface CrumbItem {
@@ -101,7 +106,21 @@ export function Breadcrumbs() {
             if (res.ok) {
               const json = await res.json()
               const d = json.data || json
-              const label = d.version ? `v-${d.version}` : d.crawlerName || d.spiderName || "Deployment"
+              let label = d.crawlerName || d.spiderName || "Deployment"
+              if (d.version) {
+                const vStr = String(d.version)
+                label = vStr.startsWith("v") || vStr.startsWith("V") ? vStr : `v${vStr}`
+              }
+              globalTitleCache[seg] = label
+              setTitle(seg, label)
+              setFetchedTitles((p) => ({ ...p, [seg]: label }))
+            }
+          } else if (prevSeg === "workflows") {
+            const res = await fetch(`/api/workflows/${seg}`)
+            if (res.ok) {
+              const json = await res.json()
+              const w = json.data || json
+              const label = w.name || "Workflow"
               globalTitleCache[seg] = label
               setTitle(seg, label)
               setFetchedTitles((p) => ({ ...p, [seg]: label }))
@@ -221,6 +240,7 @@ export function Breadcrumbs() {
         // Use human-friendly placeholder instead of raw UID to avoid ugly flashing
         if (prevSeg === "projects") displayLabel = "Project"
         else if (prevSeg === "deployments") displayLabel = "Deployment"
+        else if (prevSeg === "workflows") displayLabel = "Workflow"
         else if (prevSeg === "runs") displayLabel = "Run"
         else if (prevSeg === "spiders") displayLabel = "Spider"
         else if (prevSeg === "schedules") displayLabel = "Schedule"

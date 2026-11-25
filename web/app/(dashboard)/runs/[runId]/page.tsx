@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { auth } from "@/auth"
 import { db } from "@/lib/prisma"
+import { truncateId } from "@/lib/utils"
 import { getRunById } from "@/features/runs/queries/get-runs"
 import { RunDetailsView } from "@/features/runs/components/run-details-view"
 
@@ -8,6 +9,15 @@ export const dynamic = "force-dynamic"
 
 interface RunDetailsPageProps {
   params: Promise<{ runId: string }>
+}
+
+export async function generateMetadata({ params }: RunDetailsPageProps) {
+  const { runId } = await params
+  const run = await getRunById(runId)
+  if (!run) return { title: "Run Details" }
+  return {
+    title: `Run #${truncateId(run.id, 6)} (${run.spiderName})`,
+  }
 }
 
 export default async function RunDetailsPage({ params }: RunDetailsPageProps) {

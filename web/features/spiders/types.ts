@@ -20,6 +20,8 @@ export interface Spider {
   itemsCount?: number
   lastRun?: CrawlRun | null
   successRate?: number | null
+  createdById?: string | null
+  createdByName?: string | null
 }
 
 export interface CreateSpiderInput {

@@ -3,14 +3,10 @@ import { Bug } from "lucide-react"
 
 import { getProjectById } from "@/features/projects/queries/get-projects"
 import { getSpidersByProject } from "@/features/spiders/queries/get-spiders"
-import { getDeploymentsByProject } from "@/features/deployments/queries/get-deployments"
-import { getStoragesByProject } from "@/features/storage/queries/get-storages"
-import { getSchedulesByProject } from "@/features/schedules/queries/get-schedules"
 import { ProjectHeader } from "@/features/projects/components/project-header"
 import { ProjectTabs } from "@/features/projects/components/project-tabs"
 import { SpidersList } from "@/features/spiders/components/spiders-list"
 import { CreateSpiderDialog } from "@/features/spiders/components/create-spider-dialog"
-import { RunSpiderDialog } from "@/features/runs/components/run-spider-dialog"
 
 export const dynamic = "force-dynamic"
 
@@ -18,15 +14,20 @@ interface SpidersListPageProps {
   params: Promise<{ projectId: string }>
 }
 
+export async function generateMetadata({ params }: SpidersListPageProps) {
+  const { projectId } = await params
+  const project = await getProjectById(projectId)
+  return {
+    title: project ? `Spiders - ${project.name}` : "Spiders",
+  }
+}
+
 export default async function SpidersListPage({ params }: SpidersListPageProps) {
   const { projectId } = await params
 
-  const [project, spiders, deployments, storages, schedules] = await Promise.all([
+  const [project, spiders] = await Promise.all([
     getProjectById(projectId),
     getSpidersByProject(projectId),
-    getDeploymentsByProject(projectId),
-    getStoragesByProject(projectId),
-    getSchedulesByProject(projectId),
   ])
 
   if (!project) {
@@ -43,13 +44,7 @@ export default async function SpidersListPage({ params }: SpidersListPageProps) 
               projectId={projectId}
               githubRepositoryId={project.githubRepositoryId}
               branch={project.branch}
-              triggerVariant="outline"
-            />
-            <RunSpiderDialog
-              projectId={projectId}
-              deployments={deployments}
-              crawlers={spiders}
-              storages={storages}
+              triggerVariant="default"
             />
           </div>
         }

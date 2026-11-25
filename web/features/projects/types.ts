@@ -25,6 +25,9 @@ export interface ProjectWithCounts extends Project {
   runsCount: number
   activeRunsCount: number
   lastRunAt: string | null
+  lastRunStatus?: string | null
+  createdById?: string | null
+  createdByName?: string | null
 }
 
 export interface CreateProjectInput {

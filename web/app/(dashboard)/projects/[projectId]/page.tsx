@@ -5,12 +5,10 @@ import { getDefaultWorkspace, getWorkspaceMember, getProjectMember, getEffective
 import { Permissions } from "@/lib/rbac/permissions"
 import { getProjectById } from "@/features/projects/queries/get-projects"
 import { getSpidersByProject } from "@/features/spiders/queries/get-spiders"
-import { getDeploymentsByProject } from "@/features/deployments/queries/get-deployments"
 import { getStoragesByProject } from "@/features/storage/queries/get-storages"
 import { ProjectHeader } from "@/features/projects/components/project-header"
 import { ProjectTabs } from "@/features/projects/components/project-tabs"
 import { CreateSpiderDialog } from "@/features/spiders/components/create-spider-dialog"
-import { RunSpiderDialog } from "@/features/runs/components/run-spider-dialog"
 import { SpidersList } from "@/features/spiders/components/spiders-list"
 import { StatTile } from "@/components/shared/stat-tile"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -22,6 +20,14 @@ export const dynamic = "force-dynamic"
 
 interface ProjectOverviewPageProps {
   params: Promise<{ projectId: string }>
+}
+
+export async function generateMetadata({ params }: ProjectOverviewPageProps) {
+  const { projectId } = await params
+  const project = await getProjectById(projectId)
+  return {
+    title: project ? project.name : "Project Overview",
+  }
 }
 
 export default async function ProjectOverviewPage({ params }: ProjectOverviewPageProps) {
@@ -47,10 +53,9 @@ export default async function ProjectOverviewPage({ params }: ProjectOverviewPag
 
   if (!hasPermission(permissions, Permissions.PROJECT_VIEW)) redirect("/")
 
-  const [project, spiders, deployments, storages] = await Promise.all([
+  const [project, spiders, storages] = await Promise.all([
     getProjectById(projectId),
     getSpidersByProject(projectId),
-    getDeploymentsByProject(projectId),
     getStoragesByProject(projectId),
   ])
 
@@ -68,16 +73,7 @@ export default async function ProjectOverviewPage({ params }: ProjectOverviewPag
         project={project}
         actionSlot={
           <div className="flex items-center gap-2">
-            <CreateSpiderDialog projectId={projectId} triggerVariant="outline" />
-            {spiders.length > 0 && (
-              <RunSpiderDialog
-                projectId={projectId}
-                crawlers={spiders}
-                deployments={deployments}
-                storages={storages}
-                triggerLabel="Run Spider"
-              />
-            )}
+            <CreateSpiderDialog projectId={projectId} triggerVariant="default" />
           </div>
         }
         backHref="/projects"

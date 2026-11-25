@@ -6,7 +6,7 @@ import { SettingsService } from "@/lib/settings"
 import { GitHubIntegrationView } from "@/features/integrations/components/github-integration-view"
 
 export const metadata = {
-  title: "GitHub App Integration - Maakura",
+  title: "GitHub App Integration",
 }
 
 export const dynamic = "force-dynamic"

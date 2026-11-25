@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { History, Layers, Settings, LayoutDashboard, ShieldCheck } from "lucide-react"
+import { History, Layers, Settings, LayoutDashboard, ShieldCheck, Clock, Bell } from "lucide-react"
 import type { ReactNode } from "react"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
@@ -11,8 +11,11 @@ interface SpiderTabsProps {
   defaultTab: string
   runsCount: number
   deploymentsCount: number
+  schedulesCount?: number
   overviewContent: ReactNode
   runsContent: ReactNode
+  schedulesContent?: ReactNode
+  notificationsContent?: ReactNode
   deploymentsContent: ReactNode
   settingsContent: ReactNode
   qaContent: ReactNode
@@ -20,7 +23,9 @@ interface SpiderTabsProps {
 
 const TAB_CONFIGS = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
-  { key: "runs", label: "Runs", icon: History, countKey: "runsCount" as const },
+  { key: "runs", label: "Executions", icon: History, countKey: "runsCount" as const },
+  { key: "schedules", label: "Schedules", icon: Clock, countKey: "schedulesCount" as const },
+  { key: "notifications", label: "Notifications", icon: Bell },
   { key: "deployments", label: "Versions", icon: Layers, countKey: "deploymentsCount" as const },
   { key: "qa", label: "QA", icon: ShieldCheck },
   { key: "settings", label: "Settings", icon: Settings },
@@ -34,8 +39,11 @@ export function SpiderTabs({
   defaultTab,
   runsCount,
   deploymentsCount,
+  schedulesCount,
   overviewContent,
   runsContent,
+  schedulesContent,
+  notificationsContent,
   deploymentsContent,
   settingsContent,
   qaContent,
@@ -63,6 +71,7 @@ export function SpiderTabs({
 
   const getCount = (key: TabKey) => {
     if (key === "runs") return runsCount
+    if (key === "schedules") return schedulesCount
     if (key === "deployments") return deploymentsCount
     return undefined
   }
@@ -98,6 +107,8 @@ export function SpiderTabs({
       {/* Tab Panels */}
       {activeTab === "overview" && <div className="space-y-6">{overviewContent}</div>}
       {activeTab === "runs" && <div className="space-y-4">{runsContent}</div>}
+      {activeTab === "schedules" && <div className="space-y-4">{schedulesContent}</div>}
+      {activeTab === "notifications" && <div className="space-y-4">{notificationsContent}</div>}
       {activeTab === "deployments" && <div className="space-y-4">{deploymentsContent}</div>}
       {activeTab === "qa" && <div className="space-y-4">{qaContent}</div>}
       {activeTab === "settings" && <div className="space-y-4">{settingsContent}</div>}

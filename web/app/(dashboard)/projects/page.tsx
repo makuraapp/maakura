@@ -10,7 +10,7 @@ import { ProjectActions } from "@/features/projects/components/project-actions"
 export const dynamic = "force-dynamic"
 
 export const metadata = {
-  title: "Projects - Maakura",
+  title: "Projects",
 }
 
 export default async function ProjectsPage() {

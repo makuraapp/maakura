@@ -48,9 +48,10 @@ export async function createProjectAction(data: {
   selectedCrawlers?: { name: string; spiderName: string; path: string }[]
 }) {
   try {
-    const { error } = await requireActionPermission(Permissions.PROJECT_CREATE)
+    const { error, session } = await requireActionPermission(Permissions.PROJECT_CREATE)
     if (error) return { success: false, error }
 
+    const userId = session?.user?.id || null
     const validated = createProjectSchema.parse(data)
 
     // Check if project name exists
@@ -87,6 +88,7 @@ export async function createProjectAction(data: {
         deploy_token_hash,
         deploy_token_prefix,
         deploy_token_created_at,
+        created_by,
         created_at,
         updated_at
       )
@@ -106,6 +108,7 @@ export async function createProjectAction(data: {
         ${tokenInfo.tokenHash},
         ${tokenInfo.tokenPrefix},
         NOW(),
+        ${userId}::uuid,
         NOW(),
         NOW()
       )

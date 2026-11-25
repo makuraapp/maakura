@@ -29,14 +29,21 @@ interface SchedulesViewProps {
   projectId: string
   schedules: CrawlSchedule[]
   crawlers?: Array<{ spiderName: string; name: string }>
+  spiderName?: string
 }
 
 export function SchedulesView({
   projectId,
   schedules: initialSchedules,
   crawlers = [],
+  spiderName,
 }: SchedulesViewProps) {
-  const [schedules, setSchedules] = useState<CrawlSchedule[]>(initialSchedules)
+  const [schedules, setSchedules] = useState<CrawlSchedule[]>(() => {
+    if (spiderName) {
+      return initialSchedules.filter((s) => s.spiderName === spiderName)
+    }
+    return initialSchedules
+  })
   const [dialogOpen, setDialogOpen] = useState(false)
   const [scheduleToEdit, setScheduleToEdit] = useState<CrawlSchedule | null>(null)
   const [scheduleToDelete, setScheduleToDelete] = useState<CrawlSchedule | null>(null)
@@ -148,7 +155,7 @@ export function SchedulesView({
             <table className="w-full text-left text-sm border-collapse">
               <thead>
                 <tr className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
-                  <th className="py-2.5 px-3">Spider</th>
+                  {!spiderName && <th className="py-2.5 px-3">Spider</th>}
                   <th className="py-2.5 px-3">Name / Description</th>
                   <th className="py-2.5 px-3">Cron Expression</th>
                   <th className="py-2.5 px-3">Timezone</th>
@@ -160,9 +167,11 @@ export function SchedulesView({
               <tbody className="divide-y divide-border">
                 {schedules.map((s) => (
                   <tr key={s.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="py-3 px-3 font-mono font-medium text-foreground">
-                      {s.spiderName}
-                    </td>
+                    {!spiderName && (
+                      <td className="py-3 px-3 font-mono font-medium text-foreground">
+                        {s.spiderName}
+                      </td>
+                    )}
                     <td className="py-3 px-3 text-muted-foreground font-medium">
                       {s.name || "—"}
                     </td>
@@ -245,6 +254,7 @@ export function SchedulesView({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         projectId={projectId}
+        spiderName={spiderName}
         crawlers={crawlers}
         scheduleToEdit={scheduleToEdit}
         onSuccess={() => {
