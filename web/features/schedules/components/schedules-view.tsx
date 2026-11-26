@@ -134,21 +134,7 @@ export function SchedulesView({
           <EmptyState
             icon={Calendar}
             title="No schedules configured"
-            description="Create automated crawl schedules for your spiders with cron expressions."
-            action={
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setScheduleToEdit(null)
-                  setDialogOpen(true)
-                }}
-                className="gap-1.5 text-xs font-semibold cursor-pointer"
-              >
-                <Plus className="size-3.5" />
-                <span>Create First Schedule</span>
-              </Button>
-            }
+            description="No automated crawl schedules have been set up for this spider yet."
           />
         ) : (
           <div className="overflow-x-auto">

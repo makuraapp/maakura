@@ -7,22 +7,14 @@ import {
   XCircle,
   Clock,
   RotateCw,
-  Cpu,
-  Layers,
   HardDrive,
   Cloud,
   Database,
   FileCode,
   Shield,
   Sliders,
-  Terminal,
-  Box,
-  Hash,
-  Timer,
-  Gauge,
   ArrowDownToLine,
   ArrowUpFromLine,
-  RotateCcw,
   ChevronDown,
   ShieldCheck,
   AlertTriangle,
@@ -40,16 +32,13 @@ import { CopyButton } from "@/components/shared/copy-button"
 import { JsonViewer } from "@/components/shared/json-viewer"
 import { StatTile } from "@/components/shared/stat-tile"
 import { QaStatusBadge } from "@/features/qa/components/qa-status-badge"
-import { RelativeTime } from "@/components/shared/relative-time"
 import {
   cardPanel,
   sectionHeader,
-  statTileLabel,
-  statTileValue,
 } from "@/lib/ui-classes"
 import { cn, formatDuration, truncateId, maskProxyUrl } from "@/lib/utils"
 import type { CrawlRun, CrawlStat } from "../types"
-import type { QaRun, QaRuleResult } from "@/features/qa/types"
+import type { QaRun, QaRuleResult, QaRunStatus } from "@/features/qa/types"
 
 interface RunOverviewProps {
   run: CrawlRun
@@ -260,95 +249,57 @@ export function RunOverview({
   return (
     <div className="space-y-6">
       {/* ── 1. Top KPI Strip (Site-wide Consistent StatTiles) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <StatTile
           label="Items Scraped"
-          icon={Box}
-          value={
-            <span className="flex items-baseline justify-between gap-1">
-              <span>{itemsScraped.toLocaleString()}</span>
-              {itemsPerMinute && itemsPerMinute > 0 && (
-                <span className="text-[11px] font-normal font-sans text-muted-foreground">
-                  {formatRate(itemsPerMinute)}
-                </span>
-              )}
-            </span>
-          }
+          value={itemsScraped.toLocaleString()}
+          description={itemsPerMinute && itemsPerMinute > 0 ? `${formatRate(itemsPerMinute)} harvest rate` : "Total records collected"}
+          icon={Database}
+          iconClassName="text-indigo-500"
         />
 
         <StatTile
           label="Duration"
-          icon={Timer}
-          value={
-            <span className="flex items-baseline justify-between gap-1">
-              <span>{formatDuration(run.startedAt, run.finishedAt)}</span>
-              {finishReason && (
-                <span className="text-[10px] font-normal font-sans text-muted-foreground truncate max-w-[55px]">
-                  {finishReason}
-                </span>
-              )}
-            </span>
-          }
+          value={formatDuration(run.startedAt, run.finishedAt)}
+          description={finishReason ? `Finished: ${finishReason}` : "Crawl execution runtime"}
+          icon={Clock}
+          iconClassName="text-amber-500"
         />
 
         <StatTile
           label="Requests"
-          icon={ArrowUpFromLine}
-          value={
-            <span className="flex items-baseline justify-between gap-1">
-              <span>{requestCount > 0 ? requestCount.toLocaleString() : "—"}</span>
-              {bytesUploaded > 0 && (
-                <span className="text-[10px] font-normal font-sans text-muted-foreground">
-                  {formatBytes(bytesUploaded)}
-                </span>
-              )}
-            </span>
-          }
+          value={requestCount > 0 ? requestCount.toLocaleString() : "0"}
+          description={bytesUploaded > 0 ? `${formatBytes(bytesUploaded)} uploaded` : "HTTP requests dispatched"}
+          icon={ArrowDownToLine}
+          iconClassName="text-blue-500"
         />
 
         <StatTile
           label="Responses"
-          icon={ArrowDownToLine}
-          value={
-            <span className="flex items-baseline justify-between gap-1">
-              <span>{responseCount > 0 ? responseCount.toLocaleString() : "—"}</span>
-              {successRate && (
-                <span className="text-[10px] font-normal font-sans text-muted-foreground">
-                  {successRate}% OK
-                </span>
-              )}
-            </span>
-          }
+          value={responseCount > 0 ? responseCount.toLocaleString() : "0"}
+          description={successRate ? `${successRate}% HTTP 200 responses` : "HTTP responses received"}
+          icon={CheckCircle2}
+          iconClassName="text-emerald-500"
         />
 
         <StatTile
           label="Peak Memory"
-          icon={Cpu}
-          value={
-            <span className="flex items-baseline justify-between gap-1">
-              <span>{peakMemoryBytes > 0 ? formatBytes(peakMemoryBytes) : run.resourceLimits?.memory || "Default"}</span>
-              {startupMemoryBytes > 0 && peakMemoryBytes > 0 && (
-                <span className="text-[10px] font-normal font-sans text-muted-foreground">
-                  init {formatBytes(startupMemoryBytes)}
-                </span>
-              )}
-            </span>
-          }
+          value={peakMemoryBytes > 0 ? formatBytes(peakMemoryBytes) : run.resourceLimits?.memory || "Default"}
+          description={startupMemoryBytes > 0 && peakMemoryBytes > 0 ? `Init: ${formatBytes(startupMemoryBytes)}` : "RAM allocation"}
+          icon={HardDrive}
+          iconClassName="text-teal-500"
         />
 
         <StatTile
           label="QA Validation"
-          icon={ShieldCheck}
           value={
-            <span className="flex items-center justify-between gap-1">
-              <QaStatusBadge status={effectiveQaStatus as any} size="sm" />
-              {qaFailureRate !== null && effectiveQaStatus !== "RUNNING" && (
-                <span className="text-[10px] font-mono font-medium text-muted-foreground">
-                  {qaFailureRate}% fail
-                </span>
-              )}
+            <span className="flex items-center gap-1.5">
+              <QaStatusBadge status={effectiveQaStatus as QaRunStatus} size="sm" />
             </span>
           }
+          description={qaFailureRate !== null ? `${qaFailureRate}% fail rate (${qaFailed} failed)` : "Data validation passed"}
+          icon={ShieldCheck}
+          iconClassName="text-purple-500"
         />
       </div>
 

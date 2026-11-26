@@ -20,8 +20,9 @@
 # production
 /build
 
-# misc
-.DS_Store
+# exports & data
+/data/exports/
+
 *.pem
 
 # debug

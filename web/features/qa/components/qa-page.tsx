@@ -1,9 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Loader2, ShieldCheck } from "lucide-react"
+import { useState, useEffect, useCallback } from "react"
+import { Loader2, ShieldCheck, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/shared/empty-state"
+import { tableShell } from "@/lib/ui-classes"
 import {
   getQaConfigForSpiderAction,
   createQaConfigAction,
@@ -23,11 +25,7 @@ export function QaPage({ spiderId }: QaPageProps) {
   const [config, setConfig] = useState<(QaConfig & { rules: QaRule[] }) | null>(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    loadConfig()
-  }, [spiderId])
-
-  async function loadConfig() {
+  const loadConfig = useCallback(async () => {
     setLoading(true)
     try {
       const res = await getQaConfigForSpiderAction(spiderId)
@@ -37,14 +35,18 @@ export function QaPage({ spiderId }: QaPageProps) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [spiderId])
+
+  useEffect(() => {
+    loadConfig()
+  }, [loadConfig])
 
   async function handleCreateConfig() {
     setSaving(true)
     try {
       const res = await createQaConfigAction(spiderId)
       if (res.success) {
-        toast.success("QA configuration created")
+        toast.success("QA configuration initialized")
         await loadConfig()
       } else {
         toast.error(res.error || "Failed to create QA config")
@@ -60,7 +62,7 @@ export function QaPage({ spiderId }: QaPageProps) {
     try {
       const res = await addQaRuleAction({ ...rule, configId: config.id })
       if (res.success) {
-        toast.success("Rule added")
+        toast.success(`Rule "${rule.name}" added`)
         await loadConfig()
       } else {
         toast.error(res.error || "Failed to add rule")
@@ -85,7 +87,7 @@ export function QaPage({ spiderId }: QaPageProps) {
         sortOrder: rule.sortOrder,
       })
       if (res.success) {
-        toast.success("Rule updated")
+        toast.success(`Rule "${rule.name}" updated`)
         await loadConfig()
       } else {
         toast.error(res.error || "Failed to update rule")
@@ -100,7 +102,7 @@ export function QaPage({ spiderId }: QaPageProps) {
     try {
       const res = await deleteQaRuleAction(id)
       if (res.success) {
-        toast.success("Rule deleted")
+        toast.success("Rule removed")
         await loadConfig()
       } else {
         toast.error(res.error || "Failed to delete rule")
@@ -120,31 +122,29 @@ export function QaPage({ spiderId }: QaPageProps) {
 
   if (!config) {
     return (
-      <div className="text-center py-12 space-y-4">
-        <ShieldCheck className="size-10 text-muted-foreground/50 mx-auto" />
-        <div>
-          <p className="text-sm font-semibold text-foreground">No QA Configuration</p>
-          <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
-            Set up data quality rules to automatically validate crawl results after each run completes.
-          </p>
-        </div>
-        <Button size="sm" onClick={handleCreateConfig} disabled={saving} className="cursor-pointer">
-          {saving ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
-          Setup QA Rules
-        </Button>
+      <div className={tableShell}>
+        <EmptyState
+          icon={ShieldCheck}
+          title="No QA Configuration"
+          description="Enable data quality rules to automatically validate crawl outputs, detect schema anomalies, and ensure required fields on every run."
+          action={
+            <Button
+              size="sm"
+              onClick={handleCreateConfig}
+              disabled={saving}
+              className="gap-1.5 cursor-pointer text-xs font-semibold"
+            >
+              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+              <span>Enable QA Rules</span>
+            </Button>
+          }
+        />
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">QA Rules</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Rules run automatically after each crawl completes. {config.rules.length} rule{config.rules.length !== 1 ? "s" : ""} configured.
-        </p>
-      </div>
-
+    <div className="space-y-4 w-full">
       <QaRuleBuilder
         rules={config.rules}
         onAdd={handleAddRule}

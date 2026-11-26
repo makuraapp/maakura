@@ -75,12 +75,10 @@ export function SpidersList({
       if (statusFilter === "ALL") return true
 
       const isZyte = spider.path?.startsWith("zyte://") || spider.latestDeployment?.image?.includes("zyte")
-      const isReady = spider.enabled && (isZyte || spider.latestDeployment?.status === "READY")
+      const isReady = isZyte || spider.latestDeployment?.status === "READY"
 
-      if (statusFilter === "enabled") return spider.enabled
-      if (statusFilter === "disabled") return !spider.enabled
       if (statusFilter === "ready") return isReady
-      if (statusFilter === "building") return spider.enabled && !isReady
+      if (statusFilter === "building") return !isReady
 
       return true
     })
@@ -141,7 +139,7 @@ export function SpidersList({
   const isZyte = (spider: Spider) =>
     spider.path?.startsWith("zyte://") || spider.latestDeployment?.image?.includes("zyte")
   const isReady = (spider: Spider) =>
-    spider.enabled && (isZyte(spider) || spider.latestDeployment?.status === "READY")
+    Boolean(isZyte(spider) || spider.latestDeployment?.status === "READY")
 
   // If no spiders registered in this project at all
   if (spiders.length === 0) {
@@ -195,8 +193,6 @@ export function SpidersList({
               <SelectItem value="ALL" className="text-xs">All Status</SelectItem>
               <SelectItem value="ready" className="text-xs">Ready</SelectItem>
               <SelectItem value="building" className="text-xs">Building</SelectItem>
-              <SelectItem value="enabled" className="text-xs">Enabled</SelectItem>
-              <SelectItem value="disabled" className="text-xs">Disabled</SelectItem>
             </SelectContent>
           </Select>
 
@@ -283,10 +279,10 @@ export function SpidersList({
                     </td>
                     <td className="px-4 py-3">
                       <Badge
-                        variant={isReady(spider) ? "success" : !spider.enabled ? "muted" : "warning"}
+                        variant={isReady(spider) ? "success" : "warning"}
                         className="capitalize select-none"
                       >
-                        {spider.enabled ? (isReady(spider) ? "Ready" : "Building") : "Disabled"}
+                        {isReady(spider) ? "Ready" : "Building"}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">

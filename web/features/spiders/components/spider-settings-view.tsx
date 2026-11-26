@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import {
   Save,
   Trash2,
-  Calendar,
   Loader2,
   ShieldAlert,
   Sliders,
@@ -16,18 +15,15 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
-import { updateSpiderAction, deleteSpiderAction, toggleSpiderAction } from "../actions/spider-actions"
+import { updateSpiderAction, deleteSpiderAction } from "../actions/spider-actions"
 import { cn } from "@/lib/utils"
 import type { Spider } from "../types"
-import type { CrawlSchedule } from "@/features/schedules/types"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 
 interface SpiderSettingsViewProps {
   spider: Spider
   projectId: string
-  schedules?: CrawlSchedule[]
 }
 
 export function SpiderSettingsView({
@@ -42,7 +38,6 @@ export function SpiderSettingsView({
   const [name, setName] = useState(spider.name)
   const [spiderName, setSpiderName] = useState(spider.spiderName)
   const [path, setPath] = useState(spider.path)
-  const [enabled, setEnabled] = useState(spider.enabled)
   const [defaultExportFormat, setDefaultExportFormat] = useState(spider.defaultExportFormat || "json")
 
   const [argsList, setArgsList] = useState<Array<{ id: string; key: string; value: string }>>(() => {
@@ -78,7 +73,6 @@ export function SpiderSettingsView({
         name,
         spiderName,
         path,
-        enabled,
         defaultExportFormat,
         spiderArgs,
       })
@@ -93,21 +87,6 @@ export function SpiderSettingsView({
       toast.error("Failed to update spider")
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleToggleActive = async (checked: boolean) => {
-    setEnabled(checked)
-    try {
-      const res = await toggleSpiderAction(spider.id, projectId, checked)
-      if (res.success) {
-        toast.success(checked ? "Spider enabled" : "Spider disabled")
-        router.refresh()
-      } else {
-        toast.error(res.error || "Failed to toggle spider")
-      }
-    } catch {
-      toast.error("Failed to toggle spider")
     }
   }
 
@@ -133,24 +112,11 @@ export function SpiderSettingsView({
     <div className="space-y-6 w-full">
       {/* General Settings Card */}
       <form onSubmit={handleSave} className="p-6 rounded-sm border border-border bg-card space-y-6 shadow-xs">
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div>
-            <h2 className="text-base font-bold text-foreground">Spider Configuration</h2>
-            <p className="text-xs text-muted-foreground">
-              Define the identity, scraper identifier, and file location for this spider.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Label htmlFor="spider-enabled-switch" className="text-xs font-semibold cursor-pointer">
-              Enabled
-            </Label>
-            <Switch
-              id="spider-enabled-switch"
-              checked={enabled}
-              onCheckedChange={handleToggleActive}
-            />
-          </div>
+        <div className="pb-4 border-b border-border">
+          <h2 className="text-base font-bold text-foreground">Spider Configuration</h2>
+          <p className="text-xs text-muted-foreground">
+            Define the identity, scraper identifier, and file location for this spider.
+          </p>
         </div>
 
         <div className="grid gap-4">
@@ -325,30 +291,7 @@ export function SpiderSettingsView({
         </div>
       </form>
 
-      {/* Schedules Quick Reference */}
-      <div className="p-5 rounded-sm border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Calendar className="size-4 text-primary shrink-0" />
-            <h2 className="text-sm font-semibold text-foreground">
-              Crawl Schedules
-            </h2>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Schedules and automated recurring executions for this spider are managed in the dedicated Schedules tab.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => router.push(`/projects/${projectId}/spiders/${spider.id}?tab=schedules`)}
-          className="shrink-0 gap-1.5 cursor-pointer text-xs"
-        >
-          <Calendar className="size-3.5" />
-          <span>Go to Schedules</span>
-        </Button>
-      </div>
+
 
       {/* Danger Zone */}
       <div className="p-6 rounded-sm border border-destructive/30 bg-destructive/5 space-y-4">

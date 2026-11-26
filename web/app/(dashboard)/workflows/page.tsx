@@ -210,27 +210,35 @@ export default function WorkflowsPage() {
       />
 
       {/* Summary Stats Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile
           label="Total Workflows"
           value={totalWorkflows}
           icon={Zap}
+          iconClassName="text-amber-500"
+          description="Automated spider sequences"
         />
         <StatTile
           label="Active Pipelines"
           value={enabledWorkflows}
+          description={`${enabledWorkflows} of ${totalWorkflows} enabled`}
           icon={CheckCircle2}
-          valueClassName="text-emerald-500 font-bold"
+          iconClassName="text-emerald-500"
+          valueClassName="text-emerald-600 dark:text-emerald-400 font-bold"
         />
         <StatTile
           label="Spider Steps"
           value={totalSteps}
           icon={Layers}
+          iconClassName="text-indigo-500"
+          description="Pipeline action nodes"
         />
         <StatTile
           label="Connected Projects"
           value={activeProjectsCount}
           icon={FolderGit2}
+          iconClassName="text-blue-500"
+          description="Linked spider workspaces"
         />
       </div>
 

@@ -155,26 +155,42 @@ export function DeploymentOverview({
       </div>
 
       {/* 2. Top Metric Tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile
-          icon={Timer}
           label="Build Duration"
           value={durationStr}
+          description="Total compile and build time"
+          icon={Timer}
+          iconClassName="text-amber-500"
         />
         <StatTile
-          icon={Play}
           label="Crawl Runs Used"
           value={deployment.runsCount ?? 0}
+          description="Executions with this image"
+          icon={Play}
+          iconClassName="text-emerald-500"
         />
         <StatTile
-          icon={GitBranch}
           label="Git Branch"
-          value={deployment.gitBranch || "main"}
+          value={
+            <span className="text-sm font-semibold truncate block">
+              {deployment.gitBranch || "main"}
+            </span>
+          }
+          description="Source commit reference"
+          icon={GitBranch}
+          iconClassName="text-blue-500"
         />
         <StatTile
-          icon={Box}
           label="Docker Image"
-          value={deployment.version || "v1"}
+          value={
+            <span className="text-sm font-semibold truncate block">
+              {deployment.version || "v1"}
+            </span>
+          }
+          description="Container registry tag"
+          icon={Box}
+          iconClassName="text-indigo-500"
         />
       </div>
 

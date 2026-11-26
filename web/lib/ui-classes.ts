@@ -4,11 +4,11 @@
  */
 
 /** Standard bordered card container (used for panels, tiles, tables). */
-export const cardPanel = "rounded-md border border-border bg-card shadow-xs";
+export const cardPanel = "rounded-2xl border border-border/70 bg-card shadow-xs";
 
-/** Metric / stat tile — minimal, developer-tool style. */
+/** Metric / stat tile — modern SaaS card with top label, big value, trend badge, and sparkline/icon. */
 export const statTile =
-	"rounded-md bg-muted/40 border border-border/60 p-4 space-y-1";
+	"rounded-2xl border border-border/70 bg-card p-5 md:p-6 shadow-xs flex flex-col justify-between transition-all duration-200 hover:shadow-sm hover:border-border";
 
 /**
  * Shared wrapper for a table/elevated panel that contains a `<table>`.
@@ -42,9 +42,9 @@ export const sectionHeader =
 
 /** Stat tile inner typography — keep identical on every tile in the app. */
 export const statTileLabel =
-	"text-xs font-semibold text-muted-foreground uppercase tracking-wider block";
+	"text-xs md:text-sm font-medium text-muted-foreground truncate max-w-full";
 export const statTileValue =
-	"text-base font-bold font-mono text-foreground truncate";
+	"text-2xl md:text-3xl font-bold font-sans tracking-tight text-foreground truncate max-w-full";
 
 
 /** Breadcrumb row — use the shared <Breadcrumbs> component instead. */

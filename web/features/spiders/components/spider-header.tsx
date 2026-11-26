@@ -23,8 +23,8 @@ export function SpiderHeader({ spider, project, actionSlot, backHref }: SpiderHe
   useBreadcrumbTitle(spider.id, spider.spiderName || spider.name)
   useBreadcrumbTitle(project?.id, project?.name)
 
-  const isReady = spider.enabled && spider.latestDeployment?.status === "READY"
-  const pillStyle = getStatusPillStyle(isReady ? "READY" : !spider.enabled ? "CANCELLED" : "BUILDING")
+  const isReady = spider.latestDeployment?.status === "READY"
+  const pillStyle = getStatusPillStyle(isReady ? "READY" : "BUILDING")
 
   return (
     <div className="space-y-3">
@@ -51,7 +51,7 @@ export function SpiderHeader({ spider, project, actionSlot, backHref }: SpiderHe
                 pillStyle.borderClass
               )}
             >
-              <span>{spider.enabled ? (isReady ? "Ready" : "No Ready Image") : "Disabled"}</span>
+              <span>{isReady ? "Ready" : "No Ready Image"}</span>
             </Badge>
           </div>
 

@@ -40,9 +40,9 @@ interface RecentRunRow {
   retry_count: number
   max_retries: number
   timeout_seconds: number | null
-  resource_limits: any
-  proxy_config: any
-  spider_args: any
+  resource_limits: unknown
+  proxy_config: unknown
+  spider_args: unknown
   created_at: string
   updated_at: string
   items_count: string | number
@@ -114,7 +114,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
       deploymentImage: r.deployment_image,
       spiderName: r.spider_name,
       status: r.status as RunStatus,
-      triggerType: r.trigger_type as any,
+      triggerType: (r.trigger_type || "MANUAL") as CrawlRun["triggerType"],
       qaStatus: r.qa_status,
       containerId: r.container_id,
       workerId: r.worker_id,
@@ -125,9 +125,9 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
       retryCount: r.retry_count,
       maxRetries: r.max_retries,
       timeoutSeconds: r.timeout_seconds,
-      resourceLimits: typeof r.resource_limits === "string" ? JSON.parse(r.resource_limits) : r.resource_limits || {},
-      proxyConfig: typeof r.proxy_config === "string" ? JSON.parse(r.proxy_config) : r.proxy_config || null,
-      spiderArgs: typeof r.spider_args === "string" ? JSON.parse(r.spider_args) : r.spider_args || {},
+      resourceLimits: typeof r.resource_limits === "string" ? JSON.parse(r.resource_limits) : (r.resource_limits as Record<string, unknown>) || {},
+      proxyConfig: typeof r.proxy_config === "string" ? JSON.parse(r.proxy_config) : (r.proxy_config as Record<string, unknown>) || null,
+      spiderArgs: typeof r.spider_args === "string" ? JSON.parse(r.spider_args) : (r.spider_args as Record<string, unknown>) || {},
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       itemsCount: Number(r.items_count || 0),

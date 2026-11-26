@@ -5,16 +5,14 @@ import { getDefaultWorkspace, getWorkspaceMember, getProjectMember, getEffective
 import { Permissions } from "@/lib/rbac/permissions"
 import { getProjectById } from "@/features/projects/queries/get-projects"
 import { getSpidersByProject } from "@/features/spiders/queries/get-spiders"
-import { getStoragesByProject } from "@/features/storage/queries/get-storages"
+import { getRuns } from "@/features/runs/queries/get-runs"
 import { ProjectHeader } from "@/features/projects/components/project-header"
 import { ProjectTabs } from "@/features/projects/components/project-tabs"
 import { CreateSpiderDialog } from "@/features/spiders/components/create-spider-dialog"
-import { SpidersList } from "@/features/spiders/components/spiders-list"
+import { RunTableWithPolling } from "@/features/runs/components/run-table-with-polling"
 import { StatTile } from "@/components/shared/stat-tile"
-import { EmptyState } from "@/components/shared/empty-state"
 import { sectionHeader } from "@/lib/ui-classes"
-import { ArrowRight, Bug, GitBranch, Cloud } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Bot, CheckCircle2, Play, Database, Activity } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
@@ -26,7 +24,7 @@ export async function generateMetadata({ params }: ProjectOverviewPageProps) {
   const { projectId } = await params
   const project = await getProjectById(projectId)
   return {
-    title: project ? project.name : "Project Overview",
+    title: project ? `${project.name} - Overview` : "Project Overview",
   }
 }
 
@@ -53,100 +51,98 @@ export default async function ProjectOverviewPage({ params }: ProjectOverviewPag
 
   if (!hasPermission(permissions, Permissions.PROJECT_VIEW)) redirect("/")
 
-  const [project, spiders, storages] = await Promise.all([
+  const [project, spiders, runsData] = await Promise.all([
     getProjectById(projectId),
     getSpidersByProject(projectId),
-    getStoragesByProject(projectId),
+    getRuns({ projectId, limit: 10 }),
   ])
 
   if (!project) {
     notFound()
   }
 
-  const enabledSpiders = spiders.filter((s) => s.enabled).length
-  const isZyte = project.provider === "zyte" && Boolean(project.zyteProjectId)
+  const deployedSpiders = spiders.filter((s) => s.latestDeployment?.status === "READY").length
+  const totalSpiders = spiders.length
+  const runs = runsData.runs || []
+  const totalRuns = runsData.total || spiders.reduce((acc, s) => acc + (s.runsCount || 0), 0)
+  const totalItems = spiders.reduce((acc, s) => acc + (s.itemsCount || 0), 0)
 
   return (
     <div className="space-y-6 w-full">
-      {/* Project Header with Project-Level Actions */}
+      {/* Project Header */}
       <ProjectHeader
         project={project}
-        actionSlot={
-          <div className="flex items-center gap-2">
-            <CreateSpiderDialog projectId={projectId} triggerVariant="default" />
-          </div>
-        }
+        actionSlot={<CreateSpiderDialog projectId={projectId} triggerVariant="default" />}
         backHref="/projects"
       />
 
-      {/* Unified project sub-view tabs */}
+      {/* Sub-view tabs */}
       <ProjectTabs
         projectId={projectId}
         spidersCount={spiders.length}
       />
 
-      {/* Project Stats Summary Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {/* ── Top KPI Stat Cards with Related Icons ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile
-          label="Spiders"
-          value={spiders.length}
+          label="Total Spiders"
+          value={totalSpiders}
+          description={`${totalSpiders} registered spider${totalSpiders === 1 ? "" : "s"}`}
+          icon={Bot}
+          iconClassName="text-blue-500"
         />
 
         <StatTile
-          label="Enabled"
-          value={enabledSpiders}
+          label="Deployed Spiders"
+          value={deployedSpiders}
+          description={totalSpiders > 0 ? `${deployedSpiders} of ${totalSpiders} ready to run` : "No spiders yet"}
+          icon={CheckCircle2}
+          iconClassName="text-emerald-500"
+          valueClassName={deployedSpiders > 0 ? "text-emerald-600 dark:text-emerald-400" : undefined}
         />
 
         <StatTile
-          label={isZyte ? "Cloud Infrastructure" : "GitHub Repository"}
-          icon={isZyte ? Cloud : GitBranch}
-          value={
-            isZyte ? (
-              <Badge variant="info">
-                Zyte #{project.zyteProjectId}
-              </Badge>
-            ) : (
-              project.githubRepositoryFullName || "Not connected"
-            )
-          }
+          label="Total Crawl Runs"
+          value={totalRuns.toLocaleString("en-US")}
+          description="Historical spider executions"
+          icon={Play}
+          iconClassName="text-amber-500"
         />
 
         <StatTile
-          label="Storage Engine"
-          value={storages.length > 0 ? storages[0].name : "PostgreSQL (Default)"}
+          label="Items Extracted"
+          value={totalItems.toLocaleString("en-US")}
+          description="Total records scraped"
+          icon={Database}
+          iconClassName="text-indigo-500"
         />
       </div>
 
-      {/* Spiders Section — the core of a project */}
-      <div className="space-y-4">
+      {/* ── Recent Crawl Runs ── */}
+      <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <h2 className={sectionHeader}>
-              <Bug className="size-4 text-primary" />
-              <span>Spiders ({spiders.length})</span>
+              <Activity className="size-4 text-primary" />
+              <span>Recent Project Runs</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              The actual spiders of this project — runs, versions and schedules live on each spider.
+              Live crawler executions, status telemetry, and extracted records
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href={`/projects/${projectId}/spiders`}
-              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-            >
-              <span>All Spiders</span>
-              <ArrowRight className="size-3" />
-            </Link>
-          </div>
+          <Link
+            href={`/projects/${projectId}/spiders`}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Manage Spiders ({spiders.length}) &rarr;
+          </Link>
         </div>
 
-        <SpidersList
-          spiders={spiders}
-          projectId={projectId}
-          defaultPageSize={6}
-          emptyAction={
-            <CreateSpiderDialog projectId={projectId} triggerVariant="outline" />
-          }
+        <RunTableWithPolling
+          runs={runs}
+          showProjectColumn={false}
+          disablePagination
+          emptyMessage="No spider executions recorded in this project yet."
         />
       </div>
     </div>

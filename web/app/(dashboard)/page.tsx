@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { sectionHeader, tableShell } from "@/lib/ui-classes";
-import { FolderGit2, ArrowRight } from "lucide-react";
+import { FolderGit2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export default async function DashboardPage() {
 	return (
 		<div className="space-y-6 w-full">
 			<PageHeader
-				title="Operations Dashboard"
+				title="Dashboard"
 				description="Monitor active Scrapy spiders, container queue state, and execution telemetry."
 				actions={<DashboardActions />}
 			/>

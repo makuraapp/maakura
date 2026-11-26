@@ -150,35 +150,6 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
         }
       />
 
-      {/* Spider High-Level Summary Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <StatTile
-          label="Active Version"
-          value={latestSpiderDeployment?.version || (activeDeployment ? "v-latest" : isZyte ? "Zyte Cloud" : "None")}
-        />
-
-        <StatTile
-          label="Last Executed"
-          value={<span className="text-sm"><RelativeTime date={spider.lastRun?.startedAt} fallback="Never" /></span>}
-        />
-
-        <StatTile
-          label="Total Runs"
-          value={spider.runsCount ?? 0}
-        />
-
-        <StatTile
-          label="Items Scraped"
-          value={(spider.itemsCount ?? 0).toLocaleString("en-US")}
-        />
-
-        <StatTile
-          label="Schedule"
-          className="col-span-2 sm:col-span-1"
-          value={<span className="text-xs">{spider.schedule?.enabled ? spider.schedule.cron : "Disabled"}</span>}
-        />
-      </div>
-
       {/* Tabs Layout for Spider Sub-Views */}
       <SpiderTabs
         projectId={projectId}
@@ -189,6 +160,53 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
         schedulesCount={spiderSchedules.length}
         overviewContent={
           <>
+            {/* Spider High-Level Summary Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <StatTile
+                label="Active Version"
+                value={
+                  <span className="text-sm font-semibold truncate block">
+                    {latestSpiderDeployment?.version || (activeDeployment ? "v-latest" : isZyte ? "Zyte Cloud" : "None")}
+                  </span>
+                }
+                description="Deployed container tag"
+                icon={Layers}
+                iconClassName="text-blue-500"
+              />
+
+              <StatTile
+                label="Last Executed"
+                value={<span className="text-sm font-semibold"><RelativeTime date={spider.lastRun?.startedAt} fallback="Never" /></span>}
+                description={spider.lastRun?.status ? `Status: ${spider.lastRun.status}` : "No runs recorded"}
+                icon={Clock}
+                iconClassName="text-amber-500"
+              />
+
+              <StatTile
+                label="Total Runs"
+                value={spider.runsCount ?? 0}
+                description="Lifetime spider executions"
+                icon={Play}
+                iconClassName="text-emerald-500"
+              />
+
+              <StatTile
+                label="Items Scraped"
+                value={(spider.itemsCount ?? 0).toLocaleString("en-US")}
+                description="Total harvested records"
+                icon={Database}
+                iconClassName="text-indigo-500"
+              />
+
+              <StatTile
+                label="Schedule"
+                value={<span className="text-xs font-mono">{spider.schedule?.enabled ? spider.schedule.cron : "Disabled"}</span>}
+                description={spider.schedule?.enabled ? "Automated periodic crawl" : "Manual trigger only"}
+                icon={Calendar}
+                iconClassName="text-purple-500"
+              />
+            </div>
+
             {/* Latest build status / error alert */}
             {!isZyte && latestSpiderDeployment && isLatestFailed && latestSpiderDeployment.error && (
               <div className="p-4 rounded-sm border border-destructive/30 bg-destructive/10 text-destructive space-y-3">
@@ -362,7 +380,6 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
           <SpiderSettingsView
             spider={spider}
             projectId={projectId}
-            schedules={spiderSchedules}
           />
         }
         qaContent={

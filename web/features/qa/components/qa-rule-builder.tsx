@@ -10,6 +10,8 @@ import {
   Info,
   XCircle,
   Check,
+  ShieldCheck,
+  Sparkles,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -21,6 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { tableShell } from "@/lib/ui-classes"
+import { EmptyState } from "@/components/shared/empty-state"
 import { cn } from "@/lib/utils"
 import type {
   QaRule,
@@ -108,10 +112,25 @@ const OPERATOR_GROUPS = [
   },
 ]
 
-const SEVERITY_CONFIG: Record<QaSeverity, { label: string; icon: any; dotClass: string }> = {
-  error: { label: "Error", icon: XCircle, dotClass: "bg-red-500" },
-  warning: { label: "Warning", icon: AlertTriangle, dotClass: "bg-amber-500" },
-  info: { label: "Info", icon: Info, dotClass: "bg-blue-500" },
+const SEVERITY_CONFIG: Record<QaSeverity, { label: string; icon: React.ComponentType<{ className?: string }>; dotClass: string; badgeClass: string }> = {
+  error: {
+    label: "Error",
+    icon: XCircle,
+    dotClass: "bg-rose-500",
+    badgeClass: "border-rose-200/60 bg-rose-50/50 text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-400",
+  },
+  warning: {
+    label: "Warning",
+    icon: AlertTriangle,
+    dotClass: "bg-amber-500",
+    badgeClass: "border-amber-200/60 bg-amber-50/50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-400",
+  },
+  info: {
+    label: "Info",
+    icon: Info,
+    dotClass: "bg-blue-500",
+    badgeClass: "border-blue-200/60 bg-blue-50/50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-400",
+  },
 }
 
 const SHORTCUTS = [
@@ -150,49 +169,53 @@ export function QaRuleBuilder({ rules, onAdd, onUpdate, onDelete }: QaRuleBuilde
   }
 
   return (
-    <div className="space-y-3">
-      {/* Shortcuts */}
-      <div className="flex flex-wrap gap-1.5">
-        {SHORTCUTS.map((s) => (
+    <div className="space-y-4 w-full">
+      {/* Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <ShieldCheck className="size-4 text-primary" />
+            <span>QA Data Validation ({rules.length})</span>
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Automated assertions executed against scraped items to validate completeness and accuracy.
+          </p>
+        </div>
+        {!showNewRule && (
           <Button
-            key={s.label}
-            variant="outline"
-            size="xs"
-            onClick={() => handleAddShortcut(s)}
-            className="text-xs h-7 cursor-pointer"
+            size="sm"
+            onClick={() => setShowNewRule(true)}
+            className="gap-1.5 cursor-pointer text-xs font-semibold"
           >
-            <Plus className="size-3 mr-1" />
-            {s.label}
+            <Plus className="size-3.5" />
+            <span>New Rule</span>
           </Button>
-        ))}
+        )}
       </div>
 
-      {/* Rules list */}
-      <div className="space-y-2">
-        {rules.map((rule) => (
-          <RuleCard
-            key={rule.id}
-            rule={rule}
-            expanded={expandedId === rule.id}
-            onToggleExpand={() => setExpandedId(expandedId === rule.id ? null : rule.id)}
-            onUpdate={onUpdate}
-            onDelete={onDelete}
-          />
-        ))}
+      {/* Quick Templates Toolbar */}
+      <div className="flex items-center gap-2 p-2.5 rounded-lg border border-border/70 bg-muted/20 text-xs overflow-x-auto">
+        <div className="flex items-center gap-1.5 text-muted-foreground font-medium text-[11px] shrink-0 pl-1">
+          <Sparkles className="size-3.5 text-primary" />
+          <span>Quick Templates:</span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
+          {SHORTCUTS.map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => handleAddShortcut(s)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border border-border/80 bg-card hover:bg-accent hover:border-primary/40 text-foreground transition-all cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="size-3 text-muted-foreground" />
+              <span>{s.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Add new rule */}
-      {!showNewRule ? (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setShowNewRule(true)}
-          className="w-full cursor-pointer"
-        >
-          <Plus className="size-3.5 mr-1.5" />
-          Add Custom Rule
-        </Button>
-      ) : (
+      {/* Add new rule form */}
+      {showNewRule && (
         <NewRuleForm
           onAdd={(rule) => {
             onAdd(rule)
@@ -200,6 +223,30 @@ export function QaRuleBuilder({ rules, onAdd, onUpdate, onDelete }: QaRuleBuilde
           }}
           onCancel={() => setShowNewRule(false)}
         />
+      )}
+
+      {/* Rules list or empty state */}
+      {rules.length === 0 && !showNewRule ? (
+        <div className={tableShell}>
+          <EmptyState
+            icon={ShieldCheck}
+            title="No validation rules configured"
+            description="Click any quick template above or create a custom rule to automatically validate crawled data."
+          />
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {rules.map((rule) => (
+            <RuleCard
+              key={rule.id}
+              rule={rule}
+              expanded={expandedId === rule.id}
+              onToggleExpand={() => setExpandedId(expandedId === rule.id ? null : rule.id)}
+              onUpdate={onUpdate}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
       )}
     </div>
   )
@@ -223,37 +270,56 @@ function RuleCard({
   return (
     <div
       className={cn(
-        "rounded-md border transition-colors",
-        expanded ? "border-primary/30 bg-primary/5" : "bg-card border-border hover:border-border/80"
+        "rounded-xl border transition-all shadow-2xs overflow-hidden",
+        expanded
+          ? "border-primary/40 bg-card ring-1 ring-primary/20"
+          : "bg-card border-border/80 hover:border-border"
       )}
     >
       <button
         type="button"
         onClick={onToggleExpand}
-        className="w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer"
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer transition-colors hover:bg-muted/30"
       >
-        <span className={cn("size-2 rounded-full shrink-0", sev.dotClass)} />
-        <span className="text-sm font-medium text-foreground truncate flex-1">{rule.name}</span>
-        {rule.fieldPath && (
-          <span className="text-xs text-muted-foreground font-mono hidden sm:inline">
-            {rule.fieldPath}
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <span className={cn("size-2.5 rounded-full shrink-0", sev.dotClass)} />
+          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="text-sm font-semibold text-foreground truncate">{rule.name}</span>
+            {rule.fieldPath ? (
+              <span className="text-[11px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/40">
+                {rule.fieldPath}
+              </span>
+            ) : (
+              <span className="text-[11px] text-muted-foreground/70 italic">all fields</span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Badge variant="outline" className="text-[10px] font-mono px-2 py-0.5">
+            {rule.operator}
+          </Badge>
+          <span
+            className={cn(
+              "text-[10px] font-semibold px-2 py-0.5 rounded-sm border capitalize",
+              sev.badgeClass
+            )}
+          >
+            {rule.severity}
           </span>
-        )}
-        <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-mono shrink-0">
-          {rule.operator}
-        </Badge>
-        <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 capitalize shrink-0")}>
-          {rule.severity}
-        </Badge>
-        {expanded ? (
-          <ChevronDown className="size-4 text-muted-foreground shrink-0" />
-        ) : (
-          <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-        )}
+          <span className="text-[10px] text-muted-foreground border border-border/60 px-1.5 py-0.5 rounded-sm uppercase tracking-wider hidden sm:inline">
+            {rule.scope}
+          </span>
+          {expanded ? (
+            <ChevronDown className="size-4 text-muted-foreground shrink-0 ml-1" />
+          ) : (
+            <ChevronRight className="size-4 text-muted-foreground shrink-0 ml-1" />
+          )}
+        </div>
       </button>
 
       {expanded && (
-        <div className="px-4 pb-4 border-t border-border/50">
+        <div className="px-4 pb-4 pt-2 border-t border-border/60 bg-muted/10">
           <RuleEditor rule={rule} onSave={onUpdate} onDelete={() => onDelete(rule.id)} />
         </div>
       )}
@@ -505,16 +571,25 @@ function RuleEditor({
         </div>
       )}
 
-      <div className="flex justify-end gap-2 pt-1">
-        <Button variant="destructive" size="xs" onClick={onDelete} className="cursor-pointer">
-          <Trash2 className="size-3 mr-1" /> Delete
+      <div className="flex items-center justify-between pt-3 border-t border-border/60">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onDelete}
+          className="text-xs text-destructive hover:bg-destructive/10 cursor-pointer gap-1.5"
+        >
+          <Trash2 className="size-3.5" />
+          <span>Delete Rule</span>
         </Button>
         <Button
-          size="xs"
+          type="button"
+          size="sm"
           onClick={() => onSave({ ...rule, name, scope, fieldPath: fieldPath || null, operator, severity, configuration: config })}
-          className="cursor-pointer"
+          className="text-xs font-semibold cursor-pointer gap-1.5"
         >
-          <Check className="size-3 mr-1" /> Save
+          <Check className="size-3.5" />
+          <span>Save Changes</span>
         </Button>
       </div>
     </div>
@@ -536,37 +611,66 @@ function NewRuleForm({
   const [config, setConfig] = useState<QaRuleConfig>({})
 
   return (
-    <div className="rounded-md border border-primary/30 bg-primary/5 p-3 space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+    <div className="rounded-xl border border-primary/40 bg-card p-4 sm:p-5 space-y-4 shadow-xs">
+      <div className="flex items-center justify-between pb-3 border-b border-border">
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">Add Custom Validation Rule</h4>
+          <p className="text-xs text-muted-foreground">Define assertion logic and failure threshold</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Rule Name *</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Price Required" className="h-8 text-xs" autoFocus />
+          <label className="text-[11px] font-semibold text-foreground">Rule Name *</label>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Price Required"
+            className="h-8 text-xs bg-background"
+            autoFocus
+          />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Severity</label>
+          <label className="text-[11px] font-semibold text-foreground">Severity</label>
           <Select value={severity} onValueChange={(v) => setSeverity(v as QaSeverity)}>
-            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="error">Error</SelectItem>
-              <SelectItem value="warning">Warning</SelectItem>
-              <SelectItem value="info">Info</SelectItem>
+              <SelectItem value="error" className="text-xs">Error (Blocks crawl item)</SelectItem>
+              <SelectItem value="warning" className="text-xs">Warning (Flags review)</SelectItem>
+              <SelectItem value="info" className="text-xs">Info (Log only)</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Field Path</label>
-          <Input value={fieldPath} onChange={(e) => setFieldPath(e.target.value)} placeholder="e.g. product.price" className="h-8 text-xs font-mono" />
+          <label className="text-[11px] font-semibold text-foreground">Scope</label>
+          <Select value={scope} onValueChange={(v) => setScope(v as QaScope)}>
+            <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="item" className="text-xs">Per Item</SelectItem>
+              <SelectItem value="dataset" className="text-xs">Entire Dataset</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Operator</label>
+          <label className="text-[11px] font-semibold text-foreground">Field Path</label>
+          <Input
+            value={fieldPath}
+            onChange={(e) => setFieldPath(e.target.value)}
+            placeholder="e.g. product.price"
+            className="h-8 text-xs font-mono bg-background"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-[11px] font-semibold text-foreground">Operator</label>
           <Select value={operator} onValueChange={(v) => setOperator(v as QaOperator)}>
-            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
               {OPERATOR_GROUPS.map((group) => (
                 <div key={group.label}>
-                  <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground">{group.label}</div>
+                  <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
                   {group.operators.map((op) => (
                     <SelectItem key={op.value} value={op.value} className="text-xs">{op.label}</SelectItem>
                   ))}
@@ -576,15 +680,19 @@ function NewRuleForm({
           </Select>
         </div>
       </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="xs" onClick={onCancel} className="cursor-pointer">Cancel</Button>
+
+      <div className="flex justify-end gap-2 pt-2 border-t border-border">
+        <Button variant="outline" size="sm" onClick={onCancel} className="text-xs cursor-pointer">
+          Cancel
+        </Button>
         <Button
-          size="xs"
+          size="sm"
           disabled={!name.trim()}
           onClick={() => onAdd({ name: name.trim(), scope, fieldPath: fieldPath || null, operator, configuration: config, severity, enabled: true, sortOrder: 0 })}
-          className="cursor-pointer"
+          className="text-xs font-semibold cursor-pointer gap-1.5"
         >
-          <Plus className="size-3 mr-1" /> Add Rule
+          <Plus className="size-3.5" />
+          <span>Add Rule</span>
         </Button>
       </div>
     </div>

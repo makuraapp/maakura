@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { RelativeTime } from "@/components/shared/relative-time"
 import type { QaRun, QaRuleResult } from "../types"
-import { QaStatusBadge } from "./qa-status-badge"
 
 interface QaResultsViewProps {
   qaRun: QaRun & { ruleResults: QaRuleResult[] }
@@ -22,17 +21,17 @@ export function QaResultsView({ qaRun }: QaResultsViewProps) {
           <div className="text-lg font-bold text-foreground">{qaRun.checkedCount}</div>
           <div className="text-[10px] text-muted-foreground">Checked</div>
         </div>
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 dark:bg-emerald-950 dark:border-emerald-800 p-3 text-center">
-          <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{qaRun.passedCount}</div>
-          <div className="text-[10px] text-emerald-600 dark:text-emerald-400">Passed</div>
+        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
+          <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{qaRun.passedCount}</div>
+          <div className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 font-medium">Passed</div>
         </div>
-        <div className="rounded-md border border-red-200 bg-red-50 dark:bg-red-950 dark:border-red-800 p-3 text-center">
-          <div className="text-lg font-bold text-red-700 dark:text-red-300">{qaRun.failedCount}</div>
-          <div className="text-[10px] text-red-600 dark:text-red-400">Failed</div>
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-center">
+          <div className="text-lg font-bold text-destructive">{qaRun.failedCount}</div>
+          <div className="text-[10px] text-destructive/80 font-medium">Failed</div>
         </div>
-        <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950 dark:border-amber-800 p-3 text-center">
-          <div className="text-lg font-bold text-amber-700 dark:text-amber-300">{qaRun.warningCount}</div>
-          <div className="text-[10px] text-amber-600 dark:text-amber-400">Warnings</div>
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-center">
+          <div className="text-lg font-bold text-amber-600 dark:text-amber-400">{qaRun.warningCount}</div>
+          <div className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-medium">Warnings</div>
         </div>
         <div className="rounded-md border border-border p-3 text-center">
           <div className="text-lg font-bold text-foreground">{qaRun.failureRate.toFixed(1)}%</div>
@@ -105,10 +104,10 @@ function RuleResultRow({ result }: { result: QaRuleResult }) {
     <div
       className={cn(
         "flex items-center gap-3 px-3 py-2 rounded-md border text-xs",
-        isPassed && "bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800",
-        isWarning && "bg-amber-50/50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-800",
-        isInfo && "bg-blue-50/50 border-blue-200 dark:bg-blue-950/30 dark:border-blue-800",
-        isFailed && !isWarning && !isInfo && "bg-red-50/50 border-red-200 dark:bg-red-950/30 dark:border-red-800",
+        isPassed && "bg-emerald-500/10 border-emerald-500/30",
+        isWarning && "bg-amber-500/10 border-amber-500/30",
+        isInfo && "bg-blue-500/10 border-blue-500/30",
+        isFailed && !isWarning && !isInfo && "bg-destructive/10 border-destructive/30",
       )}
     >
       {isPassed ? (
@@ -118,7 +117,7 @@ function RuleResultRow({ result }: { result: QaRuleResult }) {
       ) : isInfo ? (
         <Info className="size-4 text-blue-600 dark:text-blue-400 shrink-0" />
       ) : (
-        <X className="size-4 text-red-600 dark:text-red-400 shrink-0" />
+        <X className="size-4 text-destructive shrink-0" />
       )}
       <span className="font-medium text-foreground flex-1">{result.ruleName}</span>
       <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono">
