@@ -395,6 +395,7 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             run={run}
             stats={stats}
             logs={logs}
+            items={items}
             itemsCount={itemsTotal}
             qaData={qaData}
             runningQa={runningQa}

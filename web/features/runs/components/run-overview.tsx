@@ -40,7 +40,7 @@ import { QaStatusBadge } from "@/features/qa/components/qa-status-badge"
 import { RelativeTime } from "@/components/shared/relative-time"
 import { cardPanel, sectionHeader, tableShell } from "@/lib/ui-classes"
 import { cn, formatDuration, truncateId, maskProxyUrl } from "@/lib/utils"
-import type { CrawlRun, CrawlStat, CrawlLog } from "../types"
+import type { CrawlRun, CrawlStat, CrawlLog, CrawlItem } from "../types"
 import type { QaRun, QaRuleResult, QaRunStatus } from "@/features/qa/types"
 
 export interface EndpointHit {
@@ -58,6 +58,7 @@ interface RunOverviewProps {
   run: CrawlRun
   stats?: CrawlStat | null
   logs?: CrawlLog[]
+  items?: CrawlItem[]
   itemsCount?: number
   qaData?: { qaRun: QaRun & { ruleResults: QaRuleResult[] } } | null
   runningQa?: boolean
@@ -78,12 +79,18 @@ function formatRate(num?: number | null, unit = "/m"): string {
   return `${num.toFixed(1)}${unit}`
 }
 
+// Scrapy engine and middleware regex patterns
 const CRAWL_LOG_REGEX = /Crawled\s+\((\d{3})\)\s+<([A-Z]+)\s+([^>]+)>(?:\s+\(referer:\s*([^)]*)\))?/i
+const REDIRECT_LOG_REGEX = /Redirecting\s+\((\d{3})\)\s+to\s+<([A-Z]+)\s+([^>]+)>/i
+const SCRAPED_FROM_REGEX = /Scraped\s+from\s+<(\d{3})\s+([^>]+)>/i
+const DUPLICATE_REQ_REGEX = /Filtered\s+duplicate\s+request:\s*<([A-Z]+)\s+([^>]+)>/i
+const GENERIC_HTTP_REQ_REGEX = /<([A-Z]+)\s+(https?:\/\/[^>]+)>/i
 
 export function RunOverview({
   run,
   stats,
   logs = [],
+  items = [],
   itemsCount = 0,
   qaData,
   runningQa = false,
@@ -116,7 +123,7 @@ export function RunOverview({
     return formatDuration(run.startedAt, run.finishedAt || now)
   }, [run.startedAt, run.finishedAt, now])
 
-  // 2. Extract Real-Time Crawled Endpoints & Requests from Logs
+  // 2. Extract Real-Time Crawled Endpoints & Requests from Logs & Scraped Items
   const { endpointHits, logStats } = useMemo(() => {
     const map = new Map<string, EndpointHit>()
     let logRequests = 0
@@ -129,53 +136,159 @@ export function RunOverview({
     }
     const specificStatusCounts: Record<number, number> = {}
 
-    for (const log of logs) {
-      if (!log.message) continue
-      const match = log.message.match(CRAWL_LOG_REGEX)
-      if (!match) continue
+    // Helper to record an endpoint hit
+    const recordHit = (
+      rawUrl: string,
+      method = "GET",
+      statusCode = 200,
+      timestamp: string | null = null,
+      incrementCounters = false
+    ) => {
+      let cleanUrl = rawUrl.trim()
+      if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+        return
+      }
 
-      const statusCode = parseInt(match[1], 10)
-      const method = match[2].toUpperCase()
-      const rawUrl = match[3].trim()
-
-      logRequests++
-      logResponses++
-
-      if (statusCode >= 200 && statusCode < 300) statusCounts["2xx"]++
-      else if (statusCode >= 300 && statusCode < 400) statusCounts["3xx"]++
-      else if (statusCode >= 400 && statusCode < 500) statusCounts["4xx"]++
-      else if (statusCode >= 500 && statusCode < 600) statusCounts["5xx"]++
-
-      specificStatusCounts[statusCode] = (specificStatusCounts[statusCode] || 0) + 1
-
-      let endpoint = rawUrl
+      let endpoint = cleanUrl
       let host = ""
       try {
-        const parsed = new URL(rawUrl)
+        const parsed = new URL(cleanUrl)
         endpoint = parsed.pathname + (parsed.search || "")
         host = parsed.host
       } catch {
-        endpoint = rawUrl
+        endpoint = cleanUrl
       }
 
-      const key = `${method} ${rawUrl}`
+      if (incrementCounters) {
+        logRequests++
+        logResponses++
+
+        if (statusCode >= 200 && statusCode < 300) statusCounts["2xx"]++
+        else if (statusCode >= 300 && statusCode < 400) statusCounts["3xx"]++
+        else if (statusCode >= 400 && statusCode < 500) statusCounts["4xx"]++
+        else if (statusCode >= 500 && statusCode < 600) statusCounts["5xx"]++
+
+        specificStatusCounts[statusCode] = (specificStatusCounts[statusCode] || 0) + 1
+      }
+
+      const key = `${method} ${cleanUrl}`
       const existing = map.get(key)
       if (existing) {
         existing.hits++
         existing.statusCodes[statusCode] = (existing.statusCodes[statusCode] || 0) + 1
         existing.lastStatus = statusCode
-        existing.lastSeenAt = log.timestamp || existing.lastSeenAt
+        if (timestamp) existing.lastSeenAt = timestamp
       } else {
         map.set(key, {
-          url: rawUrl,
+          url: cleanUrl,
           method,
-          endpoint,
+          endpoint: endpoint || "/",
           host,
           hits: 1,
           statusCodes: { [statusCode]: 1 },
           lastStatus: statusCode,
-          lastSeenAt: log.timestamp || null,
+          lastSeenAt: timestamp,
         })
+      }
+    }
+
+    // 2a. Parse Logs for Scrapy HTTP requests
+    for (const log of logs) {
+      if (!log.message) continue
+      const msg = log.message
+
+      const crawlMatch = msg.match(CRAWL_LOG_REGEX)
+      if (crawlMatch) {
+        const statusCode = parseInt(crawlMatch[1], 10)
+        const method = crawlMatch[2].toUpperCase()
+        const rawUrl = crawlMatch[3].trim()
+        recordHit(rawUrl, method, statusCode, log.timestamp || null, true)
+        continue
+      }
+
+      const redirectMatch = msg.match(REDIRECT_LOG_REGEX)
+      if (redirectMatch) {
+        const statusCode = parseInt(redirectMatch[1], 10)
+        const method = redirectMatch[2].toUpperCase()
+        const rawUrl = redirectMatch[3].trim()
+        recordHit(rawUrl, method, statusCode, log.timestamp || null, true)
+        continue
+      }
+
+      const scrapedMatch = msg.match(SCRAPED_FROM_REGEX)
+      if (scrapedMatch) {
+        const statusCode = parseInt(scrapedMatch[1], 10)
+        const rawUrl = scrapedMatch[2].trim()
+        recordHit(rawUrl, "GET", statusCode, log.timestamp || null, true)
+        continue
+      }
+
+      const dupMatch = msg.match(DUPLICATE_REQ_REGEX)
+      if (dupMatch) {
+        const method = dupMatch[1].toUpperCase()
+        const rawUrl = dupMatch[2].trim()
+        recordHit(rawUrl, method, 200, log.timestamp || null, true)
+        continue
+      }
+
+      const genericReqMatch = msg.match(GENERIC_HTTP_REQ_REGEX)
+      if (genericReqMatch) {
+        const method = genericReqMatch[1].toUpperCase()
+        const rawUrl = genericReqMatch[2].trim()
+        recordHit(rawUrl, method, 200, log.timestamp || null, true)
+        continue
+      }
+    }
+
+    // 2b. Extract URLs from Scraped Items (ensures URLs appear for existing runs or spiders without debug engine logs)
+    const itemUrlKeys = [
+      "source_url",
+      "url",
+      "link",
+      "page_url",
+      "item_url",
+      "response_url",
+      "target_url",
+      "origin_url",
+      "canonical_url",
+      "href",
+    ]
+
+    for (const it of items) {
+      const data = (it as any).item || (it as any).data || it
+      if (!data || typeof data !== "object") continue
+
+      let itemUrl = ""
+      for (const key of itemUrlKeys) {
+        if (typeof data[key] === "string" && (data[key].startsWith("http://") || data[key].startsWith("https://"))) {
+          itemUrl = data[key].trim()
+          break
+        }
+      }
+
+      if (!itemUrl) {
+        for (const val of Object.values(data)) {
+          if (typeof val === "string" && (val.startsWith("http://") || val.startsWith("https://"))) {
+            itemUrl = val.trim()
+            break
+          }
+        }
+      }
+
+      if (itemUrl) {
+        // If not already recorded from logs, record it from item
+        const key = `GET ${itemUrl}`
+        const isNew = !map.has(key)
+        recordHit(itemUrl, "GET", 200, it.createdAt || null, isNew)
+      }
+    }
+
+    // 2c. If still empty, check spider arguments for initial URLs
+    if (map.size === 0 && run.spiderArgs) {
+      for (const v of Object.values(run.spiderArgs)) {
+        if (typeof v === "string" && (v.startsWith("http://") || v.startsWith("https://"))) {
+          recordHit(v.trim(), "GET", 200, run.startedAt || null, true)
+        }
       }
     }
 
@@ -188,7 +301,7 @@ export function RunOverview({
         specificStatusCounts,
       },
     }
-  }, [logs])
+  }, [logs, items, run.spiderArgs, run.startedAt])
 
   // 3. Merged Engine Statistics
   const s = stats?.stats || {}

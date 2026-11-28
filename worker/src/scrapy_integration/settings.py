@@ -15,6 +15,7 @@ def build_scrapy_command(
     Uses universal Scrapy output flags (-O <path>:jsonlines and -s FEEDS=...) to guarantee
     item output across all Scrapy versions.
     """
+    log_level = (extra_settings or {}).get("LOG_LEVEL", "DEBUG")
     cmd = [
         "scrapy",
         "crawl",
@@ -24,7 +25,7 @@ def build_scrapy_command(
         "-s",
         "LOG_STDOUT=True",
         "-s",
-        "LOG_LEVEL=INFO",
+        f"LOG_LEVEL={log_level}",
     ]
 
     # Injected feeds configuration for item capture
@@ -41,6 +42,8 @@ def build_scrapy_command(
     # Additional custom settings
     if extra_settings:
         for k, v in extra_settings.items():
+            if k == "LOG_LEVEL":
+                continue
             if isinstance(v, (dict, list)):
                 cmd.extend(["-s", f"{k}={json.dumps(v)}"])
             else:
