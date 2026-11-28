@@ -58,3 +58,39 @@ class DockerRegistryClient:
                     "email": cred.get("email", ""),
                 }
         return None
+
+    def refresh_from_database(self) -> None:
+        """Loads configured registry and credentials from system_settings table if available."""
+        try:
+            from sqlalchemy import text
+            from src.database.connection import get_session_factory
+            session_factory = get_session_factory()
+            with session_factory() as s:
+                rows = s.execute(text("SELECT key, value FROM system_settings WHERE key IN ('CONTAINER_REGISTRY', 'CONTAINER_REGISTRY_USERNAME', 'CONTAINER_REGISTRY_PASSWORD')")).fetchall()
+                data = {r[0]: r[1] for r in rows if r[1]}
+                reg = (data.get("CONTAINER_REGISTRY") or "").strip()
+                user = (data.get("CONTAINER_REGISTRY_USERNAME") or "").strip()
+                pwd = (data.get("CONTAINER_REGISTRY_PASSWORD") or "").strip()
+                if user and pwd:
+                    target_reg = reg or "docker.io"
+                    self.credentials[target_reg] = {"username": user, "password": pwd}
+                    if target_reg in {"docker.io", "index.docker.io", "registry-1.docker.io"}:
+                        self.credentials["docker.io"] = {"username": user, "password": pwd}
+                        self.credentials["index.docker.io"] = {"username": user, "password": pwd}
+                        self.credentials["https://index.docker.io/v1/"] = {"username": user, "password": pwd}
+        except Exception:
+            pass
+
+    def get_configured_registry(self) -> Optional[str]:
+        """Returns the remote registry host configured in system_settings if any."""
+        try:
+            from sqlalchemy import text
+            from src.database.connection import get_session_factory
+            session_factory = get_session_factory()
+            with session_factory() as s:
+                row = s.execute(text("SELECT value FROM system_settings WHERE key = 'CONTAINER_REGISTRY'")).fetchone()
+                if row and row[0] and row[0].strip():
+                    return row[0].strip()
+        except Exception:
+            pass
+        return None

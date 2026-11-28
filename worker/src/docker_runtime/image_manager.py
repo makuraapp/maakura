@@ -144,10 +144,31 @@ class ImageManager:
         in the local Docker daemon with its tag and image ID. If pulling fails
         (e.g. 404 from remote registry), it falls back to the existing local image.
         """
+        # Refresh registry credentials from DB settings if available
+        try:
+            self.registry.refresh_from_database()
+        except Exception:
+            pass
+
+        # 1. Exact local match by tag and digest/commit
         if self.image_exists_locally(image_ref, image_digest):
             logger.info(f"Image {image_ref} found in local cache")
             return self.client.images.get(image_ref)
 
+        # 2. Check if the image exists locally by tag alone, and whether a remote registry is even configured
+        try:
+            local_img = self.client.images.get(image_ref)
+            reg_host, _, _ = self.registry.parse_image_reference(image_ref)
+            configured_reg = self.registry.get_configured_registry()
+            # If no remote registry was configured in settings or no credentials exist,
+            # use the existing local image directly without failing on an external pull
+            if not configured_reg or not self.registry.get_auth_config(reg_host):
+                logger.info(f"Local image with tag {image_ref} exists and no remote registry configured. Using local image.")
+                return local_img
+        except Exception:
+            pass
+
+        # 3. Pull image from configured remote registry
         logger.info(f"Image {image_ref} not found locally with matching digest, attempting pull")
         try:
             return self.pull_image(image_ref, image_digest)
