@@ -475,8 +475,7 @@ export function ScheduleDialog({
                 <SelectContent className="max-h-60">
                   {crawlers.map((c) => (
                     <SelectItem key={c.spiderName} value={c.spiderName} className="font-mono text-xs">
-                      {c.spiderName}
-                      {c.name && c.name !== c.spiderName ? ` (${c.name})` : ""}
+                      {c.name || c.spiderName}
                     </SelectItem>
                   ))}
                 </SelectContent>

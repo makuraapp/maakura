@@ -454,7 +454,7 @@ export function RunSpiderDialog({
                   <SelectContent>
                     {crawlers.map((c) => (
                       <SelectItem key={c.id} value={c.spiderName} className="font-mono text-xs">
-                        {c.name} ({c.spiderName})
+                        {c.name || c.spiderName}
                       </SelectItem>
                     ))}
                   </SelectContent>

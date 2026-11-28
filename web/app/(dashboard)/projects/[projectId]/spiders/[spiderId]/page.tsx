@@ -177,7 +177,7 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
               <StatTile
                 label="Last Executed"
                 value={<span className="text-sm font-semibold"><RelativeTime date={spider.lastRun?.startedAt} fallback="Never" /></span>}
-                description={spider.lastRun?.status ? `Status: ${spider.lastRun.status}` : "No runs recorded"}
+                description={spider.lastRun?.startedAt ? "Latest execution time" : "No runs recorded"}
                 icon={Clock}
                 iconClassName="text-amber-500"
               />

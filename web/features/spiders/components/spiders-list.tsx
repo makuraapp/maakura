@@ -275,7 +275,6 @@ export function SpidersList({
                           {spider.name}
                         </span>
                       </div>
-                      <p className="font-mono text-muted-foreground">{spider.spiderName}</p>
                     </td>
                     <td className="px-4 py-3">
                       <Badge
@@ -316,25 +315,20 @@ export function SpidersList({
                     </td>
                     <td className="px-4 py-3">
                       {spider.lastRun ? (
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-1.5">
-                            {spider.lastRun.status === "SUCCEEDED" ? (
-                              <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5] shrink-0" />
-                            ) : spider.lastRun.status === "FAILED" ? (
-                              <X className="size-3.5 text-rose-600 dark:text-rose-400 stroke-[2.5] shrink-0" />
-                            ) : spider.lastRun.status === "CANCELLED" ? (
-                              <CircleStop className="size-3.5 text-muted-foreground stroke-[2] shrink-0" />
-                            ) : spider.lastRun.status === "RUNNING" ? (
-                              <Loader2 className="size-3.5 animate-spin text-amber-500 shrink-0" />
-                            ) : (
-                              <Clock className="size-3.5 text-muted-foreground shrink-0" />
-                            )}
-                            <span className="text-foreground">
-                              <RelativeTime date={spider.lastRun.startedAt} />
-                            </span>
-                          </div>
-                          <span className="text-[11px] text-muted-foreground capitalize font-mono pl-5">
-                            {spider.lastRun.status.toLowerCase()}
+                        <div className="flex items-center gap-1.5">
+                          {spider.lastRun.status === "SUCCEEDED" ? (
+                            <Check className="size-3.5 text-emerald-600 dark:text-emerald-400 stroke-[2.5] shrink-0" />
+                          ) : spider.lastRun.status === "FAILED" ? (
+                            <X className="size-3.5 text-rose-600 dark:text-rose-400 stroke-[2.5] shrink-0" />
+                          ) : spider.lastRun.status === "CANCELLED" ? (
+                            <CircleStop className="size-3.5 text-muted-foreground stroke-[2] shrink-0" />
+                          ) : spider.lastRun.status === "RUNNING" ? (
+                            <Loader2 className="size-3.5 animate-spin text-amber-500 shrink-0" />
+                          ) : (
+                            <Clock className="size-3.5 text-muted-foreground shrink-0" />
+                          )}
+                          <span className="text-foreground">
+                            <RelativeTime date={spider.lastRun.startedAt} />
                           </span>
                         </div>
                       ) : (
