@@ -450,7 +450,7 @@ export function CrawlersTable({
                   <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5">Schedule</th>
                   <th className="px-5 py-3.5">Latest Deployment</th>
-                  <th className="px-5 py-3.5">Runs</th>
+                  <th className="px-5 py-3.5 text-center">Runs</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -589,7 +589,7 @@ export function CrawlersTable({
                       </td>
 
                       {/* Runs Count */}
-                      <td className="px-5 py-3.5 font-mono font-bold text-foreground">
+                      <td className="px-5 py-3.5 text-center font-mono font-bold text-foreground">
                         {crawler.runsCount ?? 0}
                       </td>
 

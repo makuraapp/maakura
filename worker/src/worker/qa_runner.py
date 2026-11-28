@@ -6,7 +6,7 @@ in batches, evaluates rules, and stores aggregate results.
 """
 
 import re
-import logging
+import structlog
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Callable
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-log = logging.getLogger(__name__)
+log = structlog.get_logger(__name__)
 
 MAX_FAILURE_SAMPLES = 10
 MAX_REGEX_LENGTH = 500

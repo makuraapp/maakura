@@ -146,8 +146,9 @@ class ScrapyCollector:
 
         # 1. Standard dict patterns: Scraped from <URL>:\n{...}
         dict_patterns = [
-            r"Scraped from\s+<[^>]+>\s*\n\s*(\{[\s\S]*?\n\s*\})",
-            r"DEBUG: Scraped from\s+<[^>]+>\s*(\{.*?\})",
+            r"Scraped from\s+<[^>]+>\s*(?:[\r\n\s]*)(\{[\s\S]*?\})(?=\s*(?:DEBUG|INFO|WARNING|ERROR|CRITICAL|$|\n\s*20\d\d-))",
+            r"DEBUG:\s+Scraped from\s+<[^>]+>\s*(?:[\r\n\s]*)(\{[\s\S]*?\})",
+            r"Scraped item\s*:\s*(\{[\s\S]*?\})",
         ]
 
         for pattern in dict_patterns:

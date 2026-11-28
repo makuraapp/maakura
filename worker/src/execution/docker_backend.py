@@ -194,6 +194,11 @@ class DockerExecutionBackend:
 
         # Tailing output items for real-time item streaming
         items_file = self.storage.get_items_file(run_id)
+        try:
+            items_file.parent.mkdir(parents=True, exist_ok=True)
+            items_file.touch(exist_ok=True)
+        except Exception:
+            pass
         items_file_offset = 0
         seen_item_hashes: set[str] = set()
 
@@ -202,55 +207,60 @@ class DockerExecutionBackend:
             if not item_callback or not items_file.exists():
                 return
             try:
-                current_size = items_file.stat().st_size
-                if current_size > items_file_offset:
-                    new_items: list[dict[str, Any]] = []
-                    with open(items_file, "r", encoding="utf-8", errors="replace") as f:
-                        f.seek(items_file_offset)
-                        for line in f:
-                            line = line.strip()
-                            if not line:
-                                continue
-                            try:
-                                data = json.loads(line)
-                                if isinstance(data, dict):
-                                    norm = ScrapyCollector.normalize_item(data)
-                                    h = json.dumps(norm, sort_keys=True)
-                                    if h not in seen_item_hashes:
-                                        seen_item_hashes.add(h)
-                                        new_items.append(norm)
-                            except Exception:
-                                pass
-                        items_file_offset = f.tell()
-                    if new_items:
-                        item_callback(new_items)
+                new_items: list[dict[str, Any]] = []
+                with open(items_file, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(items_file_offset)
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            data = json.loads(line)
+                            if isinstance(data, dict):
+                                norm = ScrapyCollector.normalize_item(data)
+                                h = json.dumps(norm, sort_keys=True)
+                                if h not in seen_item_hashes:
+                                    seen_item_hashes.add(h)
+                                    new_items.append(norm)
+                        except Exception:
+                            pass
+                    items_file_offset = f.tell()
+                if new_items:
+                    item_callback(new_items)
             except Exception as e:
                 logger.debug(f"Live item poll error for run {run_id}: {e}")
+
+        recent_log_window: list[str] = []
 
         def log_streamer():
             try:
                 for stream_name, line in self.container_manager.stream_logs(container):
                     all_logs.append(line)
-                    self.storage.write_log(run_id, line, append=True)
+                    self.storage.write_log(run_id, line + "\n", append=True)
                     if log_callback:
                         try:
                             log_callback(stream_name, line)
                         except Exception:
                             pass
-                    # Live item streaming from log fallback if items_file not yet populated
-                    if item_callback and ("Scraped from" in line or "Scraped item" in line):
-                        try:
-                            extracted = ScrapyCollector.extract_items_from_logs([line])
-                            new_log_items: list[dict[str, Any]] = []
-                            for it in extracted:
-                                h = json.dumps(it, sort_keys=True)
-                                if h not in seen_item_hashes:
-                                    seen_item_hashes.add(h)
-                                    new_log_items.append(it)
-                            if new_log_items:
-                                item_callback(new_log_items)
-                        except Exception:
-                            pass
+                    # Live item streaming from log stream
+                    if item_callback:
+                        recent_log_window.append(line)
+                        if len(recent_log_window) > 250:
+                            recent_log_window.pop(0)
+
+                        if "}" in line or "Scraped from" in line or "Scraped item" in line:
+                            try:
+                                extracted = ScrapyCollector.extract_items_from_logs(recent_log_window)
+                                new_log_items: list[dict[str, Any]] = []
+                                for it in extracted:
+                                    h = json.dumps(it, sort_keys=True, default=str)
+                                    if h not in seen_item_hashes:
+                                        seen_item_hashes.add(h)
+                                        new_log_items.append(it)
+                                if new_log_items:
+                                    item_callback(new_log_items)
+                            except Exception:
+                                pass
             except Exception as stream_err:
                 logger.debug(f"Log stream ended for run {run_id}: {stream_err}")
 

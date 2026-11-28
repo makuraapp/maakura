@@ -168,7 +168,7 @@ export function RunTable({
 								setSearch(e.target.value);
 								setPage(1);
 							}}
-							className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground"
+							className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:font-sans placeholder:text-[11px] placeholder:text-muted-foreground"
 						/>
 						{search && (
 							<button
@@ -290,7 +290,7 @@ export function RunTable({
 									{showProjectColumn && <th className="px-4 py-3">Project</th>}
 									<th className="px-4 py-3">Deployment</th>
 									<th className="px-4 py-3">Started</th>
-									<th className="px-4 py-3">Duration</th>
+									<th className="px-4 py-3 text-center">Duration</th>
 									<th className="px-4 py-3 text-center">Items</th>
 									<th className="px-4 py-3 w-10"></th>
 								</tr>
@@ -352,7 +352,7 @@ export function RunTable({
 										<td className="px-4 py-3 text-muted-foreground">
 											<RelativeTime date={run.startedAt} fallback="Pending" />
 										</td>
-										<td className="px-4 py-3 font-mono text-muted-foreground">
+										<td className="px-4 py-3 text-center font-mono text-muted-foreground">
 											{formatDuration(run.startedAt, run.finishedAt)}
 										</td>
 										<td className="px-4 py-3 text-center font-mono font-bold text-foreground">
