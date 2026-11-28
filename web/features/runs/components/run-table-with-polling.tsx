@@ -2,15 +2,20 @@
 
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { RunTable } from "./run-table"
+import { RunTable, type RunTableProjectOption } from "./run-table"
 import type { CrawlRun } from "../types"
 
 const ACTIVE_STATUSES = new Set(["QUEUED", "STARTING", "RUNNING"])
 
 interface RunTableWithPollingProps {
   runs: CrawlRun[]
+  projects?: RunTableProjectOption[]
   showProjectColumn?: boolean
   showSpiderColumn?: boolean
+  showProjectFilter?: boolean
+  showTimeFilter?: boolean
+  initialProjectFilter?: string
+  initialTimeFilter?: string
   emptyMessage?: string
   defaultPageSize?: number
   pageSizeOptions?: number[]

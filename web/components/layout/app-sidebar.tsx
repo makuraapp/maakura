@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
 	LayoutDashboard,
 	FolderGit2,
+	Play,
 	Users,
 	Settings,
 	GitPullRequest,
@@ -43,6 +44,12 @@ const MAIN_NAV_ITEMS = [
 		title: "Projects",
 		href: "/projects",
 		icon: FolderGit2,
+		exact: false,
+	},
+	{
+		title: "Runs",
+		href: "/runs",
+		icon: Play,
 		exact: false,
 	},
 	{

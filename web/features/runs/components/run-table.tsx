@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PlayCircle, Search, Filter, X, ChevronLeft, ChevronRight, MoreHorizontal, Eye, ShieldCheck, RotateCcw } from "lucide-react";
+import { PlayCircle, Search, Filter, X, ChevronLeft, ChevronRight, MoreHorizontal, Eye, ShieldCheck, RotateCcw, Clock, FolderGit2 } from "lucide-react";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { QaStatusBadge } from "@/features/qa/components/qa-status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -28,10 +28,20 @@ import { RelativeTime } from "@/components/shared/relative-time";
 import { tableShell } from "@/lib/ui-classes";
 import type { CrawlRun } from "../types";
 
+export interface RunTableProjectOption {
+	id: string;
+	name: string;
+}
+
 interface RunTableProps {
 	runs: CrawlRun[];
+	projects?: RunTableProjectOption[];
 	showProjectColumn?: boolean;
 	showSpiderColumn?: boolean;
+	showProjectFilter?: boolean;
+	showTimeFilter?: boolean;
+	initialProjectFilter?: string;
+	initialTimeFilter?: string;
 	emptyMessage?: string;
 	defaultPageSize?: number;
 	pageSizeOptions?: number[];
@@ -42,8 +52,13 @@ interface RunTableProps {
 
 export function RunTable({
 	runs,
+	projects,
 	showProjectColumn = true,
 	showSpiderColumn = true,
+	showProjectFilter = false,
+	showTimeFilter = false,
+	initialProjectFilter = "ALL",
+	initialTimeFilter = "ALL",
 	emptyMessage = "No crawl runs found matching criteria",
 	defaultPageSize = 10,
 	pageSizeOptions,
@@ -54,6 +69,8 @@ export function RunTable({
 	const router = useRouter();
 	const [search, setSearch] = useState("");
 	const [statusFilter, setStatusFilter] = useState("ALL");
+	const [projectFilter, setProjectFilter] = useState(initialProjectFilter || "ALL");
+	const [timeFilter, setTimeFilter] = useState(initialTimeFilter || "ALL");
 	const [pageSize, setPageSize] = useState(defaultPageSize);
 	const [page, setPage] = useState(1);
 	const [localValidating, setLocalValidating] = useState<Set<string>>(new Set());
@@ -62,6 +79,19 @@ export function RunTable({
 	const validatingRunIds = validatingRunIdsProp
 		? new Set([...validatingRunIdsProp, ...localValidating])
 		: localValidating;
+
+	const availableProjects = useMemo(() => {
+		if (projects && projects.length > 0) {
+			return projects;
+		}
+		const map = new Map<string, string>();
+		for (const r of runs) {
+			if (r.projectId && !map.has(r.projectId)) {
+				map.set(r.projectId, r.projectName || truncateId(r.projectId, 8));
+			}
+		}
+		return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+	}, [projects, runs]);
 
 	const filtered = runs.filter((run) => {
 		const matchesSearch =
@@ -73,13 +103,30 @@ export function RunTable({
 
 		const matchesStatus = statusFilter === "ALL" || run.status === statusFilter;
 
-		return matchesSearch && matchesStatus;
+		const matchesProject = projectFilter === "ALL" || run.projectId === projectFilter;
+
+		const matchesTime = (() => {
+			if (timeFilter === "ALL") return true;
+			const rawDate = run.startedAt || run.createdAt;
+			if (!rawDate) return true;
+			const time = new Date(rawDate).getTime();
+			if (isNaN(time)) return true;
+			const now = Date.now();
+			if (timeFilter === "24H") return now - time <= 24 * 60 * 60 * 1000;
+			if (timeFilter === "7D") return now - time <= 7 * 24 * 60 * 60 * 1000;
+			if (timeFilter === "30D") return now - time <= 30 * 24 * 60 * 60 * 1000;
+			return true;
+		})();
+
+		return matchesSearch && matchesStatus && matchesProject && matchesTime;
 	});
 
 	const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
 	const safePage = Math.min(page, totalPages);
 	const start = (safePage - 1) * pageSize;
 	const pagedRuns = disablePagination ? filtered : filtered.slice(start, start + pageSize);
+
+	const isFiltered = Boolean(search.trim()) || statusFilter !== "ALL" || projectFilter !== "ALL" || timeFilter !== "ALL";
 
 	const handleRunQa = async (e: React.MouseEvent, runId: string) => {
 		e.stopPropagation();
@@ -140,13 +187,55 @@ export function RunTable({
 
 					{/* Dropdown Filters & Actions on the Right */}
 					<div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+						{showProjectFilter && availableProjects.length > 0 && (
+							<Select
+								value={projectFilter}
+								onValueChange={(val: string) => {
+									setProjectFilter(val || "ALL");
+									setPage(1);
+								}}>
+								<SelectTrigger className="text-xs h-9 w-[150px] sm:w-[160px] shrink-0">
+									<FolderGit2 className="size-3.5 text-muted-foreground shrink-0" />
+									<SelectValue placeholder="All Projects" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="ALL">All Projects</SelectItem>
+									{availableProjects.map((p) => (
+										<SelectItem key={p.id} value={p.id} className="text-xs">
+											{p.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						)}
+
+						{showTimeFilter && (
+							<Select
+								value={timeFilter}
+								onValueChange={(val: string) => {
+									setTimeFilter(val || "ALL");
+									setPage(1);
+								}}>
+								<SelectTrigger className="text-xs h-9 w-[130px] shrink-0">
+									<Clock className="size-3.5 text-muted-foreground shrink-0" />
+									<SelectValue placeholder="All Time" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="ALL">All Time</SelectItem>
+									<SelectItem value="24H">Past 24 Hours</SelectItem>
+									<SelectItem value="7D">Past 7 Days</SelectItem>
+									<SelectItem value="30D">Past 30 Days</SelectItem>
+								</SelectContent>
+							</Select>
+						)}
+
 						<Select
 							value={statusFilter}
 							onValueChange={(val: string) => {
 								setStatusFilter(val || "ALL");
 								setPage(1);
 							}}>
-							<SelectTrigger className="text-xs h-9 w-[180px] shrink-0">
+							<SelectTrigger className="text-xs h-9 w-[150px] sm:w-[160px] shrink-0">
 								<Filter className="size-3.5 text-muted-foreground shrink-0" />
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -164,13 +253,15 @@ export function RunTable({
 							</SelectContent>
 						</Select>
 
-						{(Boolean(search.trim()) || statusFilter !== "ALL") && (
+						{isFiltered && (
 							<Button
 								variant="ghost"
 								size="xs"
 								onClick={() => {
 									setSearch("");
 									setStatusFilter("ALL");
+									setProjectFilter("ALL");
+									setTimeFilter("ALL");
 									setPage(1);
 								}}
 								className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
