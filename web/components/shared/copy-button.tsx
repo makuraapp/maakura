@@ -36,7 +36,7 @@ export function CopyButton({
       variant="ghost"
       size={size}
       onClick={onCopy}
-      className={cn("text-muted-foreground hover:text-foreground", className)}
+      className={cn("relative text-muted-foreground hover:text-foreground", className)}
       title="Copy to clipboard"
     >
       {copied ? (
