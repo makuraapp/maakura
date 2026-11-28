@@ -4,11 +4,13 @@ import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import {
   CheckCircle2,
+  XCircle,
   Clock,
   HardDrive,
   Database,
   ShieldCheck,
   AlertTriangle,
+  Activity,
   ArrowDownToLine,
   ChevronDown,
   ChevronLeft,
@@ -275,6 +277,147 @@ export function RunOverview({
           : null)
 
   const isRunFailed = ["FAILED", "TIMEOUT", "LOST", "STARTUP_FAILED"].includes(run.status)
+  const isTerminal = ["SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED", "LOST", "STARTUP_FAILED"].includes(run.status)
+
+  // Execution steps with 5 distinct phases (Queued -> Starting -> Running -> QA Checking -> Completed)
+  type StepState = "completed" | "running" | "failed" | "pending"
+
+  const isQueued = run.status === "QUEUED"
+  const isStarting = run.status === "STARTING"
+  const isCrawlRunning = run.status === "RUNNING"
+  const isSucceeded = run.status === "SUCCEEDED"
+
+  const qaRun = qaData?.qaRun
+  const qaChecked = qaRun?.checkedCount ?? 0
+  const qaPassed = qaRun?.passedCount ?? 0
+
+  const queuedState: StepState =
+    isRunFailed && !run.startedAt && isQueued
+      ? "failed"
+      : isQueued
+      ? "running"
+      : "completed"
+
+  const startingState: StepState = isQueued
+    ? "pending"
+    : isStarting
+    ? run.status === "STARTUP_FAILED"
+      ? "failed"
+      : "running"
+    : run.status === "STARTUP_FAILED"
+    ? "failed"
+    : "completed"
+
+  const crawlingState: StepState =
+    isQueued || isStarting
+      ? "pending"
+      : isCrawlRunning
+      ? "running"
+      : isRunFailed && !isQaFailed && !run.startedAt
+      ? "failed"
+      : isRunFailed && !isQaFailed
+      ? "failed"
+      : "completed"
+
+  const qaState: StepState =
+    isQueued || isStarting || isCrawlRunning
+      ? "pending"
+      : isQaRunning
+      ? "running"
+      : isQaFailed
+      ? "failed"
+      : isQaPassed || isSucceeded
+      ? "completed"
+      : isRunFailed
+      ? "pending"
+      : "completed"
+
+  const completionState: StepState =
+    isRunFailed || isQaFailed
+      ? "failed"
+      : isSucceeded && !isQaRunning
+      ? "completed"
+      : "pending"
+
+  const steps: Array<{
+    id: string
+    title: string
+    description: string
+    state: StepState
+  }> = [
+    {
+      id: "QUEUED",
+      title: "Queued",
+      description: run.createdAt
+        ? isQueued
+          ? "Waiting in job queue"
+          : "Submitted to queue"
+        : "Awaiting worker",
+      state: queuedState,
+    },
+    {
+      id: "STARTING",
+      title: "Starting",
+      description: run.startedAt
+        ? "Container launched"
+        : run.status === "STARTUP_FAILED"
+        ? "Startup failed"
+        : "Worker initialization",
+      state: startingState,
+    },
+    {
+      id: "CRAWLING",
+      title: "Running",
+      description: isCrawlRunning
+        ? itemsScraped > 0
+          ? `${itemsScraped.toLocaleString()} items scraped`
+          : "Spider actively crawling"
+        : isTerminal
+        ? itemsScraped > 0
+          ? `${itemsScraped.toLocaleString()} items extracted`
+          : "Crawl finished"
+        : "Spider execution",
+      state: crawlingState,
+    },
+    {
+      id: "QA_CHECK",
+      title: "QA Checking",
+      description: isQaRunning
+        ? "Evaluating QA rules..."
+        : isQaFailed
+        ? "Validation checks failed"
+        : qaChecked > 0
+        ? `${qaPassed}/${qaChecked} rules passed`
+        : isQaPassed
+        ? "Quality verified"
+        : isTerminal
+        ? "Validation complete"
+        : "Quality validation",
+      state: qaState,
+    },
+    {
+      id: "COMPLETION",
+      title:
+        isSucceeded && !isQaFailed
+          ? "Completed"
+          : isRunFailed || isQaFailed
+          ? run.status === "TIMEOUT"
+            ? "Timed Out"
+            : run.status === "CANCELLED"
+            ? "Cancelled"
+            : "Failed"
+          : "Completion",
+      description:
+        isSucceeded && !isQaFailed
+          ? finishReason
+            ? `Reason: ${finishReason}`
+            : "Finished cleanly"
+          : isRunFailed || isQaFailed
+          ? run.error || (isQaFailed ? "QA validation failed" : "Execution error")
+          : "Awaiting completion",
+      state: completionState,
+    },
+  ]
 
   // Filtered & Paginated Endpoints
   const filteredEndpoints = useMemo(() => {
@@ -377,7 +520,114 @@ export function RunOverview({
         />
       </div>
 
-      {/* ── 2. Live Crawler Running Banner ── */}
+      {/* ── 2. Execution Lifecycle Stepper / Timeline ── */}
+      <div className={cn(cardPanel, "p-4 sm:p-5 space-y-3.5")}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border">
+          <h3 className={sectionHeader}>
+            <Activity className="size-4 shrink-0 text-muted-foreground" />
+            <span>Execution Lifecycle</span>
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-muted-foreground">
+            {run.containerId && (
+              <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border/60">
+                <span className="text-muted-foreground font-sans">Container:</span>
+                <span className="text-foreground font-semibold">{truncateId(run.containerId, 10)}</span>
+                <CopyButton value={run.containerId} size="icon-xs" />
+              </div>
+            )}
+            {run.workerId && (
+              <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border/60">
+                <span className="text-muted-foreground font-sans">Worker:</span>
+                <span className="text-foreground">{run.workerId}</span>
+              </div>
+            )}
+            {run.exitCode !== null && (
+              <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border/60">
+                <span className="text-muted-foreground font-sans">Exit Code:</span>
+                <span
+                  className={cn(
+                    "font-bold",
+                    run.exitCode === 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  )}
+                >
+                  {run.exitCode}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Stepper Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {steps.map((step, idx) => {
+            const isDone = step.state === "completed"
+            const isActive = step.state === "running"
+            const isError = step.state === "failed"
+            return (
+              <div
+                key={step.id}
+                className={cn(
+                  "p-3 rounded-md border text-xs transition-all relative flex flex-col justify-between gap-1.5",
+                  isDone
+                    ? "border-emerald-500/25 bg-emerald-500/5 text-emerald-950 dark:text-emerald-200"
+                    : isActive
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-200 ring-1 ring-amber-500/25 font-medium"
+                    : isError
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-950 dark:text-rose-200 font-medium"
+                    : "border-border/50 bg-muted/10 text-muted-foreground"
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-xs tracking-tight flex items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "size-4 rounded-full flex items-center justify-center text-[10px] font-mono font-bold shrink-0",
+                        isDone
+                          ? "bg-emerald-600 text-white"
+                          : isActive
+                          ? "bg-amber-500 text-amber-950"
+                          : isError
+                          ? "bg-rose-600 text-white"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="truncate">{step.title}</span>
+                  </span>
+                  {isDone ? (
+                    <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : isActive ? (
+                    <RotateCw className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0 animate-spin" />
+                  ) : isError ? (
+                    <XCircle className="size-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                  ) : (
+                    <Clock className="size-3.5 text-muted-foreground/40 shrink-0" />
+                  )}
+                </div>
+                <p
+                  className={cn(
+                    "text-[11px] leading-snug line-clamp-2",
+                    isDone
+                      ? "text-emerald-800/80 dark:text-emerald-300/80"
+                      : isActive
+                      ? "text-amber-800/90 dark:text-amber-300/90"
+                      : isError
+                      ? "text-rose-800/90 dark:text-rose-300/90"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {step.description}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* ── 3. Live Crawler Running Banner ── */}
       {isRunning && (
         <div className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
@@ -399,7 +649,7 @@ export function RunOverview({
         </div>
       )}
 
-      {/* ── 3. Failure Diagnostics (Execution error) ── */}
+      {/* ── 4. Failure Diagnostics (Execution error) ── */}
       {isRunFailed && run.error && (
         <div className="p-4 rounded-md border border-destructive/40 bg-destructive/10 text-destructive space-y-1.5">
           <div className="flex items-center gap-2 font-semibold text-xs">
@@ -417,7 +667,7 @@ export function RunOverview({
         </div>
       )}
 
-      {/* ── 4. QA Failure Notice (Status & Why it failed) ── */}
+      {/* ── 5. QA Failure Notice (Status & Why it failed) ── */}
       {isQaFailed && (
         <div className="p-4 rounded-md border border-rose-500/30 bg-rose-500/10 text-rose-950 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
@@ -443,7 +693,7 @@ export function RunOverview({
         </div>
       )}
 
-      {/* ── 5. Request & Endpoint Activity (Real-time URLs, endpoints, hits & status codes) ── */}
+      {/* ── 6. Request & Endpoint Activity (Real-time URLs, endpoints, hits & status codes) ── */}
       <div className={cn(cardPanel, "p-5 space-y-4")}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border">
           <div>
@@ -735,7 +985,7 @@ export function RunOverview({
         )}
       </div>
 
-      {/* ── 6. Telemetry & Environment Details Grid ── */}
+      {/* ── 7. Telemetry & Environment Details Grid ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Network & Engine Telemetry */}
         <div className={cn(cardPanel, "p-5 space-y-3")}>
@@ -837,7 +1087,7 @@ export function RunOverview({
         </div>
       </div>
 
-      {/* ── 7. Collapsible Raw Scrapy Counters ── */}
+      {/* ── 8. Collapsible Raw Scrapy Counters ── */}
       {hasStats && (
         <div className={cn(cardPanel, "p-4 space-y-3")}>
           <button
