@@ -366,7 +366,7 @@ export default function WorkflowsPage() {
                 <tr>
                   <th className="px-4 py-3">Workflow</th>
                   <th className="px-4 py-3">Project</th>
-                  <th className="px-4 py-3">Steps</th>
+                  <th className="px-4 py-3 text-center">Steps</th>
                   <th className="px-4 py-3">Version</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Updated</th>
@@ -399,7 +399,7 @@ export default function WorkflowsPage() {
                           {w.projectName || "—"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold text-foreground">
+                      <td className="px-4 py-3 text-center font-mono font-bold text-foreground">
                         {steps}
                       </td>
                       <td className="px-4 py-3 font-mono text-muted-foreground">

@@ -227,9 +227,9 @@ export function ProjectsList({ projects, defaultPageSize = 10 }: ProjectsListPro
                 <th className="px-4 py-3">Project</th>
                 <th className="px-4 py-3">Repository</th>
                 <th className="px-4 py-3">Created By</th>
-                <th className="px-4 py-3">Spiders</th>
-                <th className="px-4 py-3">Deployments</th>
-                <th className="px-4 py-3">Runs</th>
+                <th className="px-4 py-3 text-center">Spiders</th>
+                <th className="px-4 py-3 text-center">Deployments</th>
+                <th className="px-4 py-3 text-center">Runs</th>
                 <th className="px-4 py-3">Last Run</th>
               </tr>
             </thead>
@@ -272,13 +272,13 @@ export function ProjectsList({ projects, defaultPageSize = 10 }: ProjectsListPro
                   <td className="px-4 py-3 text-muted-foreground">
                     <span>{project.createdByName || "Aakash Dhakal"}</span>
                   </td>
-                  <td className="px-4 py-3 font-mono font-bold text-foreground">
+                  <td className="px-4 py-3 text-center font-mono font-bold text-foreground">
                     {project.crawlersCount ?? 0}
                   </td>
-                  <td className="px-4 py-3 font-mono text-muted-foreground">
+                  <td className="px-4 py-3 text-center font-mono text-muted-foreground">
                     {project.deploymentsCount}
                   </td>
-                  <td className="px-4 py-3 font-mono font-bold text-foreground">
+                  <td className="px-4 py-3 text-center font-mono font-bold text-foreground">
                     {project.runsCount}
                   </td>
                   <td className="px-4 py-3">

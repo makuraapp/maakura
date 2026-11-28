@@ -80,10 +80,10 @@ export default async function DashboardPage() {
 									<tr>
 										<th className="px-4 py-3">Project</th>
 										<th className="px-4 py-3">Provider</th>
-										<th className="px-4 py-3">Deployments</th>
-										<th className="px-4 py-3">Spiders</th>
-										<th className="px-4 py-3">Runs</th>
-										<th className="px-4 py-3">Active</th>
+										<th className="px-4 py-3 text-center">Deployments</th>
+										<th className="px-4 py-3 text-center">Spiders</th>
+										<th className="px-4 py-3 text-center">Runs</th>
+										<th className="px-4 py-3 text-center">Active</th>
 										<th className="px-4 py-3">Last Run</th>
 									</tr>
 								</thead>
@@ -102,16 +102,16 @@ export default async function DashboardPage() {
 											<td className="px-4 py-3 text-muted-foreground">
 												{proj.provider === "zyte" ? "Zyte" : "Docker"}
 											</td>
-											<td className="px-4 py-3 font-mono text-muted-foreground">
+											<td className="px-4 py-3 text-center font-mono text-muted-foreground">
 												{proj.deploymentsCount}
 											</td>
-											<td className="px-4 py-3 font-mono text-muted-foreground">
+											<td className="px-4 py-3 text-center font-mono text-muted-foreground">
 												{proj.crawlersCount ?? 0}
 											</td>
-											<td className="px-4 py-3 font-mono text-muted-foreground">
+											<td className="px-4 py-3 text-center font-mono text-muted-foreground">
 												{proj.runsCount}
 											</td>
-											<td className="px-4 py-3">
+											<td className="px-4 py-3 text-center">
 												{proj.activeRunsCount > 0 ?
 													<StatusBadge status="RUNNING" size="sm" />
 												:	<span className="text-muted-foreground">-</span>}

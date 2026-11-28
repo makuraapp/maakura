@@ -252,8 +252,8 @@ export function SpidersList({
                 <th className="px-4 py-3">Version</th>
                 <th className="px-4 py-3">Added By</th>
                 <th className="px-4 py-3">Last Run</th>
-                <th className="px-4 py-3">Items</th>
-                <th className="px-4 py-3">Runs</th>
+                <th className="px-4 py-3 text-center">Items</th>
+                <th className="px-4 py-3 text-center">Runs</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -335,10 +335,10 @@ export function SpidersList({
                         <span className="text-muted-foreground italic">Never executed</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-foreground">
+                    <td className="px-4 py-3 text-center font-mono font-bold text-foreground">
                       {spider.itemsCount ?? 0}
                     </td>
-                    <td className="px-4 py-3 font-mono text-muted-foreground">
+                    <td className="px-4 py-3 text-center font-mono text-muted-foreground">
                       {spider.runsCount ?? 0}
                     </td>
                   </tr>

@@ -136,7 +136,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                 <th className="px-5 py-3.5">Commit / Branch</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Registered</th>
-                <th className="px-5 py-3.5">Runs</th>
+                <th className="px-5 py-3.5 text-center">Runs</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -269,7 +269,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                       <RelativeTime date={d.createdAt} />
                     </td>
 
-                    <td className="px-5 py-3.5 font-mono font-bold text-foreground">
+                    <td className="px-5 py-3.5 text-center font-mono font-bold text-foreground">
                       {d.runsCount ?? 0}
                     </td>
 

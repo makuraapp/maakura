@@ -291,7 +291,7 @@ export function RunTable({
 									<th className="px-4 py-3">Deployment</th>
 									<th className="px-4 py-3">Started</th>
 									<th className="px-4 py-3">Duration</th>
-									<th className="px-4 py-3">Items</th>
+									<th className="px-4 py-3 text-center">Items</th>
 									<th className="px-4 py-3 w-10"></th>
 								</tr>
 							</thead>
@@ -355,7 +355,7 @@ export function RunTable({
 										<td className="px-4 py-3 font-mono text-muted-foreground">
 											{formatDuration(run.startedAt, run.finishedAt)}
 										</td>
-										<td className="px-4 py-3 font-mono font-bold text-foreground">
+										<td className="px-4 py-3 text-center font-mono font-bold text-foreground">
 											{run.itemsCount ?? 0}
 										</td>
 										<td className="px-2 py-3">
