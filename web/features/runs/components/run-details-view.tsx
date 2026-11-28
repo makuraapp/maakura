@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
@@ -38,7 +38,7 @@ import { getExportsAction } from "@/features/exports/actions/export-actions"
 import { RunOverview } from "./run-overview"
 import { RunRequests, RunRequestsToolbar } from "./run-requests"
 import { RunLogs, RunLogsToolbar } from "./run-logs"
-import { RunItems, RunItemsToolbar } from "./run-items"
+import { RunItems, RunItemsToolbar, type ItemViewFormat } from "./run-items"
 import { RunLifecycleTimeline } from "./run-lifecycle-timeline"
 import { useRunLive } from "../hooks/use-run-live"
 import { cancelRunAction, rerunAction } from "../actions/run-actions"
@@ -215,11 +215,23 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
   const [logsDisplayLimit, setLogsDisplayLimit] = useState<number>(500)
 
   // Tab-level Items toolbar state
+  const defaultItemsFormat: ItemViewFormat = useMemo(() => {
+    const fmt = (run.outputFormat || "").toLowerCase()
+    if (fmt === "csv") return "csv"
+    if (fmt === "jsonl") return "jsonl"
+    return "json"
+  }, [run.outputFormat])
+
+  const [itemsFormat, setItemsFormat] = useState<ItemViewFormat>(defaultItemsFormat)
   const [itemsSearch, setItemsSearch] = useState("")
   const [itemsDisplayLimit, setItemsDisplayLimit] = useState<number>(100)
   const [itemsIsAllExpanded, setItemsIsAllExpanded] = useState(true)
   const [itemsExpandAllSignal, setItemsExpandAllSignal] = useState(0)
   const [itemsCollapseAllSignal, setItemsCollapseAllSignal] = useState(0)
+
+  useEffect(() => {
+    setItemsFormat(defaultItemsFormat)
+  }, [defaultItemsFormat])
 
   const handleToggleItemsExpandCollapse = () => {
     if (itemsIsAllExpanded) {
@@ -421,6 +433,8 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
           <RunItemsToolbar
             search={itemsSearch}
             onSearchChange={setItemsSearch}
+            format={itemsFormat}
+            onFormatChange={setItemsFormat}
             isAllExpanded={itemsIsAllExpanded}
             onToggleExpandCollapse={handleToggleItemsExpandCollapse}
             totalCount={itemsTotal}
@@ -493,6 +507,8 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             items={items}
             totalCount={itemsTotal}
             search={itemsSearch}
+            format={itemsFormat}
+            onFormatChange={setItemsFormat}
             displayLimit={itemsDisplayLimit}
             expandAllSignal={itemsExpandAllSignal}
             collapseAllSignal={itemsCollapseAllSignal}

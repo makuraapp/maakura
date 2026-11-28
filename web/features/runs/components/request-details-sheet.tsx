@@ -2,11 +2,11 @@
 
 import { useState } from "react"
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -118,13 +118,11 @@ export function RequestDetailsSheet({
   const hasResHeaders = Object.keys(resHeaders).length > 0
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-2xl p-0 flex flex-col bg-background border-l border-border shadow-xl z-50 overflow-hidden"
-      >
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-full sm:max-w-3xl lg:max-w-4xl p-0 flex flex-col bg-background border border-border shadow-2xl z-50 overflow-hidden max-h-[88vh] rounded-lg">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-border bg-card/60 shrink-0">
+        <DialogHeader className="p-4 sm:p-5 border-b border-border bg-card/60 shrink-0 pr-12 text-left">
+          <DialogTitle className="sr-only">Request Details</DialogTitle>
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Badge
               variant="outline"
@@ -196,7 +194,7 @@ export function RequestDetailsSheet({
               </div>
             </div>
           )}
-        </div>
+        </DialogHeader>
 
         {/* Tab Navigation */}
         <div className="px-4 border-b border-border bg-muted/30 shrink-0">
@@ -518,7 +516,9 @@ export function RequestDetailsSheet({
             </div>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }
+
+export const RequestDetailsDialog = RequestDetailsSheet

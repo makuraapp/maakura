@@ -42,7 +42,7 @@ import { cardPanel, sectionHeader, tableShell } from "@/lib/ui-classes"
 import { cn, formatDuration, truncateId, maskProxyUrl } from "@/lib/utils"
 import type { CrawlRun, CrawlStat, CrawlLog, CrawlItem, CrawlRequest } from "../types"
 import type { QaRun, QaRuleResult, QaRunStatus } from "@/features/qa/types"
-import { RequestDetailsSheet } from "./request-details-sheet"
+import { RequestDetailsDialog } from "./request-details-sheet"
 
 export interface EndpointHit {
   url: string
@@ -113,12 +113,8 @@ export function RunOverview({
   onSelectTab,
 }: RunOverviewProps) {
   const [showRawStats, setShowRawStats] = useState(false)
-  const [endpointSearch, setEndpointSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState("ALL")
-  const [endpointPage, setEndpointPage] = useState(1)
   const [selectedRequest, setSelectedRequest] = useState<CrawlRequest | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const pageSize = 10
 
   // 1. Live Duration Timer
   const [now, setNow] = useState<number>(Date.now())
@@ -517,76 +513,47 @@ export function RunOverview({
   const isRunFailed = ["FAILED", "TIMEOUT", "LOST", "STARTUP_FAILED"].includes(run.status)
   const isTerminal = ["SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED", "LOST", "STARTUP_FAILED"].includes(run.status)
 
-  // Filtered & Paginated Endpoints
-  const filteredEndpoints = useMemo(() => {
-    const q = endpointSearch.trim().toLowerCase()
-    return endpointHits.filter((item) => {
-      const matchesSearch =
-        !q ||
-        item.endpoint.toLowerCase().includes(q) ||
-        item.url.toLowerCase().includes(q) ||
-        item.host.toLowerCase().includes(q)
-
-      if (!matchesSearch) return false
-
-      if (statusFilter === "ALL") return true
-      if (statusFilter === "2xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("2"))
-      if (statusFilter === "3xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("3"))
-      if (statusFilter === "4xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("4"))
-      if (statusFilter === "5xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("5"))
-
-      return Boolean(item.statusCodes[parseInt(statusFilter, 10)])
-    })
-  }, [endpointHits, endpointSearch, statusFilter])
-
-  const totalEndpointPages = Math.max(1, Math.ceil(filteredEndpoints.length / pageSize))
-  const safeEndpointPage = Math.min(endpointPage, totalEndpointPages)
-  const pagedEndpoints = filteredEndpoints.slice(
-    (safeEndpointPage - 1) * pageSize,
-    safeEndpointPage * pageSize
-  )
-
-  const handleInspectEndpoint = (item: EndpointHit) => {
-    // Try to find the exact CrawlRequest from requests list
-    const found = requests.find(
-      (r) =>
-        r.url === item.url ||
-        (r.method === item.method && (r.url.includes(item.endpoint) || item.url.includes(r.url)))
-    )
-    if (found) {
-      setSelectedRequest(found)
-    } else {
-      let params = item.requestParams || null
-      if (!params) {
-        try {
-          const u = new URL(item.url)
-          if (u.search) params = Object.fromEntries(u.searchParams.entries())
-        } catch {}
-      }
-      setSelectedRequest({
-        id: 0,
-        runId: run.id,
-        url: item.url,
-        method: item.method,
-        status: item.lastStatus,
-        statusText:
-          item.lastStatus === 200
-            ? "OK"
-            : item.lastStatus === 404
-            ? "Not Found"
-            : `HTTP ${item.lastStatus}`,
-        durationMs: item.durationMs ?? null,
-        requestHeaders: item.requestHeaders ?? null,
-        requestParams: params,
-        requestPayload: item.requestPayload ?? null,
-        requestCookies: item.requestCookies ?? null,
-        responseHeaders: item.responseHeaders ?? null,
-        responseSize: item.responseSize ?? null,
-        responsePreview: item.responsePreview ?? null,
-        error: item.error ?? null,
-        createdAt: item.lastSeenAt || new Date().toISOString(),
-      })
+  // Derive the last 5-6 recent network requests (updates in real time as crawler runs)
+  const recentRequests = useMemo(() => {
+    if (requests && requests.length > 0) {
+      return [...requests]
+        .sort((a, b) => {
+          if (b.id && a.id) return b.id - a.id
+          const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0
+          const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0
+          return tb - ta
+        })
+        .slice(0, 6)
     }
+
+    // Fallback if requests array isn't populated directly but endpointHits has items
+    return endpointHits.slice(0, 6).map((item, idx) => ({
+      id: idx,
+      runId: run.id,
+      url: item.url,
+      method: item.method,
+      status: item.lastStatus,
+      statusText:
+        item.lastStatus === 200
+          ? "OK"
+          : item.lastStatus === 404
+          ? "Not Found"
+          : `HTTP ${item.lastStatus}`,
+      durationMs: item.durationMs ?? null,
+      requestHeaders: item.requestHeaders ?? null,
+      requestParams: item.requestParams ?? null,
+      requestPayload: item.requestPayload ?? null,
+      requestCookies: item.requestCookies ?? null,
+      responseHeaders: item.responseHeaders ?? null,
+      responseSize: item.responseSize ?? null,
+      responsePreview: item.responsePreview ?? null,
+      error: item.error ?? null,
+      createdAt: item.lastSeenAt || new Date().toISOString(),
+    }))
+  }, [requests, endpointHits, run.id])
+
+  const handleInspectRequest = (req: CrawlRequest) => {
+    setSelectedRequest(req)
     setSheetOpen(true)
   }
 
@@ -706,28 +673,35 @@ export function RunOverview({
         </div>
       )}
 
-      {/* ── 6. Request & Endpoint Activity (Real-time URLs, endpoints, hits & status codes) ── */}
+      {/* ── 6. Recent Network Requests (Last 5-6 crawler requests, real-time) ── */}
       <div className={cn(cardPanel, "p-5 space-y-4")}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border">
           <div>
-            <h3 className={sectionHeader}>
-              <Radio className="size-4 shrink-0 text-primary" />
-              <span>Request & Endpoint Activity</span>
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className={sectionHeader}>
+                <Radio className={cn("size-4 shrink-0 text-primary", isRunning && "animate-pulse")} />
+                <span>Recent Network Requests</span>
+              </h3>
+              {isRunning && (
+                <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
+                  Live
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Live URLs, endpoints requested, frequency counts, and HTTP status codes
+              Last {recentRequests.length} requests made by the spider · Updates in real-time
             </p>
           </div>
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-mono text-muted-foreground shrink-0">
-              {endpointHits.length} endpoint{endpointHits.length === 1 ? "" : "s"} · {responseCount} total hits
+              {requestsTotal || requests.length || responseCount} total requests
             </span>
             {onSelectTab && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => onSelectTab("requests")}
-                className="h-7 text-xs gap-1.5 font-medium shrink-0"
+                className="h-7 text-xs gap-1.5 font-medium shrink-0 cursor-pointer"
               >
                 <span>View Full Requests</span>
                 <ArrowRight className="size-3" />
@@ -736,165 +710,47 @@ export function RunOverview({
           </div>
         </div>
 
-        {/* HTTP Status Breakdown Grid & Distribution Bar */}
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
-              <span className="text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400 block">
-                2xx Success
+        {/* Status Breakdown Mini-Pills Bar */}
+        {totalStatusResponses > 0 && (
+          <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
+            <span className="text-muted-foreground text-[11px] font-sans">Status summary:</span>
+            {status200 > 0 && (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
+                2xx: {status200}
+              </Badge>
+            )}
+            {status3xx > 0 && (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/5">
+                3xx: {status3xx}
+              </Badge>
+            )}
+            {status4xx > 0 && (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5">
+                4xx: {status4xx}
+              </Badge>
+            )}
+            {status5xx > 0 && (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/5">
+                5xx: {status5xx}
+              </Badge>
+            )}
+            {successRate && (
+              <span className="text-[11px] text-muted-foreground ml-auto font-sans">
+                Success rate: <span className="font-semibold text-foreground font-mono">{successRate}%</span>
               </span>
-              <span className="text-base font-bold font-mono text-foreground">
-                {status200.toLocaleString("en-US")}
-              </span>
-              {totalStatusResponses > 0 && (
-                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                  {((status200 / totalStatusResponses) * 100).toFixed(1)}%
-                </span>
-              )}
-            </div>
-
-            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
-              <span className="text-[10px] font-semibold uppercase text-blue-600 dark:text-blue-400 block">
-                3xx Redirect
-              </span>
-              <span className="text-base font-bold font-mono text-foreground">
-                {status3xx.toLocaleString("en-US")}
-              </span>
-              {totalStatusResponses > 0 && (
-                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                  {((status3xx / totalStatusResponses) * 100).toFixed(1)}%
-                </span>
-              )}
-            </div>
-
-            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
-              <span className="text-[10px] font-semibold uppercase text-amber-600 dark:text-amber-400 block">
-                4xx Client Error
-              </span>
-              <span className="text-base font-bold font-mono text-foreground">
-                {status4xx.toLocaleString("en-US")}
-              </span>
-              {totalStatusResponses > 0 && (
-                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                  {((status4xx / totalStatusResponses) * 100).toFixed(1)}%
-                </span>
-              )}
-            </div>
-
-            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
-              <span className="text-[10px] font-semibold uppercase text-rose-600 dark:text-rose-400 block">
-                5xx Server Error
-              </span>
-              <span className="text-base font-bold font-mono text-foreground">
-                {status5xx.toLocaleString("en-US")}
-              </span>
-              {totalStatusResponses > 0 && (
-                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                  {((status5xx / totalStatusResponses) * 100).toFixed(1)}%
-                </span>
-              )}
-            </div>
-          </div>
-
-          {totalStatusResponses > 0 && (
-            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden flex">
-              {status200 > 0 && (
-                <div
-                  style={{ width: `${(status200 / totalStatusResponses) * 100}%` }}
-                  className="bg-emerald-500 h-full transition-all"
-                  title={`2xx: ${status200}`}
-                />
-              )}
-              {status3xx > 0 && (
-                <div
-                  style={{ width: `${(status3xx / totalStatusResponses) * 100}%` }}
-                  className="bg-blue-500 h-full transition-all"
-                  title={`3xx: ${status3xx}`}
-                />
-              )}
-              {status4xx > 0 && (
-                <div
-                  style={{ width: `${(status4xx / totalStatusResponses) * 100}%` }}
-                  className="bg-amber-500 h-full transition-all"
-                  title={`4xx: ${status4xx}`}
-                />
-              )}
-              {status5xx > 0 && (
-                <div
-                  style={{ width: `${(status5xx / totalStatusResponses) * 100}%` }}
-                  className="bg-rose-500 h-full transition-all"
-                  title={`5xx: ${status5xx}`}
-                />
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Search & Filter Toolbar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
-          <div className="relative flex-1 max-w-sm sm:max-w-md">
-            <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              type="search"
-              placeholder="Filter endpoints by URL or path..."
-              value={endpointSearch}
-              onChange={(e) => {
-                setEndpointSearch(e.target.value)
-                setEndpointPage(1)
-              }}
-              className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:font-sans placeholder:text-[11px] placeholder:text-muted-foreground"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => {
-                setStatusFilter(val || "ALL")
-                setEndpointPage(1)
-              }}
-            >
-              <SelectTrigger className="text-xs h-9 w-[150px] shrink-0">
-                <Filter className="size-3.5 text-muted-foreground shrink-0" />
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL" className="text-xs">All Responses</SelectItem>
-                <SelectItem value="2xx" className="text-xs">2xx Success</SelectItem>
-                <SelectItem value="3xx" className="text-xs">3xx Redirects</SelectItem>
-                <SelectItem value="4xx" className="text-xs">4xx Errors</SelectItem>
-                <SelectItem value="5xx" className="text-xs">5xx Server Errors</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {(Boolean(endpointSearch.trim()) || statusFilter !== "ALL") && (
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => {
-                  setEndpointSearch("")
-                  setStatusFilter("ALL")
-                  setEndpointPage(1)
-                }}
-                className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                Reset
-              </Button>
             )}
           </div>
-        </div>
+        )}
 
-        {/* Endpoints Table */}
-        {filteredEndpoints.length === 0 ? (
+        {/* Requests Table */}
+        {recentRequests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground rounded-md border border-dashed border-border p-6 bg-muted/5">
             <Radio className="size-6 text-muted-foreground/40 mb-2" />
-            <p className="text-xs font-medium text-foreground">No matching request endpoints</p>
+            <p className="text-xs font-medium text-foreground">No network requests recorded yet</p>
             <p className="text-[11px] text-muted-foreground mt-0.5 max-w-sm">
-              {endpointHits.length === 0
-                ? isRunning
-                  ? "HTTP requests will appear here in real-time as the crawler discovers pages."
-                  : "No crawled requests were logged during this execution."
-                : "No endpoints matched the active search or status filter."}
+              {isRunning
+                ? "HTTP requests will appear here in real-time as the spider crawls pages."
+                : "No HTTP requests were logged for this crawl run."}
             </p>
           </div>
         ) : (
@@ -903,135 +759,122 @@ export function RunOverview({
               <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
                 <tr>
                   <th className="px-4 py-2.5 w-20">Method</th>
-                  <th className="px-4 py-2.5">Endpoint & URL</th>
-                  <th className="px-4 py-2.5 text-center w-20">Hits</th>
-                  <th className="px-4 py-2.5 text-center">Status Codes</th>
-                  <th className="px-4 py-2.5 text-center w-24">Duration</th>
-                  <th className="px-4 py-2.5 w-28 text-right">Last Hit</th>
+                  <th className="px-4 py-2.5 w-24">Status</th>
+                  <th className="px-4 py-2.5">URL & Endpoint</th>
+                  <th className="px-4 py-2.5 text-center w-28">Duration</th>
+                  <th className="px-4 py-2.5 text-center w-24">Size</th>
+                  <th className="px-4 py-2.5 w-28 text-right">Time</th>
                   <th className="px-4 py-2.5 w-20 text-center">Inspect</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {pagedEndpoints.map((item) => (
-                  <tr
-                    key={`${item.method}-${item.url}`}
-                    onClick={() => handleInspectEndpoint(item)}
-                    className="hover:bg-muted/30 cursor-pointer transition-colors group"
-                  >
-                    <td className="px-4 py-2.5">
-                      <Badge
-                        variant={item.method === "POST" ? "info" : "outline"}
-                        className="font-mono text-[10px] px-1.5 py-0 uppercase"
-                      >
-                        {item.method}
-                      </Badge>
-                    </td>
+                {recentRequests.map((req, idx) => {
+                  const statusNum = req.status || 200
+                  const statusVariant =
+                    statusNum >= 200 && statusNum < 300
+                      ? "success"
+                      : statusNum >= 300 && statusNum < 400
+                      ? "info"
+                      : statusNum >= 400 && statusNum < 500
+                      ? "warning"
+                      : "destructive"
 
-                    <td className="px-4 py-2.5">
-                      <div className="flex flex-col gap-0.5 max-w-md">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-medium text-foreground truncate" title={item.endpoint}>
-                            {item.endpoint}
-                          </span>
-                          <CopyButton value={item.url} size="icon-xs" label="URL copied" />
+                  let host = ""
+                  let path = req.url
+                  try {
+                    const parsed = new URL(req.url)
+                    host = parsed.host
+                    path = parsed.pathname + (parsed.search || "")
+                  } catch {}
+
+                  return (
+                    <tr
+                      key={req.id || `${req.url}-${idx}`}
+                      onClick={() => handleInspectRequest(req)}
+                      className="hover:bg-muted/30 cursor-pointer transition-colors group"
+                    >
+                      <td className="px-4 py-2.5">
+                        <Badge
+                          variant={req.method === "POST" ? "info" : "outline"}
+                          className="font-mono text-[10px] px-1.5 py-0 uppercase"
+                        >
+                          {req.method || "GET"}
+                        </Badge>
+                      </td>
+
+                      <td className="px-4 py-2.5">
+                        <Badge
+                          variant={statusVariant as any}
+                          className="text-[10px] font-mono px-1.5 py-0"
+                        >
+                          {req.status || "—"} {req.statusText ? req.statusText : ""}
+                        </Badge>
+                      </td>
+
+                      <td className="px-4 py-2.5">
+                        <div className="flex flex-col gap-0.5 max-w-md">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-medium text-foreground truncate" title={req.url}>
+                              {path}
+                            </span>
+                            <CopyButton value={req.url} size="icon-xs" label="URL copied" />
+                          </div>
+                          {host && (
+                            <span className="text-[11px] text-muted-foreground font-mono truncate" title={req.url}>
+                              {host}
+                            </span>
+                          )}
                         </div>
-                        {item.host && (
-                          <span className="text-[11px] text-muted-foreground font-mono truncate" title={item.url}>
-                            {item.host}
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="px-4 py-2.5 text-center font-mono font-bold text-foreground">
-                      {item.hits}
-                    </td>
+                      <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-[11px]">
+                        {req.durationMs !== null && req.durationMs !== undefined ? `${req.durationMs} ms` : "—"}
+                      </td>
 
-                    <td className="px-4 py-2.5 text-center">
-                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        {Object.entries(item.statusCodes).map(([code, count]) => {
-                          const c = parseInt(code, 10)
-                          const variant =
-                            c >= 200 && c < 300
-                              ? "success"
-                              : c >= 300 && c < 400
-                              ? "info"
-                              : c >= 400 && c < 500
-                              ? "warning"
-                              : "destructive"
-                          return (
-                            <Badge
-                              key={code}
-                              variant={variant as any}
-                              className="text-[10px] font-mono px-1.5 py-0 select-none"
-                            >
-                              {code}
-                              {count > 1 ? ` (×${count})` : ""}
-                            </Badge>
-                          )
-                        })}
-                      </div>
-                    </td>
+                      <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-[11px]">
+                        {req.responseSize !== null && req.responseSize !== undefined ? formatBytes(req.responseSize) : "—"}
+                      </td>
 
-                    <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-[11px]">
-                      {item.durationMs !== null && item.durationMs !== undefined ? `${item.durationMs} ms` : "—"}
-                    </td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground">
+                        <RelativeTime date={req.createdAt} fallback="—" />
+                      </td>
 
-                    <td className="px-4 py-2.5 text-right text-muted-foreground">
-                      <RelativeTime date={item.lastSeenAt} fallback="—" />
-                    </td>
-
-                    <td className="px-4 py-2.5 text-center">
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleInspectEndpoint(item)
-                        }}
-                        title="Inspect full request & response details"
-                        className="size-6 text-muted-foreground hover:text-foreground"
-                      >
-                        <ArrowRight className="size-3.5" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="px-4 py-2.5 text-center">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleInspectRequest(req)
+                          }}
+                          title="Inspect full request & response details"
+                          className="size-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <ArrowRight className="size-3.5" />
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
         )}
 
-        {/* Pagination */}
-        {filteredEndpoints.length > pageSize && (
-          <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
+        {/* Footer Jump Link */}
+        {recentRequests.length > 0 && onSelectTab && (
+          <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/50">
             <span>
-              Showing {(safeEndpointPage - 1) * pageSize + 1}-
-              {Math.min(safeEndpointPage * pageSize, filteredEndpoints.length)} of {filteredEndpoints.length}
+              Showing last {recentRequests.length} requests in preview
             </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="icon-xs"
-                onClick={() => setEndpointPage((p) => Math.max(1, p - 1))}
-                disabled={safeEndpointPage <= 1}
-                className="cursor-pointer"
-              >
-                <ChevronLeft className="size-3.5" />
-              </Button>
-              <span className="font-semibold text-foreground px-1 tabular-nums">
-                {safeEndpointPage} / {totalEndpointPages}
-              </span>
-              <Button
-                variant="outline"
-                size="icon-xs"
-                onClick={() => setEndpointPage((p) => Math.min(totalEndpointPages, p + 1))}
-                disabled={safeEndpointPage >= totalEndpointPages}
-                className="cursor-pointer"
-              >
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onSelectTab("requests")}
+              className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium cursor-pointer"
+            >
+              <span>Explore all {requestsTotal || requests.length || responseCount} requests</span>
+              <ArrowRight className="size-3" />
+            </button>
           </div>
         )}
       </div>
@@ -1162,8 +1005,8 @@ export function RunOverview({
         </div>
       )}
 
-      {/* Inspector Slide-Over for full Request/Response inspection */}
-      <RequestDetailsSheet
+      {/* Inspector Dialog Popup for full Request/Response inspection */}
+      <RequestDetailsDialog
         request={selectedRequest}
         open={sheetOpen}
         onOpenChange={setSheetOpen}
