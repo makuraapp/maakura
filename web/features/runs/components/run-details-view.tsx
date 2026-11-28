@@ -249,7 +249,6 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
                 {run.spiderName}
               </h1>
               <StatusBadge status={run.status} size="lg" showIcon />
-              <QaStatusBadge status={runningQa ? "RUNNING" : (run.qaStatus as any)} />
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground font-mono">
@@ -337,38 +336,18 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             <TabsTrigger value="logs" className="gap-1.5">
               <FileText className="size-3.5" />
               <span>Logs</span>
-              {logs.length > 0 && (
-                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
-                  {logs.length}
-                </span>
-              )}
             </TabsTrigger>
             <TabsTrigger value="items" className="gap-1.5">
               <Database className="size-3.5" />
               <span>Items</span>
-              {itemsTotal > 0 && (
-                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
-                  {itemsTotal}
-                </span>
-              )}
             </TabsTrigger>
             <TabsTrigger value="exports" className="gap-1.5">
               <Download className="size-3.5" />
               <span>Exports</span>
-              {exportsQuery.data && exportsQuery.data.length > 0 && (
-                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
-                  {exportsQuery.data.length}
-                </span>
-              )}
             </TabsTrigger>
             <TabsTrigger value="qa" className="gap-1.5">
               <ShieldCheck className="size-3.5" />
               <span>Validation</span>
-              {run.qaStatus && (
-                <span className="ml-1">
-                  <QaStatusBadge status={runningQa ? "RUNNING" : (run.qaStatus as any)} size="sm" />
-                </span>
-              )}
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -415,6 +394,8 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
           <RunOverview
             run={run}
             stats={stats}
+            logs={logs}
+            itemsCount={itemsTotal}
             qaData={qaData}
             runningQa={runningQa}
             onRunQa={handleRunQa}

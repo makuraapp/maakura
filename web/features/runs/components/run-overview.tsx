@@ -1,48 +1,62 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import {
   CheckCircle2,
-  XCircle,
   Clock,
-  RotateCw,
   HardDrive,
-  Cloud,
   Database,
-  FileCode,
-  Shield,
-  Sliders,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  ChevronDown,
   ShieldCheck,
   AlertTriangle,
-  Activity,
+  ArrowDownToLine,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ArrowRight,
-  Loader2,
-  FileText,
   Radio,
   Server,
   Filter,
+  Search,
+  ExternalLink,
+  RotateCw,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { CopyButton } from "@/components/shared/copy-button"
 import { JsonViewer } from "@/components/shared/json-viewer"
 import { StatTile } from "@/components/shared/stat-tile"
 import { QaStatusBadge } from "@/features/qa/components/qa-status-badge"
-import {
-  cardPanel,
-  sectionHeader,
-} from "@/lib/ui-classes"
+import { RelativeTime } from "@/components/shared/relative-time"
+import { cardPanel, sectionHeader, tableShell } from "@/lib/ui-classes"
 import { cn, formatDuration, truncateId, maskProxyUrl } from "@/lib/utils"
-import type { CrawlRun, CrawlStat } from "../types"
+import type { CrawlRun, CrawlStat, CrawlLog } from "../types"
 import type { QaRun, QaRuleResult, QaRunStatus } from "@/features/qa/types"
+
+export interface EndpointHit {
+  url: string
+  method: string
+  endpoint: string
+  host: string
+  hits: number
+  statusCodes: Record<number, number>
+  lastStatus: number
+  lastSeenAt: string | null
+}
 
 interface RunOverviewProps {
   run: CrawlRun
   stats?: CrawlStat | null
+  logs?: CrawlLog[]
+  itemsCount?: number
   qaData?: { qaRun: QaRun & { ruleResults: QaRuleResult[] } } | null
   runningQa?: boolean
   onRunQa?: () => void
@@ -62,257 +76,339 @@ function formatRate(num?: number | null, unit = "/m"): string {
   return `${num.toFixed(1)}${unit}`
 }
 
+const CRAWL_LOG_REGEX = /Crawled\s+\((\d{3})\)\s+<([A-Z]+)\s+([^>]+)>(?:\s+\(referer:\s*([^)]*)\))?/i
+
 export function RunOverview({
   run,
   stats,
+  logs = [],
+  itemsCount = 0,
   qaData,
   runningQa = false,
   onRunQa,
   onSelectTab,
 }: RunOverviewProps) {
   const [showRawStats, setShowRawStats] = useState(false)
+  const [endpointSearch, setEndpointSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [endpointPage, setEndpointPage] = useState(1)
+  const pageSize = 10
 
-  const isTerminal = ["SUCCEEDED", "FAILED", "TIMEOUT", "CANCELLED", "LOST", "STARTUP_FAILED"].includes(run.status)
-  const isFailed = ["FAILED", "TIMEOUT", "LOST", "STARTUP_FAILED"].includes(run.status)
+  // 1. Live Duration Timer
+  const [now, setNow] = useState<number>(Date.now())
+  const isRunning =
+    run.status === "RUNNING" ||
+    run.status === "STARTING" ||
+    (Boolean(run.startedAt) && !run.finishedAt)
 
-  // Scrapy engine statistics
+  useEffect(() => {
+    if (!isRunning) return
+    const interval = setInterval(() => {
+      setNow(Date.now())
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [isRunning])
+
+  const liveDuration = useMemo(() => {
+    if (!run.startedAt) return "Pending"
+    return formatDuration(run.startedAt, run.finishedAt || now)
+  }, [run.startedAt, run.finishedAt, now])
+
+  // 2. Extract Real-Time Crawled Endpoints & Requests from Logs
+  const { endpointHits, logStats } = useMemo(() => {
+    const map = new Map<string, EndpointHit>()
+    let logRequests = 0
+    let logResponses = 0
+    const statusCounts: Record<string, number> = {
+      "2xx": 0,
+      "3xx": 0,
+      "4xx": 0,
+      "5xx": 0,
+    }
+    const specificStatusCounts: Record<number, number> = {}
+
+    for (const log of logs) {
+      if (!log.message) continue
+      const match = log.message.match(CRAWL_LOG_REGEX)
+      if (!match) continue
+
+      const statusCode = parseInt(match[1], 10)
+      const method = match[2].toUpperCase()
+      const rawUrl = match[3].trim()
+
+      logRequests++
+      logResponses++
+
+      if (statusCode >= 200 && statusCode < 300) statusCounts["2xx"]++
+      else if (statusCode >= 300 && statusCode < 400) statusCounts["3xx"]++
+      else if (statusCode >= 400 && statusCode < 500) statusCounts["4xx"]++
+      else if (statusCode >= 500 && statusCode < 600) statusCounts["5xx"]++
+
+      specificStatusCounts[statusCode] = (specificStatusCounts[statusCode] || 0) + 1
+
+      let endpoint = rawUrl
+      let host = ""
+      try {
+        const parsed = new URL(rawUrl)
+        endpoint = parsed.pathname + (parsed.search || "")
+        host = parsed.host
+      } catch {
+        endpoint = rawUrl
+      }
+
+      const key = `${method} ${rawUrl}`
+      const existing = map.get(key)
+      if (existing) {
+        existing.hits++
+        existing.statusCodes[statusCode] = (existing.statusCodes[statusCode] || 0) + 1
+        existing.lastStatus = statusCode
+        existing.lastSeenAt = log.timestamp || existing.lastSeenAt
+      } else {
+        map.set(key, {
+          url: rawUrl,
+          method,
+          endpoint,
+          host,
+          hits: 1,
+          statusCodes: { [statusCode]: 1 },
+          lastStatus: statusCode,
+          lastSeenAt: log.timestamp || null,
+        })
+      }
+    }
+
+    return {
+      endpointHits: Array.from(map.values()).sort((a, b) => b.hits - a.hits),
+      logStats: {
+        requests: logRequests,
+        responses: logResponses,
+        statusCounts,
+        specificStatusCounts,
+      },
+    }
+  }, [logs])
+
+  // 3. Merged Engine Statistics
   const s = stats?.stats || {}
   const hasStats = Object.keys(s).length > 0
 
-  const itemsScraped = Number(s["item_scraped_count"] ?? s["item_count"] ?? run.itemCount ?? run.itemsCount ?? 0)
+  const itemsScraped = Math.max(
+    itemsCount,
+    run.itemsCount ?? 0,
+    run.itemCount ?? 0,
+    Number(s["item_scraped_count"] ?? s["item_count"] ?? 0)
+  )
+
   const itemsPerMinute = s["items_per_minute"] ? Number(s["items_per_minute"]) : null
 
-  const requestCount = Number(s["downloader/request_count"] ?? s["request_count"] ?? 0)
-  const responseCount = Number(s["downloader/response_count"] ?? s["response_count"] ?? 0)
-  const responsesPerMinute = s["responses_per_minute"] ? Number(s["responses_per_minute"]) : null
+  const requestCount = Math.max(
+    Number(s["downloader/request_count"] ?? s["request_count"] ?? 0),
+    logStats.requests
+  )
+
+  const responseCount = Math.max(
+    Number(s["downloader/response_count"] ?? s["response_count"] ?? 0),
+    logStats.responses
+  )
 
   const bytesDownloaded = Number(s["downloader/response_bytes"] ?? run.outputSizeBytes ?? 0)
   const bytesUploaded = Number(s["downloader/request_bytes"] ?? 0)
 
-  // Status code breakdown
-  let status200 = 0
-  let status3xx = 0
-  let status4xx = 0
-  let status5xx = 0
+  // Status code breakdown merging stats & log counts
+  let status200 = logStats.statusCounts["2xx"]
+  let status3xx = logStats.statusCounts["3xx"]
+  let status4xx = logStats.statusCounts["4xx"]
+  let status5xx = logStats.statusCounts["5xx"]
 
   Object.entries(s).forEach(([key, val]) => {
     const match = key.match(/downloader\/response_status_count\/(\d+)/)
     if (match) {
       const code = parseInt(match[1], 10)
       const count = Number(val) || 0
-      if (code >= 200 && code < 300) status200 += count
-      else if (code >= 300 && code < 400) status3xx += count
-      else if (code >= 400 && code < 500) status4xx += count
-      else if (code >= 500) status5xx += count
+      if (code >= 200 && code < 300) status200 = Math.max(status200, count)
+      else if (code >= 300 && code < 400) status3xx = Math.max(status3xx, count)
+      else if (code >= 400 && code < 500) status4xx = Math.max(status4xx, count)
+      else if (code >= 500) status5xx = Math.max(status5xx, count)
     }
   })
 
-  // Fallback if regex didn't catch 200 OK
-  if (status200 === 0 && s["downloader/response_status_count/200"]) {
-    status200 = Number(s["downloader/response_status_count/200"])
-  }
-
   const totalStatusResponses = status200 + status3xx + status4xx + status5xx
-  const successRate = totalStatusResponses > 0 ? ((status200 / totalStatusResponses) * 100).toFixed(1) : null
+  const successRate =
+    totalStatusResponses > 0 ? ((status200 / totalStatusResponses) * 100).toFixed(1) : null
 
-  // Scrapy system metrics
   const dupeCount = Number(s["dupefilter/filtered"] ?? 0)
   const retryCount = Number(s["retry/count"] ?? run.retryCount ?? 0)
   const robotsReq = Number(s["robotstxt/request_count"] ?? 0)
-  const peakMemoryBytes = Number(s["memusage/max"] ?? 0)
-  const startupMemoryBytes = Number(s["memusage/startup"] ?? 0)
-  const errorLogs = Number(s["log_count/ERROR"] ?? 0)
-  const warningLogs = Number(s["log_count/WARNING"] ?? 0)
-  const infoLogs = Number(s["log_count/INFO"] ?? 0)
   const finishReason = s["finish_reason"] ? String(s["finish_reason"]) : null
 
   // Storage details
   const storageType = run.storage?.type || run.storageType || "postgres"
   const storageName = run.storage?.name || run.storageName || "PostgreSQL (Default)"
   const outputFormat = run.outputFormat || "JSONL"
-  const hasArgs = Object.keys(run.spiderArgs || {}).length > 0
 
   // QA metrics
   const effectiveQaStatus = runningQa ? "RUNNING" : run.qaStatus
-  const qaRun = qaData?.qaRun
-  const qaChecked = qaRun?.checkedCount ?? 0
-  const qaPassed = qaRun?.passedCount ?? 0
-  const qaFailed = qaRun?.failedCount ?? 0
-  const qaWarnings = qaRun?.warningCount ?? 0
-  const qaFailureRate = qaRun?.failureRate !== undefined ? Number(qaRun.failureRate).toFixed(1) : null
-
-  // Execution steps with 5 distinct phases
-  type StepState = "completed" | "running" | "failed" | "pending"
-
-  const isQueued = run.status === "QUEUED"
-  const isStarting = run.status === "STARTING"
-  const isRunning = run.status === "RUNNING"
-  const isSucceeded = run.status === "SUCCEEDED"
-  const isQaRunning = Boolean(runningQa || run.qaStatus === "RUNNING" || (isSucceeded && qaRun?.status === "RUNNING"))
-  const isQaFailed = Boolean(run.qaStatus === "FAILED" || qaRun?.status === "FAILED")
+  const isQaRunning = Boolean(runningQa || run.qaStatus === "RUNNING")
+  const isQaFailed = Boolean(run.qaStatus === "FAILED" || qaData?.qaRun?.status === "FAILED")
   const isQaPassed = Boolean(
     run.qaStatus === "PASSED" ||
     (run.qaStatus as string) === "WARNING" ||
     (run.qaStatus as string) === "PASSED_WITH_WARNINGS" ||
-    qaRun?.status === "PASSED" ||
-    qaRun?.status === "PASSED_WITH_WARNINGS"
+    qaData?.qaRun?.status === "PASSED"
   )
 
-  const queuedState: StepState = isFailed && !run.startedAt && isQueued
-    ? "failed"
-    : isQueued
-      ? "running"
-      : "completed"
+  const failedRules =
+    qaData?.qaRun?.ruleResults?.filter((r) => r.status === "FAILED" || r.status === "ERROR") || []
+  const qaFailureReason =
+    failedRules.length > 0
+      ? failedRules
+          .map((r) =>
+            r.ruleName
+              ? `${r.ruleName}${r.failedCount ? ` (${r.failedCount} failed items)` : ""}`
+              : "Rule failed"
+          )
+          .join(", ")
+      : qaData?.qaRun?.errorMessage ||
+        qaData?.qaRun?.failureSamples?.[0]?.message ||
+        (qaData?.qaRun?.failedCount
+          ? `${qaData.qaRun.failedCount} items failed validation rules`
+          : null)
 
-  const startingState: StepState = isQueued
-    ? "pending"
-    : isStarting
-      ? (run.status === "STARTUP_FAILED" ? "failed" : "running")
-      : run.status === "STARTUP_FAILED"
-        ? "failed"
-        : "completed"
+  const isRunFailed = ["FAILED", "TIMEOUT", "LOST", "STARTUP_FAILED"].includes(run.status)
 
-  const crawlingState: StepState = isQueued || isStarting
-    ? "pending"
-    : isRunning
-      ? "running"
-      : isFailed && !isQaFailed && !run.startedAt
-        ? "failed"
-        : isFailed && !isQaFailed
-          ? "failed"
-          : "completed"
+  // Filtered & Paginated Endpoints
+  const filteredEndpoints = useMemo(() => {
+    const q = endpointSearch.trim().toLowerCase()
+    return endpointHits.filter((item) => {
+      const matchesSearch =
+        !q ||
+        item.endpoint.toLowerCase().includes(q) ||
+        item.url.toLowerCase().includes(q) ||
+        item.host.toLowerCase().includes(q)
 
-  const qaState: StepState = isQueued || isStarting || isRunning
-    ? "pending"
-    : isQaRunning
-      ? "running"
-      : isQaFailed
-        ? "failed"
-        : (isQaPassed || isSucceeded)
-          ? "completed"
-          : isFailed
-            ? "pending"
-            : "completed"
+      if (!matchesSearch) return false
 
-  const completionState: StepState = (isFailed || isQaFailed)
-    ? "failed"
-    : isSucceeded && !isQaRunning
-      ? "completed"
-      : "pending"
+      if (statusFilter === "ALL") return true
+      if (statusFilter === "2xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("2"))
+      if (statusFilter === "3xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("3"))
+      if (statusFilter === "4xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("4"))
+      if (statusFilter === "5xx") return Object.keys(item.statusCodes).some((c) => c.startsWith("5"))
 
-  const steps: Array<{
-    id: string
-    title: string
-    description: string
-    state: StepState
-  }> = [
-    {
-      id: "QUEUED",
-      title: "Queued",
-      description: run.createdAt ? "Submitted to queue" : "Awaiting worker",
-      state: queuedState,
-    },
-    {
-      id: "STARTING",
-      title: "Starting",
-      description: run.startedAt ? "Container launched" : run.status === "STARTUP_FAILED" ? "Container startup failed" : "Image & container",
-      state: startingState,
-    },
-    {
-      id: "CRAWLING",
-      title: "Crawling",
-      description: isRunning ? "Spider active" : isTerminal ? (itemsScraped > 0 ? `${itemsScraped.toLocaleString()} items extracted` : "Crawl finished") : "Spider running",
-      state: crawlingState,
-    },
-    {
-      id: "VALIDATING_QA",
-      title: "Validating QA",
-      description: isQaRunning
-        ? "Evaluating QA rules..."
-        : isQaFailed
-          ? "QA checks failed"
-          : (qaChecked > 0 ? `${qaPassed}/${qaChecked} rules passed` : isQaPassed ? "QA verified" : isTerminal ? "Validation complete" : "Quality checks"),
-      state: qaState,
-    },
-    {
-      id: "COMPLETION",
-      title: isSucceeded && !isQaFailed ? "Succeeded" : (isFailed || isQaFailed) ? (run.status === "TIMEOUT" ? "Timed Out" : run.status === "CANCELLED" ? "Cancelled" : "Failed") : "Completion",
-      description: isSucceeded && !isQaFailed
-        ? (finishReason ? `Reason: ${finishReason}` : "Completed cleanly")
-        : (isFailed || isQaFailed)
-          ? (run.error || "Execution error")
-          : "Awaiting completion",
-      state: completionState,
-    },
-  ]
+      return Boolean(item.statusCodes[parseInt(statusFilter, 10)])
+    })
+  }, [endpointHits, endpointSearch, statusFilter])
+
+  const totalEndpointPages = Math.max(1, Math.ceil(filteredEndpoints.length / pageSize))
+  const safeEndpointPage = Math.min(endpointPage, totalEndpointPages)
+  const pagedEndpoints = filteredEndpoints.slice(
+    (safeEndpointPage - 1) * pageSize,
+    safeEndpointPage * pageSize
+  )
 
   return (
-    <div className="space-y-6">
-      {/* ── 1. Top KPI Strip (Site-wide Consistent StatTiles) ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+    <div className="space-y-6 w-full">
+      {/* ── 1. Top KPI Summary Strip ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <StatTile
           label="Items Scraped"
-          value={itemsScraped.toLocaleString()}
-          description={itemsPerMinute && itemsPerMinute > 0 ? `${formatRate(itemsPerMinute)} harvest rate` : "Total records collected"}
+          value={itemsScraped.toLocaleString("en-US")}
+          description={
+            itemsPerMinute && itemsPerMinute > 0
+              ? `${formatRate(itemsPerMinute)} harvest rate`
+              : "Total records collected"
+          }
           icon={Database}
-          iconClassName="text-indigo-500"
-        />
-
-        <StatTile
-          label="Duration"
-          value={formatDuration(run.startedAt, run.finishedAt)}
-          description={finishReason ? `Finished: ${finishReason}` : "Crawl execution runtime"}
-          icon={Clock}
-          iconClassName="text-amber-500"
-        />
-
-        <StatTile
-          label="Requests"
-          value={requestCount > 0 ? requestCount.toLocaleString() : "0"}
-          description={bytesUploaded > 0 ? `${formatBytes(bytesUploaded)} uploaded` : "HTTP requests dispatched"}
-          icon={ArrowDownToLine}
           iconClassName="text-blue-500"
         />
 
         <StatTile
+          label="Duration"
+          value={liveDuration}
+          description={
+            isRunning
+              ? "Live execution runtime"
+              : finishReason
+              ? `Finished: ${finishReason}`
+              : "Total execution time"
+          }
+          icon={Clock}
+          iconClassName="text-amber-500"
+          valueClassName={isRunning ? "text-amber-600 dark:text-amber-400 font-mono" : "font-mono"}
+        />
+
+        <StatTile
+          label="Requests"
+          value={requestCount > 0 ? requestCount.toLocaleString("en-US") : "0"}
+          description={bytesUploaded > 0 ? `${formatBytes(bytesUploaded)} uploaded` : "HTTP requests dispatched"}
+          icon={ArrowDownToLine}
+          iconClassName="text-indigo-500"
+        />
+
+        <StatTile
           label="Responses"
-          value={responseCount > 0 ? responseCount.toLocaleString() : "0"}
+          value={responseCount > 0 ? responseCount.toLocaleString("en-US") : "0"}
           description={successRate ? `${successRate}% HTTP 200 responses` : "HTTP responses received"}
           icon={CheckCircle2}
           iconClassName="text-emerald-500"
         />
 
         <StatTile
-          label="Peak Memory"
-          value={peakMemoryBytes > 0 ? formatBytes(peakMemoryBytes) : run.resourceLimits?.memory || "Default"}
-          description={startupMemoryBytes > 0 && peakMemoryBytes > 0 ? `Init: ${formatBytes(startupMemoryBytes)}` : "RAM allocation"}
+          label="Bandwidth"
+          value={bytesDownloaded > 0 ? formatBytes(bytesDownloaded) : "0 B"}
+          description="Data volume transferred"
           icon={HardDrive}
           iconClassName="text-teal-500"
         />
 
         <StatTile
           label="QA Validation"
-          value={
-            <span className="flex items-center gap-1.5">
-              <QaStatusBadge status={effectiveQaStatus as QaRunStatus} size="sm" />
-            </span>
+          value={<QaStatusBadge status={effectiveQaStatus as any} size="sm" />}
+          description={
+            isQaFailed
+              ? "Validation checks failed"
+              : isQaPassed
+              ? "Dataset quality verified"
+              : isQaRunning
+              ? "Evaluating QA rules..."
+              : "Not validated"
           }
-          description={qaFailureRate !== null ? `${qaFailureRate}% fail rate (${qaFailed} failed)` : "Data validation passed"}
           icon={ShieldCheck}
-          iconClassName="text-purple-500"
+          iconClassName={isQaFailed ? "text-rose-500" : isQaPassed ? "text-emerald-500" : "text-purple-500"}
         />
       </div>
 
-      {/* ── 2. Error Diagnostic Banner (If Run Failed) ── */}
-      {isFailed && run.error && (
-        <div className="p-4 rounded-md border border-destructive/40 bg-destructive/10 text-destructive space-y-1.5 shadow-xs">
-          <div className="flex items-center gap-2 font-semibold text-sm">
+      {/* ── 2. Live Crawler Running Banner ── */}
+      {isRunning && (
+        <div className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="relative flex size-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full size-2 bg-emerald-500" />
+            </span>
+            <span className="font-semibold text-foreground">
+              Crawler is actively executing
+            </span>
+            <span className="text-muted-foreground hidden sm:inline">
+              &mdash; Duration, items scraped, requests, and endpoints update in real-time.
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1 shrink-0">
+            <RotateCw className="size-3 animate-spin text-emerald-500" />
+            <span>Streaming</span>
+          </span>
+        </div>
+      )}
+
+      {/* ── 3. Failure Diagnostics (Execution error) ── */}
+      {isRunFailed && run.error && (
+        <div className="p-4 rounded-md border border-destructive/40 bg-destructive/10 text-destructive space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-xs">
             <AlertTriangle className="size-4 shrink-0" />
             <span>Execution Failure Diagnostics</span>
             {run.exitCode !== null && (
-              <Badge variant="destructive" className="ml-auto text-[10px] font-mono">
+              <span className="ml-auto font-mono text-[11px] opacity-90">
                 Exit Code: {run.exitCode}
-              </Badge>
+              </span>
             )}
           </div>
           <pre className="text-xs font-mono whitespace-pre-wrap break-all opacity-95 bg-background/50 p-2.5 rounded border border-destructive/20 mt-1">
@@ -321,597 +417,427 @@ export function RunOverview({
         </div>
       )}
 
-      {/* ── 3. Execution Lifecycle Stepper ── */}
+      {/* ── 4. QA Failure Notice (Status & Why it failed) ── */}
+      {isQaFailed && (
+        <div className="p-4 rounded-md border border-rose-500/30 bg-rose-500/10 text-rose-950 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 font-semibold text-xs text-rose-700 dark:text-rose-400">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>QA Validation Failed</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {qaFailureReason || "One or more data quality validation rules failed on scraped items."}
+            </p>
+          </div>
+          {onSelectTab && (
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => onSelectTab("qa")}
+              className="shrink-0 text-xs h-7 gap-1 border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+            >
+              <span>View Full QA Report</span>
+              <ArrowRight className="size-3" />
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* ── 5. Request & Endpoint Activity (Real-time URLs, endpoints, hits & status codes) ── */}
       <div className={cn(cardPanel, "p-5 space-y-4")}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 className={sectionHeader}>
-            <Activity className="size-4 shrink-0 text-muted-foreground" />
-            <span>Execution Lifecycle</span>
-          </h3>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-muted-foreground">
-            {run.containerId && (
-              <div className="flex items-center gap-1 bg-muted/50 px-2 py-0.5 rounded border border-border/60">
-                <span>Container:</span>
-                <span className="text-foreground font-semibold">{truncateId(run.containerId, 10)}</span>
-                <CopyButton value={run.containerId} size="icon-xs" label="Container ID copied" />
-              </div>
-            )}
-            {run.workerId && (
-              <div className="flex items-center gap-1 bg-muted/50 px-2 py-0.5 rounded border border-border/60">
-                <span>Worker:</span>
-                <span className="text-foreground">{run.workerId}</span>
-              </div>
-            )}
-            {run.exitCode !== null && (
-              <div className="flex items-center gap-1 bg-muted/50 px-2 py-0.5 rounded border border-border/60">
-                <span>Exit Code:</span>
-                <span className="font-bold text-foreground">
-                  {run.exitCode}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {steps.map((step, idx) => {
-            const isDone = step.state === "completed"
-            const isActive = step.state === "running"
-            const isError = step.state === "failed"
-            return (
-              <div
-                key={step.id}
-                className={cn(
-                  "p-3.5 rounded-md border text-xs transition-all relative flex flex-col justify-between gap-2 shadow-2xs",
-                  isDone
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200"
-                    : isActive
-                      ? "border-amber-500/50 bg-amber-500/10 text-amber-950 dark:text-amber-200 ring-1 ring-amber-500/30 font-medium"
-                      : isError
-                        ? "border-rose-500/50 bg-rose-500/10 text-rose-950 dark:text-rose-200 font-medium"
-                        : "border-border/40 bg-muted/10 text-muted-foreground"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs tracking-tight flex items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "size-4 rounded-full flex items-center justify-center text-[10px] font-mono font-bold shrink-0",
-                        isDone
-                          ? "bg-emerald-600 text-white"
-                          : isActive
-                            ? "bg-amber-500 text-amber-950"
-                            : isError
-                              ? "bg-rose-600 text-white"
-                              : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {idx + 1}
-                    </span>
-                    <span className="truncate">{step.title}</span>
-                  </span>
-                  {isDone ? (
-                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  ) : isActive ? (
-                    <RotateCw className="size-4 text-amber-600 dark:text-amber-400 shrink-0 animate-spin" />
-                  ) : isError ? (
-                    <XCircle className="size-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                  ) : (
-                    <Clock className="size-4 text-muted-foreground/40 shrink-0" />
-                  )}
-                </div>
-                <p
-                  className={cn(
-                    "text-[11px] leading-snug line-clamp-2",
-                    isDone
-                      ? "text-emerald-800/80 dark:text-emerald-300/80"
-                      : isActive
-                        ? "text-amber-800/90 dark:text-amber-300/90"
-                        : isError
-                          ? "text-rose-800/90 dark:text-rose-300/90"
-                          : "text-muted-foreground"
-                  )}
-                >
-                  {step.description}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* ── 4. Scrapy Engine Traffic & Diagnostics Grid ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Network & HTTP Traffic */}
-        <div className={cn(cardPanel, "p-5 space-y-4")}>
-          <div className="flex items-center justify-between pb-2 border-b border-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border">
+          <div>
             <h3 className={sectionHeader}>
-              <Radio className="size-4 shrink-0 text-muted-foreground" />
-              <span>Network & HTTP Responses</span>
+              <Radio className="size-4 shrink-0 text-primary" />
+              <span>Request & Endpoint Activity</span>
             </h3>
-            {totalStatusResponses > 0 && (
-              <Badge variant="outline" className="font-mono text-[10px]">
-                {totalStatusResponses.toLocaleString()} Total Responses
-              </Badge>
-            )}
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Live URLs, endpoints requested, frequency counts, and HTTP status codes
+            </p>
           </div>
+          <span className="text-xs font-mono text-muted-foreground shrink-0">
+            {endpointHits.length} endpoint{endpointHits.length === 1 ? "" : "s"} · {responseCount} total hits
+          </span>
+        </div>
 
-          <div className="space-y-3">
-            {/* Status Code Pills */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  2xx OK
+        {/* HTTP Status Breakdown Grid & Distribution Bar */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
+              <span className="text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400 block">
+                2xx Success
+              </span>
+              <span className="text-base font-bold font-mono text-foreground">
+                {status200.toLocaleString("en-US")}
+              </span>
+              {totalStatusResponses > 0 && (
+                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
+                  {((status200 / totalStatusResponses) * 100).toFixed(1)}%
                 </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {status200.toLocaleString()}
-                </span>
-                {totalStatusResponses > 0 && (
-                  <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                    {((status200 / totalStatusResponses) * 100).toFixed(1)}%
-                  </span>
-                )}
-              </div>
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  3xx Redirect
-                </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {status3xx.toLocaleString()}
-                </span>
-                {totalStatusResponses > 0 && (
-                  <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                    {((status3xx / totalStatusResponses) * 100).toFixed(1)}%
-                  </span>
-                )}
-              </div>
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  4xx Client
-                </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {status4xx.toLocaleString()}
-                </span>
-                {totalStatusResponses > 0 && (
-                  <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                    {((status4xx / totalStatusResponses) * 100).toFixed(1)}%
-                  </span>
-                )}
-              </div>
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  5xx Server
-                </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {status5xx.toLocaleString()}
-                </span>
-                {totalStatusResponses > 0 && (
-                  <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                    {((status5xx / totalStatusResponses) * 100).toFixed(1)}%
-                  </span>
-                )}
-              </div>
+              )}
             </div>
 
-            {/* Distribution Bar */}
-            {totalStatusResponses > 0 && (
-              <div className="space-y-1">
-                <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden flex">
-                  {status200 > 0 && (
-                    <div
-                      style={{ width: `${(status200 / totalStatusResponses) * 100}%` }}
-                      className="bg-foreground/80 h-full transition-all"
-                      title={`2xx OK: ${status200}`}
-                    />
-                  )}
-                  {status3xx > 0 && (
-                    <div
-                      style={{ width: `${(status3xx / totalStatusResponses) * 100}%` }}
-                      className="bg-muted-foreground/60 h-full transition-all"
-                      title={`3xx Redirect: ${status3xx}`}
-                    />
-                  )}
-                  {status4xx > 0 && (
-                    <div
-                      style={{ width: `${(status4xx / totalStatusResponses) * 100}%` }}
-                      className="bg-muted-foreground/40 h-full transition-all"
-                      title={`4xx Client: ${status4xx}`}
-                    />
-                  )}
-                  {status5xx > 0 && (
-                    <div
-                      style={{ width: `${(status5xx / totalStatusResponses) * 100}%` }}
-                      className="bg-muted-foreground/20 h-full transition-all"
-                      title={`5xx Server: ${status5xx}`}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
+            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
+              <span className="text-[10px] font-semibold uppercase text-blue-600 dark:text-blue-400 block">
+                3xx Redirect
+              </span>
+              <span className="text-base font-bold font-mono text-foreground">
+                {status3xx.toLocaleString("en-US")}
+              </span>
+              {totalStatusResponses > 0 && (
+                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
+                  {((status3xx / totalStatusResponses) * 100).toFixed(1)}%
+                </span>
+              )}
+            </div>
 
-            {/* Transfer Volume & Duplicates */}
-            <div className="space-y-2 pt-1 font-mono text-xs">
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground flex items-center gap-1.5 font-sans">
-                  <ArrowDownToLine className="size-3.5 text-muted-foreground" />
-                  Bandwidth In (Downloaded)
+            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
+              <span className="text-[10px] font-semibold uppercase text-amber-600 dark:text-amber-400 block">
+                4xx Client Error
+              </span>
+              <span className="text-base font-bold font-mono text-foreground">
+                {status4xx.toLocaleString("en-US")}
+              </span>
+              {totalStatusResponses > 0 && (
+                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
+                  {((status4xx / totalStatusResponses) * 100).toFixed(1)}%
                 </span>
-                <span className="font-semibold text-foreground">{formatBytes(bytesDownloaded)}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground flex items-center gap-1.5 font-sans">
-                  <ArrowUpFromLine className="size-3.5 text-muted-foreground" />
-                  Bandwidth Out (Sent)
+              )}
+            </div>
+
+            <div className="p-2.5 rounded-md bg-muted/20 border border-border/60 text-center">
+              <span className="text-[10px] font-semibold uppercase text-rose-600 dark:text-rose-400 block">
+                5xx Server Error
+              </span>
+              <span className="text-base font-bold font-mono text-foreground">
+                {status5xx.toLocaleString("en-US")}
+              </span>
+              {totalStatusResponses > 0 && (
+                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
+                  {((status5xx / totalStatusResponses) * 100).toFixed(1)}%
                 </span>
-                <span className="font-semibold text-foreground">{formatBytes(bytesUploaded)}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground flex items-center gap-1.5 font-sans">
-                  <Filter className="size-3.5 text-muted-foreground" />
-                  Duplicate Requests Filtered
-                </span>
-                <span className="font-semibold text-foreground">{dupeCount}</span>
-              </div>
-              {robotsReq > 0 && (
-                <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                  <span className="text-muted-foreground font-sans">Robots.txt Requests</span>
-                  <span className="text-foreground">{robotsReq}</span>
-                </div>
               )}
             </div>
           </div>
+
+          {totalStatusResponses > 0 && (
+            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden flex">
+              {status200 > 0 && (
+                <div
+                  style={{ width: `${(status200 / totalStatusResponses) * 100}%` }}
+                  className="bg-emerald-500 h-full transition-all"
+                  title={`2xx: ${status200}`}
+                />
+              )}
+              {status3xx > 0 && (
+                <div
+                  style={{ width: `${(status3xx / totalStatusResponses) * 100}%` }}
+                  className="bg-blue-500 h-full transition-all"
+                  title={`3xx: ${status3xx}`}
+                />
+              )}
+              {status4xx > 0 && (
+                <div
+                  style={{ width: `${(status4xx / totalStatusResponses) * 100}%` }}
+                  className="bg-amber-500 h-full transition-all"
+                  title={`4xx: ${status4xx}`}
+                />
+              )}
+              {status5xx > 0 && (
+                <div
+                  style={{ width: `${(status5xx / totalStatusResponses) * 100}%` }}
+                  className="bg-rose-500 h-full transition-all"
+                  title={`5xx: ${status5xx}`}
+                />
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Engine Diagnostics & Logs */}
-        <div className={cn(cardPanel, "p-5 space-y-4")}>
-          <div className="flex items-center justify-between pb-2 border-b border-border">
-            <h3 className={sectionHeader}>
-              <FileText className="size-4 shrink-0 text-muted-foreground" />
-              <span>Logs & Engine Diagnostics</span>
-            </h3>
-            {onSelectTab && (
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => onSelectTab("logs")}
-                className="text-xs h-7 text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
-              >
-                <span>View Full Logs</span>
-                <ArrowRight className="size-3" />
-              </Button>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            {/* Log Level Counters */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  Errors
-                </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {errorLogs}
-                </span>
-              </div>
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  Warnings
-                </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {warningLogs}
-                </span>
-              </div>
-              <div className="p-2.5 rounded bg-muted/30 border border-border/60 text-center">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground block">
-                  Info Logs
-                </span>
-                <span className="text-base font-bold font-mono text-foreground">
-                  {infoLogs}
-                </span>
-              </div>
-            </div>
-
-            {/* Performance Details */}
-            <div className="space-y-2 pt-1 font-mono text-xs">
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground font-sans">Request Rate</span>
-                <span className="font-semibold text-foreground">{formatRate(responsesPerMinute) || "—"}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground font-sans">Retried Requests</span>
-                <span className="font-semibold text-foreground">{retryCount}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground font-sans">Max Request Depth</span>
-                <span className="font-semibold text-foreground">
-                  {s["request_depth_max"] !== undefined ? String(s["request_depth_max"]) : "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground font-sans">Engine Status</span>
-                <span className="font-semibold text-foreground uppercase text-[11px]">
-                  {finishReason || (run.status === "RUNNING" ? "Running" : "Idle")}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 5. QA Quality & Validation Overview ── */}
-      <div className={cn(cardPanel, "p-5 space-y-4")}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
-          <div className="flex items-center gap-2.5">
-            <h3 className={sectionHeader}>
-              <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
-              <span>Dataset QA & Validation</span>
-            </h3>
-            <QaStatusBadge status={effectiveQaStatus as any} size="default" />
-            {qaRun?.configVersion && (
-              <Badge variant="outline" className="font-mono text-[10px]">
-                Config v{qaRun.configVersion}
-              </Badge>
-            )}
+        {/* Search & Filter Toolbar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
+          <div className="relative flex-1 max-w-sm sm:max-w-md">
+            <Search className="absolute left-3 top-2.5 size-3.5 text-muted-foreground pointer-events-none" />
+            <Input
+              type="search"
+              placeholder="Filter endpoints by URL or path..."
+              value={endpointSearch}
+              onChange={(e) => {
+                setEndpointSearch(e.target.value)
+                setEndpointPage(1)
+              }}
+              className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:text-muted-foreground"
+            />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {onRunQa && isTerminal && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onRunQa}
-                disabled={runningQa}
-                className="gap-1.5 cursor-pointer text-xs h-8"
-              >
-                {runningQa ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
-                <span>{effectiveQaStatus ? "Re-run QA" : "Run Validation"}</span>
-              </Button>
-            )}
-            {onSelectTab && effectiveQaStatus && (
+            <Select
+              value={statusFilter}
+              onValueChange={(val) => {
+                setStatusFilter(val || "ALL")
+                setEndpointPage(1)
+              }}
+            >
+              <SelectTrigger className="text-xs h-9 w-[150px] shrink-0">
+                <Filter className="size-3.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">All Responses</SelectItem>
+                <SelectItem value="2xx" className="text-xs">2xx Success</SelectItem>
+                <SelectItem value="3xx" className="text-xs">3xx Redirects</SelectItem>
+                <SelectItem value="4xx" className="text-xs">4xx Errors</SelectItem>
+                <SelectItem value="5xx" className="text-xs">5xx Server Errors</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {(Boolean(endpointSearch.trim()) || statusFilter !== "ALL") && (
               <Button
                 variant="ghost"
-                size="sm"
-                onClick={() => onSelectTab("qa")}
-                className="gap-1 cursor-pointer text-xs h-8 text-muted-foreground hover:text-foreground"
+                size="xs"
+                onClick={() => {
+                  setEndpointSearch("")
+                  setStatusFilter("ALL")
+                  setEndpointPage(1)
+                }}
+                className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
               >
-                <span>Full QA Report</span>
-                <ArrowRight className="size-3.5" />
+                Reset
               </Button>
             )}
           </div>
         </div>
 
-        {qaRun ? (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
-              <div className="p-3 rounded-md border border-border bg-muted/20">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Checked</span>
-                <span className="text-lg font-bold font-mono text-foreground">{qaChecked}</span>
-              </div>
-              <div className="p-3 rounded-md border border-border bg-muted/20">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Passed</span>
-                <span className="text-lg font-bold font-mono text-foreground">{qaPassed}</span>
-              </div>
-              <div className="p-3 rounded-md border border-border bg-muted/20">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Failed</span>
-                <span className="text-lg font-bold font-mono text-foreground">{qaFailed}</span>
-              </div>
-              <div className="p-3 rounded-md border border-border bg-muted/20">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Warnings</span>
-                <span className="text-lg font-bold font-mono text-foreground">{qaWarnings}</span>
-              </div>
-              <div className="p-3 rounded-md border border-border bg-muted/20">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Failure Rate</span>
-                <span className="text-lg font-bold font-mono text-foreground">
-                  {qaFailureRate}%
-                </span>
-              </div>
-            </div>
-
-            {/* Failure samples preview if failures exist */}
-            {qaRun.failureSamples && qaRun.failureSamples.length > 0 && (
-              <div className="p-3 rounded-md bg-muted/20 border border-border/60 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-foreground">
-                  <span>Sample Validation Failures ({qaRun.failureSamples.length})</span>
-                  {onSelectTab && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTab("qa")}
-                      className="hover:underline text-[11px] font-normal cursor-pointer text-muted-foreground hover:text-foreground"
-                    >
-                      View all in Validation tab →
-                    </button>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  {qaRun.failureSamples.slice(0, 3).map((sample, idx) => (
-                    <div key={idx} className="flex items-center gap-2 text-xs font-mono p-1.5 rounded bg-background/60 border border-border/40">
-                      <span className="text-muted-foreground font-semibold shrink-0">Item #{sample.itemId}</span>
-                      {sample.fieldPath && (
-                        <span className="text-foreground font-semibold truncate shrink-0">
-                          {sample.fieldPath}:
-                        </span>
-                      )}
-                      <span className="text-muted-foreground truncate">{sample.message}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+        {/* Endpoints Table */}
+        {filteredEndpoints.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground rounded-md border border-dashed border-border p-6 bg-muted/5">
+            <Radio className="size-6 text-muted-foreground/40 mb-2" />
+            <p className="text-xs font-medium text-foreground">No matching request endpoints</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5 max-w-sm">
+              {endpointHits.length === 0
+                ? isRunning
+                  ? "HTTP requests will appear here in real-time as the crawler discovers pages."
+                  : "No crawled requests were logged during this execution."
+                : "No endpoints matched the active search or status filter."}
+            </p>
           </div>
         ) : (
-          <div className="flex flex-col sm:flex-row items-center justify-between p-4 rounded-md bg-muted/20 border border-border/60 text-xs text-muted-foreground gap-3">
-            <div className="flex items-center gap-2.5">
-              <Shield className="size-4 text-muted-foreground shrink-0" />
-              <span>
-                {isTerminal
-                  ? "This crawl run has not been validated against the spider's QA rules yet."
-                  : "Validation runs automatically after the crawl finishes cleanly."}
-              </span>
-            </div>
-            {onRunQa && isTerminal && (
+          <div className={`${tableShell} w-full overflow-x-auto`}>
+            <table className="w-full text-xs text-left">
+              <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
+                <tr>
+                  <th className="px-4 py-2.5 w-20">Method</th>
+                  <th className="px-4 py-2.5">Endpoint & URL</th>
+                  <th className="px-4 py-2.5 text-center w-24">Hits</th>
+                  <th className="px-4 py-2.5 text-center">Status Codes</th>
+                  <th className="px-4 py-2.5 w-32">Last Hit</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {pagedEndpoints.map((item) => (
+                  <tr key={`${item.method}-${item.url}`} className="hover:bg-muted/20 transition-colors">
+                    <td className="px-4 py-2.5">
+                      <Badge
+                        variant={item.method === "POST" ? "info" : "outline"}
+                        className="font-mono text-[10px] px-1.5 py-0 uppercase"
+                      >
+                        {item.method}
+                      </Badge>
+                    </td>
+
+                    <td className="px-4 py-2.5">
+                      <div className="flex flex-col gap-0.5 max-w-md">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-medium text-foreground truncate" title={item.endpoint}>
+                            {item.endpoint}
+                          </span>
+                          <CopyButton value={item.url} size="icon-xs" label="URL copied" />
+                        </div>
+                        {item.host && (
+                          <span className="text-[11px] text-muted-foreground font-mono truncate" title={item.url}>
+                            {item.host}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-2.5 text-center font-mono font-bold text-foreground">
+                      {item.hits}
+                    </td>
+
+                    <td className="px-4 py-2.5 text-center">
+                      <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                        {Object.entries(item.statusCodes).map(([code, count]) => {
+                          const c = parseInt(code, 10)
+                          const variant =
+                            c >= 200 && c < 300
+                              ? "success"
+                              : c >= 300 && c < 400
+                              ? "info"
+                              : c >= 400 && c < 500
+                              ? "warning"
+                              : "destructive"
+                          return (
+                            <Badge
+                              key={code}
+                              variant={variant as any}
+                              className="text-[10px] font-mono px-1.5 py-0 select-none"
+                            >
+                              {code}
+                              {count > 1 ? ` (×${count})` : ""}
+                            </Badge>
+                          )
+                        })}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-2.5 text-muted-foreground">
+                      <RelativeTime date={item.lastSeenAt} fallback="—" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {filteredEndpoints.length > pageSize && (
+          <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
+            <span>
+              Showing {(safeEndpointPage - 1) * pageSize + 1}-
+              {Math.min(safeEndpointPage * pageSize, filteredEndpoints.length)} of {filteredEndpoints.length}
+            </span>
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
-                size="xs"
-                onClick={onRunQa}
-                disabled={runningQa}
-                className="gap-1 cursor-pointer shrink-0"
+                size="icon-xs"
+                onClick={() => setEndpointPage((p) => Math.max(1, p - 1))}
+                disabled={safeEndpointPage <= 1}
+                className="cursor-pointer"
               >
-                {runningQa ? <Loader2 className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />}
-                <span>Validate Items Now</span>
+                <ChevronLeft className="size-3.5" />
               </Button>
-            )}
+              <span className="font-semibold text-foreground px-1 tabular-nums">
+                {safeEndpointPage} / {totalEndpointPages}
+              </span>
+              <Button
+                variant="outline"
+                size="icon-xs"
+                onClick={() => setEndpointPage((p) => Math.min(totalEndpointPages, p + 1))}
+                disabled={safeEndpointPage >= totalEndpointPages}
+                className="cursor-pointer"
+              >
+                <ChevronRight className="size-3.5" />
+              </Button>
+            </div>
           </div>
         )}
       </div>
 
-      {/* ── 6. Storage & Infrastructure Grid ── */}
+      {/* ── 6. Telemetry & Environment Details Grid ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Storage Destination Card */}
-        <div className={cn(cardPanel, "p-5 space-y-3.5")}>
-          <div className="flex items-center justify-between pb-2 border-b border-border">
+        {/* Network & Engine Telemetry */}
+        <div className={cn(cardPanel, "p-5 space-y-3")}>
+          <div className="pb-2 border-b border-border">
             <h3 className={sectionHeader}>
-              {storageType === "s3" ? (
-                <Cloud className="size-4 shrink-0 text-muted-foreground" />
-              ) : storageType === "filesystem" ? (
-                <HardDrive className="size-4 shrink-0 text-muted-foreground" />
-              ) : (
-                <Database className="size-4 shrink-0 text-muted-foreground" />
-              )}
-              <span>Storage & Export Delivery</span>
+              <Server className="size-4 text-primary shrink-0" />
+              <span>Crawl & Engine Telemetry</span>
             </h3>
-            {onSelectTab && (
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => onSelectTab("items")}
-                className="text-xs h-7 text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
-              >
-                <span>Browse Items</span>
-                <ArrowRight className="size-3" />
-              </Button>
-            )}
           </div>
 
           <div className="space-y-2 font-mono text-xs">
-            <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Bandwidth Downloaded</span>
+              <span className="font-semibold text-foreground">{formatBytes(bytesDownloaded)}</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Bandwidth Uploaded</span>
+              <span className="font-semibold text-foreground">{formatBytes(bytesUploaded)}</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Duplicate Requests Filtered</span>
+              <span className="font-semibold text-foreground">{dupeCount}</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Retried Requests</span>
+              <span className="font-semibold text-foreground">{retryCount}</span>
+            </div>
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Max Request Depth</span>
+              <span className="font-semibold text-foreground">
+                {s["request_depth_max"] !== undefined ? String(s["request_depth_max"]) : "—"}
+              </span>
+            </div>
+            {robotsReq > 0 && (
+              <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+                <span className="text-muted-foreground font-sans">Robots.txt Requests</span>
+                <span className="font-semibold text-foreground">{robotsReq}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Storage & Environment Target */}
+        <div className={cn(cardPanel, "p-5 space-y-3")}>
+          <div className="pb-2 border-b border-border">
+            <h3 className={sectionHeader}>
+              <HardDrive className="size-4 text-primary shrink-0" />
+              <span>Storage & Environment</span>
+            </h3>
+          </div>
+
+          <div className="space-y-2 font-mono text-xs">
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
               <span className="text-muted-foreground font-sans">Storage Target</span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-foreground">{storageName}</span>
-                <Badge variant="outline" className="text-[9px] uppercase font-mono px-1.5 py-0">
-                  {storageType}
-                </Badge>
+                <span className="text-muted-foreground uppercase text-[10px]">({storageType})</span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
               <span className="text-muted-foreground font-sans">Output Format</span>
               <span className="font-semibold text-foreground uppercase">{outputFormat}</span>
             </div>
 
-            {run.outputSizeBytes ? (
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <span className="text-muted-foreground font-sans">Dataset File Size</span>
-                <span className="font-semibold text-foreground">{formatBytes(run.outputSizeBytes)}</span>
-              </div>
-            ) : null}
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Docker Image</span>
+              <span className="truncate max-w-[200px] text-foreground font-medium text-[11px]" title={run.deploymentImage}>
+                {run.deploymentImage || "N/A"}
+              </span>
+            </div>
 
-            {run.outputLocation && (
-              <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-                <div className="flex items-center gap-1.5 truncate min-w-0 pr-2">
-                  <FileCode className="size-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-foreground truncate text-[11px]">{run.outputLocation}</span>
+            <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+              <span className="text-muted-foreground font-sans">Compute Limits</span>
+              <span className="text-foreground">
+                CPU: {run.resourceLimits?.cpu ? `${run.resourceLimits.cpu}c` : "default"} · RAM: {run.resourceLimits?.memory || "default"}
+              </span>
+            </div>
+
+            {run.containerId && (
+              <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+                <span className="text-muted-foreground font-sans">Container ID</span>
+                <div className="flex items-center gap-1">
+                  <span className="text-foreground">{truncateId(run.containerId, 12)}</span>
+                  <CopyButton value={run.containerId} size="icon-xs" />
                 </div>
-                <CopyButton value={run.outputLocation} size="icon-xs" label="Location copied" />
+              </div>
+            )}
+
+            {run.proxyConfig?.enabled && (
+              <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
+                <span className="text-muted-foreground font-sans">Proxy</span>
+                <span className="text-foreground text-[11px] truncate max-w-[150px]">
+                  {run.proxyConfig.url ? maskProxyUrl(run.proxyConfig.url) : "Enabled"}
+                </span>
               </div>
             )}
           </div>
         </div>
-
-        {/* Runtime & Infrastructure Card */}
-        <div className={cn(cardPanel, "p-5 space-y-3.5")}>
-          <div className="flex items-center justify-between pb-2 border-b border-border">
-            <h3 className={sectionHeader}>
-              <Server className="size-4 text-muted-foreground shrink-0" />
-              <span>Runtime & Environment</span>
-            </h3>
-            <Badge variant="outline" className="text-[10px] font-mono capitalize">
-              {run.provider || "Docker"}
-            </Badge>
-          </div>
-
-          <div className="space-y-2 font-mono text-xs">
-            <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-              <span className="text-muted-foreground font-sans">Spider & Project</span>
-              <div className="flex items-center gap-1.5 truncate">
-                <span className="font-semibold text-foreground">{run.spiderName}</span>
-                <span className="text-muted-foreground">in</span>
-                <Link
-                  href={`/projects/${run.projectId}`}
-                  className="hover:underline truncate max-w-[120px] text-foreground font-medium"
-                >
-                  {run.projectName || truncateId(run.projectId, 8)}
-                </Link>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-              <span className="text-muted-foreground font-sans">Docker Image</span>
-              <div className="flex items-center gap-1 truncate max-w-[200px]">
-                <span className="truncate text-foreground font-semibold text-[11px]">
-                  {run.deploymentImage || "N/A"}
-                </span>
-                {run.deploymentImage && <CopyButton value={run.deploymentImage} size="icon-xs" />}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-              <span className="text-muted-foreground font-sans">Compute Limits</span>
-              <div className="flex items-center gap-2">
-                <span className="text-foreground">
-                  CPU: {run.resourceLimits?.cpu ? `${run.resourceLimits.cpu}c` : "default"}
-                </span>
-                <span className="text-muted-foreground">·</span>
-                <span className="text-foreground">
-                  Mem: {run.resourceLimits?.memory || "default"}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between p-2 rounded bg-muted/40 border border-border/60">
-              <span className="text-muted-foreground font-sans">Proxy Configuration</span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-[11px] text-foreground">
-                  {run.proxyConfig?.enabled ? "Active" : "None"}
-                </span>
-                {run.proxyConfig?.url && (
-                  <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">
-                    ({maskProxyUrl(run.proxyConfig.url)})
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* ── 7. Spider Arguments (If present) ── */}
-      {hasArgs && (
-        <div className={cn(cardPanel, "p-5 space-y-3")}>
-          <div className="flex items-center justify-between pb-2 border-b border-border">
-            <h3 className={sectionHeader}>
-              <Sliders className="size-4 text-muted-foreground shrink-0" />
-              <span>Spider Runtime Arguments</span>
-            </h3>
-            <Badge variant="outline" className="text-[10px] font-mono">
-              {Object.keys(run.spiderArgs).length} Arguments
-            </Badge>
-          </div>
-          <JsonViewer data={run.spiderArgs} defaultExpanded={true} />
-        </div>
-      )}
-
-      {/* ── 8. Collapsible Raw Scrapy Engine Statistics ── */}
+      {/* ── 7. Collapsible Raw Scrapy Counters ── */}
       {hasStats && (
         <div className={cn(cardPanel, "p-4 space-y-3")}>
           <button
@@ -921,13 +847,15 @@ export function RunOverview({
           >
             <div className="flex items-center gap-2 font-medium">
               <ChevronDown className={cn("size-4 transition-transform duration-200", showRawStats && "rotate-180")} />
-              <span>Raw Scrapy Internal Counters ({Object.keys(s).length} keys)</span>
+              <span>Raw Scrapy Internal Counters ({Object.keys(s).length} metrics)</span>
             </div>
-            <span className="text-[11px] text-muted-foreground hover:text-foreground">{showRawStats ? "Hide" : "Show raw JSON"}</span>
+            <span className="text-[11px] text-muted-foreground hover:text-foreground">
+              {showRawStats ? "Hide" : "Show JSON"}
+            </span>
           </button>
           {showRawStats && (
             <div className="pt-2 border-t border-border">
-              <JsonViewer data={s} defaultExpanded={true} initialExpandDepth={2} maxHeight="max-h-[500px]" />
+              <JsonViewer data={s} defaultExpanded={true} initialExpandDepth={2} maxHeight="max-h-[400px]" />
             </div>
           )}
         </div>
