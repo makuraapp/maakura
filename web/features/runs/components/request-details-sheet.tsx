@@ -77,7 +77,16 @@ export function RequestDetailsSheet({
   const [copiedCurl, setCopiedCurl] = useState(false)
   const [copiedBody, setCopiedBody] = useState(false)
 
-  if (!request) return null
+  // Format response preview if it is valid JSON
+  const formattedResponseBody = useMemo(() => {
+    if (!request?.responsePreview) return null
+    try {
+      const parsed = JSON.parse(request.responsePreview)
+      return JSON.stringify(parsed, null, 2)
+    } catch {
+      return request.responsePreview
+    }
+  }, [request?.responsePreview])
 
   const handleCopy = (text: string, type: "url" | "curl" | "body") => {
     navigator.clipboard.writeText(text)
@@ -96,6 +105,7 @@ export function RequestDetailsSheet({
 
   // Generate cURL command with --compressed support for compressed responses
   const generateCurl = () => {
+    if (!request) return ""
     const parts = [`curl -X ${request.method} '${request.url}'`]
     let hasAcceptEncoding = false
     if (request.requestHeaders) {
@@ -115,16 +125,7 @@ export function RequestDetailsSheet({
     return parts.join(" \\\n")
   }
 
-  // Format response preview if it is valid JSON
-  const formattedResponseBody = useMemo(() => {
-    if (!request.responsePreview) return null
-    try {
-      const parsed = JSON.parse(request.responsePreview)
-      return JSON.stringify(parsed, null, 2)
-    } catch {
-      return request.responsePreview
-    }
-  }, [request.responsePreview])
+  if (!request) return null
 
   const queryParams = request.requestParams || {}
   const hasQueryParams = Object.keys(queryParams).length > 0
