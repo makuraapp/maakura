@@ -1,5 +1,10 @@
 .agents/
 worker/data/runs/
+data/
+node_modules/
+.vite/
 
 __pycache__/
 *.pyc
+*.egg
+

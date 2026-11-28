@@ -45,6 +45,7 @@ import { deleteProjectAction } from "@/features/projects/actions/project-actions
 import type { ZyteProjectV2 } from "@/lib/zyte/client"
 import type { ZyteAccountSummary, ZyteAccountConfig } from "@/lib/settings"
 import { PageHeader } from "@/components/layout/page-header"
+import { ZyteMigrationDialog, type ZyteMigrationTarget } from "./zyte-migration-dialog"
 
 interface PlatformProjectSummary {
   id: string
@@ -93,6 +94,42 @@ export function ZyteIntegrationView({
   const [resyncingId, setResyncingId] = useState<string | null>(null)
   const [projectToDelete, setProjectToDelete] = useState<{ platformId: string; name: string } | null>(null)
   const [deletingProject, setDeletingProject] = useState(false)
+
+  // Migration Dialog State
+  const [migrationOpen, setMigrationOpen] = useState(false)
+  const [migrationTargets, setMigrationTargets] = useState<ZyteMigrationTarget[]>([])
+
+  const handleOpenMigrateModal = (target: ZyteMigrationTarget) => {
+    setMigrationTargets([target])
+    setMigrationOpen(true)
+  }
+
+  const handleOpenMigrateSelectedModal = () => {
+    const targets: ZyteMigrationTarget[] = []
+    selectedIds.forEach((id) => {
+      const proj = projects.find((p) => String(p.id) === id)
+      const existing = platformProjectMap.get(id)
+      targets.push({
+        id,
+        name: proj?.name || `Project ${id}`,
+        zyteProjectId: id,
+        platformProjectId: existing?.id,
+        isImported: Boolean(existing),
+      })
+    })
+    if (targets.length === 0) {
+      toast.info("Please select at least one project to migrate")
+      return
+    }
+    setMigrationTargets(targets)
+    setMigrationOpen(true)
+  }
+
+  const handleMigrationSuccess = async () => {
+    await refreshPlatformProjects()
+    setSelectedIds(new Set())
+    router.refresh()
+  }
 
   // Map of zyte_project_id -> platform project
   const platformProjectMap = new Map<string, PlatformProjectSummary>()
@@ -510,12 +547,13 @@ export function ZyteIntegrationView({
               {canManage !== false && (
                 <Button
                   size="sm"
-                  onClick={() => handleImportSelected()}
-                  disabled={importing || selectedIds.size === 0}
-                  className="gap-1.5 cursor-pointer text-xs font-semibold"
+                  onClick={handleOpenMigrateSelectedModal}
+                  disabled={selectedIds.size === 0}
+                  className="gap-1.5 cursor-pointer text-xs font-medium"
+                  title="Migrate selected projects"
                 >
-                  {importing ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                  <span>Import Selected {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}</span>
+                  <Download className="size-3.5" />
+                  <span>Migrate Selected {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}</span>
                 </Button>
               )}
             </div>
@@ -629,21 +667,19 @@ export function ZyteIntegrationView({
                                       variant="outline"
                                       size="sm"
                                       onClick={() =>
-                                        handleResyncSpiders(
-                                          existingPlatformProject.id,
-                                          existingPlatformProject.name
-                                        )
+                                        handleOpenMigrateModal({
+                                          id: zyteId,
+                                          name: proj.name,
+                                          zyteProjectId: zyteId,
+                                          platformProjectId: existingPlatformProject.id,
+                                          isImported: true,
+                                        })
                                       }
-                                      disabled={resyncingId === existingPlatformProject.id}
-                                      className="gap-1 text-xs cursor-pointer h-8 px-2.5"
-                                      title="Re-sync spiders from Zyte Cloud"
+                                      className="gap-1 text-xs cursor-pointer h-8 px-2.5 font-medium"
+                                      title="Migrate / refresh project data from Zyte"
                                     >
-                                      {resyncingId === existingPlatformProject.id ? (
-                                        <Loader2 className="size-3 animate-spin" />
-                                      ) : (
-                                        <RotateCcw className="size-3" />
-                                      )}
-                                      <span>Re-sync</span>
+                                      <RotateCcw className="size-3 text-muted-foreground" />
+                                      <span>Migrate</span>
                                     </Button>
 
                                     <Button
@@ -659,19 +695,25 @@ export function ZyteIntegrationView({
                                       title="Delete from Platform"
                                     >
                                       <Trash2 className="size-3.5" />
-                                      <span className="hidden md:inline">Delete from Platform</span>
+                                      <span className="hidden md:inline">Delete</span>
                                     </Button>
                                   </>
                                 ) : (
                                   <Button
-                                    variant="outline"
                                     size="sm"
-                                    onClick={() => handleImportSelected([zyteId])}
-                                    disabled={importing}
-                                    className="gap-1 text-xs cursor-pointer h-8 px-2.5 font-medium"
+                                    onClick={() =>
+                                      handleOpenMigrateModal({
+                                        id: zyteId,
+                                        name: proj.name,
+                                        zyteProjectId: zyteId,
+                                        isImported: false,
+                                      })
+                                    }
+                                    className="gap-1.5 text-xs cursor-pointer h-8 px-3 font-medium"
+                                    title="Migrate project from Zyte"
                                   >
-                                    <Download className="size-3 text-primary" />
-                                    <span>Import</span>
+                                    <Download className="size-3" />
+                                    <span>Migrate</span>
                                   </Button>
                                 )
                               ) : null}
@@ -873,6 +915,14 @@ export function ZyteIntegrationView({
         variant="destructive"
         loading={deletingProject}
         onConfirm={handleDeleteProjectFromPlatform}
+      />
+
+      {/* Zyte Project Migration Dialog */}
+      <ZyteMigrationDialog
+        open={migrationOpen}
+        onOpenChange={setMigrationOpen}
+        targets={migrationTargets}
+        onSuccess={handleMigrationSuccess}
       />
     </div>
   )

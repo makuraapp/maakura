@@ -342,6 +342,219 @@ export async function getConnectedRepositories(forceSync = false) {
 	}));
 }
 
+export async function createGitHubRepository(options: {
+	name: string;
+	description?: string;
+	isPrivate?: boolean;
+	installationId?: string | number;
+	personalAccessToken?: string;
+}): Promise<{
+	id: string;
+	githubId: number;
+	owner: string;
+	name: string;
+	fullName: string;
+	defaultBranch: string;
+	htmlUrl: string;
+	cloneUrl: string;
+}> {
+	let repoName = options.name.trim();
+	const isPrivate = options.isPrivate ?? true;
+	const description = options.description || "Migrated Scrapy Crawler Project";
+
+	let token: string | null = null;
+	let ownerLogin: string | null = null;
+	let installationId: string | number | null = options.installationId || null;
+	let isOrg = false;
+	let orgName: string | null = null;
+
+	// Method A: Personal Access Token (PAT)
+	const fallbackPat =
+		(await SettingsService.get("GITHUB_PAT")) ||
+		(await SettingsService.get("GITHUB_TOKEN"));
+	if (options.personalAccessToken && options.personalAccessToken.trim()) {
+		token = options.personalAccessToken.trim();
+	} else if (fallbackPat && fallbackPat.trim()) {
+		token = fallbackPat.trim();
+	}
+
+	if (token) {
+		// Identify the authenticated user or org
+		try {
+			const userRes = await fetch("https://api.github.com/user", {
+				headers: {
+					Authorization: `Bearer ${token}`,
+					Accept: "application/vnd.github+json",
+					"User-Agent": "Scrapy-Platform-App",
+				},
+			});
+			if (userRes.ok) {
+				const userData = await userRes.json();
+				ownerLogin = userData.login;
+			}
+		} catch {}
+
+		// Persist PAT if provided explicitly
+		if (options.personalAccessToken && options.personalAccessToken.trim()) {
+			try {
+				await SettingsService.set("GITHUB_PAT", options.personalAccessToken.trim(), true);
+			} catch {}
+		}
+	} else {
+		// Method B: GitHub App Installation Token
+		if (!installationId) {
+			const repos = await db.sql<{ installation_id: string }>`
+				SELECT DISTINCT installation_id FROM github_repositories WHERE installation_id IS NOT NULL LIMIT 1
+			`;
+			if (repos.length > 0 && repos[0].installation_id) {
+				installationId = repos[0].installation_id;
+			}
+		}
+
+		if (installationId) {
+			// Check if installation is on an Organization or User
+			try {
+				const jwt = await generateGitHubAppJwt();
+				const instRes = await fetch(
+					`https://api.github.com/app/installations/${installationId}`,
+					{
+						headers: {
+							Authorization: `Bearer ${jwt}`,
+							Accept: "application/vnd.github+json",
+							"User-Agent": "Scrapy-Platform-App",
+						},
+					},
+				);
+				if (instRes.ok) {
+					const instData = await instRes.json();
+					if (instData.account?.type === "Organization") {
+						isOrg = true;
+						orgName = instData.account.login;
+						ownerLogin = orgName;
+					} else {
+						ownerLogin = instData.account?.login || "user";
+					}
+				}
+			} catch {}
+
+			if (!isOrg) {
+				throw new Error(
+					`GitHub Apps cannot create repositories under personal user accounts (${ownerLogin || "user"}). Please provide a GitHub Personal Access Token (PAT) with "repo" scope in the migration form.`,
+				);
+			}
+
+			token = await getInstallationAccessToken(installationId);
+		}
+	}
+
+	if (!token) {
+		throw new Error(
+			"No GitHub authentication available to create repository. Please provide a Personal Access Token (PAT) with 'repo' scope.",
+		);
+	}
+
+	// Determine endpoint and name if user entered "owner/repo"
+	let createUrl = "https://api.github.com/user/repos";
+	let actualRepoName = repoName;
+
+	if (repoName.includes("/")) {
+		const [prefixOwner, suffixName] = repoName.split("/");
+		actualRepoName = suffixName.trim();
+		if (prefixOwner.trim().toLowerCase() !== (ownerLogin || "").toLowerCase()) {
+			createUrl = `https://api.github.com/orgs/${prefixOwner.trim()}/repos`;
+		}
+	} else if (isOrg && orgName) {
+		createUrl = `https://api.github.com/orgs/${orgName}/repos`;
+	}
+
+	// Create repository via GitHub API
+	const res = await fetch(createUrl, {
+		method: "POST",
+		headers: {
+			Authorization: `Bearer ${token}`,
+			Accept: "application/vnd.github+json",
+			"User-Agent": "Scrapy-Platform-App",
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({
+			name: actualRepoName,
+			description,
+			private: isPrivate,
+			auto_init: false, // Don't auto-init so local git push creates the clean initial commit
+		}),
+	});
+
+	if (!res.ok) {
+		const err = await res.json().catch(() => ({}));
+		if (res.status === 403 || res.status === 401) {
+			throw new Error(
+				`GitHub denied repository creation: ${err.message || "Insufficient permissions"}. If using GitHub App, ensure 'Administration: write' is enabled, or provide a Personal Access Token (PAT) with 'repo' scope.`,
+			);
+		}
+		if (res.status === 422) {
+			throw new Error(
+				`Repository "${actualRepoName}" already exists on GitHub or the name is invalid: ${err.message || "Unprocessable entity"}.`,
+			);
+		}
+		throw new Error(
+			`Failed to create GitHub repository "${actualRepoName}": ${err.message || res.statusText}`,
+		);
+	}
+
+	const repoData = await res.json();
+	ownerLogin = repoData.owner?.login || ownerLogin || "unknown";
+
+	// Save or update in github_repositories table
+	const dbId = crypto.randomUUID();
+	await db.sql`
+		INSERT INTO github_repositories (
+			id,
+			github_id,
+			owner,
+			name,
+			full_name,
+			default_branch,
+			installation_id,
+			private,
+			html_url,
+			created_at,
+			updated_at
+		) VALUES (
+			${dbId}::uuid,
+			${repoData.id}::bigint,
+			${ownerLogin},
+			${repoData.name},
+			${repoData.full_name},
+			${repoData.default_branch || "main"},
+			${installationId ? String(installationId) : null}::bigint,
+			${Boolean(repoData.private)},
+			${repoData.html_url},
+			NOW(),
+			NOW()
+		)
+		ON CONFLICT (github_id) DO UPDATE SET
+			owner = EXCLUDED.owner,
+			name = EXCLUDED.name,
+			full_name = EXCLUDED.full_name,
+			default_branch = EXCLUDED.default_branch,
+			installation_id = EXCLUDED.installation_id,
+			private = EXCLUDED.private,
+			html_url = EXCLUDED.html_url,
+			updated_at = NOW()
+	`;
+
+	return {
+		id: dbId,
+		githubId: repoData.id,
+		owner: ownerLogin || "unknown",
+		name: repoData.name,
+		fullName: repoData.full_name,
+		defaultBranch: repoData.default_branch || "main",
+		htmlUrl: repoData.html_url,
+		cloneUrl: repoData.clone_url || repoData.html_url,
+	};
+}
+
 async function queryRepositoriesFromDb() {
 	try {
 		return await db.sql<{

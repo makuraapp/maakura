@@ -1,12 +1,15 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
-import { Cloud, ArrowLeft } from "lucide-react"
+import { Cloud, ArrowLeft, RotateCcw } from "lucide-react"
 import { CopyButton } from "@/components/shared/copy-button"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { headerBanner, pageTitle, pageDescription } from "@/lib/ui-classes"
 import { truncateId } from "@/lib/utils"
 import { useBreadcrumbTitle } from "@/components/layout/breadcrumb-context"
+import { ZyteMigrationDialog } from "@/features/integrations/components/zyte-migration-dialog"
 import type { ProjectWithCounts } from "../types"
 
 interface ProjectHeaderProps {
@@ -17,6 +20,7 @@ interface ProjectHeaderProps {
 
 export function ProjectHeader({ project, actionSlot, backHref = "/projects" }: ProjectHeaderProps) {
   useBreadcrumbTitle(project.id, project.name)
+  const [migrationOpen, setMigrationOpen] = useState(false)
 
   return (
     <div className="space-y-3 w-full">
@@ -48,8 +52,39 @@ export function ProjectHeader({ project, actionSlot, backHref = "/projects" }: P
           )}
         </div>
 
-        {actionSlot && <div className="flex items-center gap-2 shrink-0">{actionSlot}</div>}
+        <div className="flex items-center gap-2 shrink-0">
+          {project.provider === "zyte" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setMigrationOpen(true)}
+              className="gap-1.5 text-xs font-medium cursor-pointer"
+              title="Migrate spiders, deployments, schedules, runs, and items from Zyte"
+            >
+              <RotateCcw className="size-3.5 text-muted-foreground" />
+              <span>Migrate from Zyte</span>
+            </Button>
+          )}
+          {actionSlot}
+        </div>
       </div>
+
+      {project.provider === "zyte" && (
+        <ZyteMigrationDialog
+          open={migrationOpen}
+          onOpenChange={setMigrationOpen}
+          targets={[
+            {
+              id: project.zyteProjectId || project.id,
+              name: project.name,
+              zyteProjectId: project.zyteProjectId,
+              platformProjectId: project.id,
+              isImported: true,
+            },
+          ]}
+        />
+      )}
     </div>
   )
 }
+

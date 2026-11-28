@@ -204,3 +204,6 @@ export class ZyteSyncService {
     }
   }
 }
+
+export * from "./migration"
+

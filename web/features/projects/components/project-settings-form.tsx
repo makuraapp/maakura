@@ -14,8 +14,11 @@ import {
   Loader2,
   CheckCircle2,
   Save,
+  Cloud,
+  RotateCcw,
 } from "lucide-react"
 import { toast } from "sonner"
+import { ZyteMigrationDialog } from "@/features/integrations/components/zyte-migration-dialog"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -58,6 +61,7 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [confirmRevokeOpen, setConfirmRevokeOpen] = useState(false)
   const [confirmRegenerateOpen, setConfirmRegenerateOpen] = useState(false)
+  const [migrationOpen, setMigrationOpen] = useState(false)
 
   // Repositories List
   const [repositories, setRepositories] = useState<any[]>([])
@@ -389,6 +393,46 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
         </CardContent>
       </Card>
 
+      {/* 3b. Zyte Cloud Migration (if project is still linked to Zyte Cloud) */}
+      {project.provider === "zyte" && (
+        <Card className="border-border/70 w-full shadow-xs">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Cloud className="size-4 text-primary" />
+                <CardTitle>Zyte Scrapy Cloud Migration</CardTitle>
+              </div>
+              <Badge variant="warning" className="font-mono text-xs">
+                Linked to Zyte Cloud
+              </Badge>
+            </div>
+            <CardDescription>
+              Migrate spiders, build deployments, periodic cron schedules, historical crawl runs, and egg bundles into platform database to make your project completely independent.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-md bg-muted/30 border border-border">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Cloud className="size-3.5 text-primary" />
+                  <span>Migrate and Decouple Project</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Migrates all crawler definitions, schedules, execution logs, item datasets, and unpacks the Scrapy code package to run self-hosted without ongoing Zyte dependency.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => setMigrationOpen(true)}
+                className="gap-1.5 font-medium cursor-pointer shrink-0"
+              >
+                <RotateCcw className="size-3.5" />
+                <span>Migrate from Zyte</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* 4. Danger Zone */}
       <Card className="border-destructive/30 w-full">
@@ -451,6 +495,24 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
         loading={deleting}
         onConfirm={handleConfirmDeleteProject}
       />
+
+      {/* Zyte Migration Dialog */}
+      {(project.provider === "zyte" || project.zyteProjectId) && (
+        <ZyteMigrationDialog
+          open={migrationOpen}
+          onOpenChange={setMigrationOpen}
+          targets={[
+            {
+              id: project.zyteProjectId || project.id,
+              name: project.name,
+              zyteProjectId: project.zyteProjectId,
+              platformProjectId: project.id,
+              isImported: true,
+            },
+          ]}
+          onSuccess={() => router.refresh()}
+        />
+      )}
     </div>
   )
 }

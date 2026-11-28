@@ -141,13 +141,13 @@ export function SchedulesView({
             <table className="w-full text-left text-sm border-collapse">
               <thead>
                 <tr className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
-                  {!spiderName && <th className="py-2.5 px-3">Spider</th>}
-                  <th className="py-2.5 px-3">Name / Description</th>
-                  <th className="py-2.5 px-3">Cron Expression</th>
-                  <th className="py-2.5 px-3">Timezone</th>
-                  <th className="py-2.5 px-3">Next Scheduled Run</th>
-                  <th className="py-2.5 px-3 text-right">Status</th>
-                  <th className="py-2.5 px-3 text-right">Actions</th>
+                  {!spiderName && <th className="py-2.5 px-3 whitespace-nowrap">Spider</th>}
+                  <th className="py-2.5 px-3 whitespace-nowrap">Name / Description</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Cron Expression</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Timezone</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Next Scheduled Run</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Status</th>
+                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -162,14 +162,14 @@ export function SchedulesView({
                       {s.name || "—"}
                     </td>
                     <td className="py-3 px-3">
-                      <Badge variant="outline" className="font-mono text-xs bg-muted/40">
+                      <Badge variant="outline" className="font-mono text-xs bg-muted/40 whitespace-nowrap">
                         {s.cron}
                       </Badge>
                     </td>
-                    <td className="py-3 px-3 font-mono text-muted-foreground text-sm">
+                    <td className="py-3 px-3 font-mono text-muted-foreground text-sm whitespace-nowrap">
                       {s.timezone}
                     </td>
-                    <td className="py-3 px-3 font-mono text-muted-foreground text-sm">
+                    <td className="py-3 px-3 font-mono text-muted-foreground text-sm whitespace-nowrap">
                       {new Date(s.nextRunAt).toLocaleString()}
                     </td>
                     <td className="py-3 px-3 text-right">

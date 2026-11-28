@@ -385,7 +385,7 @@ export function CrawlersTable({
         </div>
 
         <div className="flex items-center gap-2">
-          {(provider === "zyte" || crawlers.some((c) => c.path?.startsWith("zyte://"))) && (
+          {provider === "zyte" && (
             <Button
               variant="outline"
               size="sm"
@@ -445,13 +445,13 @@ export function CrawlersTable({
             <table className="w-full text-sm text-left">
               <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
                 <tr>
-                  <th className="px-5 py-3.5">Crawler Name</th>
-                  <th className="px-5 py-3.5">Spider / Path</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Schedule</th>
-                  <th className="px-5 py-3.5">Latest Deployment</th>
-                  <th className="px-5 py-3.5 text-center">Runs</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Crawler Name</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Spider / Path</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Status</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Schedule</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Latest Deployment</th>
+                  <th className="px-5 py-3.5 text-center whitespace-nowrap">Runs</th>
+                  <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -500,19 +500,19 @@ export function CrawlersTable({
                             <div className="flex items-center gap-1.5">
                               <Badge
                                 variant={schedule.enabled ? "info" : "muted"}
-                                className="text-xs font-mono gap-1 select-none"
+                                className="text-xs font-mono gap-1 select-none whitespace-nowrap"
                               >
                                 <span
                                   className={`size-1.5 rounded-full ${schedule.enabled ? "bg-primary" : "bg-muted-foreground"
                                     }`}
                                 />
-                                <span>{schedule.cron}</span>
+                                <span className="whitespace-nowrap">{schedule.cron}</span>
                               </Badge>
                               <span className="text-xs text-muted-foreground font-mono truncate max-w-[80px]">
                                 {schedule.timezone}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                               <Clock className="size-3 text-primary/70 shrink-0" />
                               <span>
                                 Next: {formatRelativeTime(schedule.nextRunAt)}

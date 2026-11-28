@@ -284,14 +284,14 @@ export function RunTable({
 						<table className="w-full text-xs text-left">
 							<thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
 								<tr>
-									<th className="px-4 py-3">Status</th>
-									<th className="px-4 py-3">QA</th>
-									{showSpiderColumn && <th className="px-4 py-3">Spider</th>}
-									{showProjectColumn && <th className="px-4 py-3">Project</th>}
-									<th className="px-4 py-3">Deployment</th>
-									<th className="px-4 py-3">Started</th>
-									<th className="px-4 py-3 text-center">Duration</th>
-									<th className="px-4 py-3 text-center">Items</th>
+									<th className="px-4 py-3 whitespace-nowrap">Status</th>
+									<th className="px-4 py-3 whitespace-nowrap">QA</th>
+									{showSpiderColumn && <th className="px-4 py-3 whitespace-nowrap">Spider</th>}
+									{showProjectColumn && <th className="px-4 py-3 whitespace-nowrap">Project</th>}
+									<th className="px-4 py-3 whitespace-nowrap">Deployment</th>
+									<th className="px-4 py-3 whitespace-nowrap">Started</th>
+									<th className="px-4 py-3 text-center whitespace-nowrap">Duration</th>
+									<th className="px-4 py-3 text-center whitespace-nowrap">Items</th>
 									<th className="px-4 py-3 w-10"></th>
 								</tr>
 							</thead>
@@ -349,10 +349,10 @@ export function RunTable({
 												{run.deploymentImage || "N/A"}
 											</span>
 										</td>
-										<td className="px-4 py-3 text-muted-foreground">
+										<td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
 											<RelativeTime date={run.startedAt} fallback="Pending" />
 										</td>
-										<td className="px-4 py-3 text-center font-mono text-muted-foreground">
+										<td className="px-4 py-3 text-center font-mono text-muted-foreground whitespace-nowrap">
 											{formatDuration(run.startedAt, run.finishedAt)}
 										</td>
 										<td className="px-4 py-3 text-center font-mono font-bold text-foreground">

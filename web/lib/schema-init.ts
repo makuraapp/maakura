@@ -238,6 +238,7 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_crawl_runs_schedule_id ON crawl_runs (schedule_id);
         CREATE INDEX IF NOT EXISTS idx_crawl_runs_deployment_id ON crawl_runs (deployment_id);
         CREATE INDEX IF NOT EXISTS idx_crawl_runs_storage_id ON crawl_runs (storage_id);
+        CREATE INDEX IF NOT EXISTS crawl_runs_project_id_created_at_idx ON crawl_runs (project_id, created_at DESC);
       `)
 
       // 11. Crawl Items Table
@@ -772,6 +773,11 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         );
         CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash);
         CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
+      `)
+
+      // 28. Composite index on crawl_runs for fast latest-run lateral joins and project aggregation
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS crawl_runs_project_id_created_at_idx ON crawl_runs (project_id, created_at DESC);
       `)
 
       // Seed RBAC data for pre-existing databases

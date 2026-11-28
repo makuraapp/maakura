@@ -922,4 +922,144 @@ export class ZyteScrapyCloudClient {
     const data = await res.json()
     return typeof data === "object" ? data : {}
   }
+
+  /**
+   * Fetch single project details from Zyte Dashboard v2 API
+   */
+  static async getProjectV2(projectId: string | number): Promise<ZyteProjectV2 | null> {
+    try {
+      const sessionJwt = await this.getValidSessionJwt()
+      if (!sessionJwt) return null
+      const url = `https://app.zyte.com/api/v2/projects/${projectId}`
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${sessionJwt}`,
+          Accept: "application/json, text/plain, */*",
+          "x-feature": "master",
+        },
+        cache: "no-store",
+      })
+      if (!res.ok) return null
+      return await res.json()
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Attempt to automatically detect GitHub repository connected to a Zyte project.
+   * Checks:
+   * 1. Zyte /github endpoint (returns org, repo, branch, commit)
+   * 2. Deployment build log (extracts 'From https://github.com/org/repo')
+   */
+  static async getProjectGithubIntegration(projectId: string | number): Promise<{
+    fullName: string
+    org: string
+    repo: string
+    branch?: string
+    defaultBranch?: string
+    commitSha?: string
+  } | null> {
+    const sessionJwt = await this.getValidSessionJwt()
+    if (!sessionJwt) return null
+
+    // Method 1: Zyte Project GitHub API
+    try {
+      const url = `https://app.zyte.com/api/v2/projects/${projectId}/github`
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${sessionJwt}`,
+          Accept: "application/json, text/plain, */*",
+          "x-feature": "master",
+        },
+        cache: "no-store",
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        if (data && data.org && data.repo) {
+          return {
+            fullName: `${data.org}/${data.repo}`,
+            org: data.org,
+            repo: data.repo,
+            branch: data.branch || data.default_branch || "main",
+            defaultBranch: data.default_branch || data.branch || "main",
+            commitSha: data.commit?.sha || data.last_deploy_sha || undefined,
+          }
+        }
+      }
+    } catch {
+      // Fall through to deployment build log inspection
+    }
+
+    // Method 2: Inspect latest successful deployment build log
+    try {
+      const depList = await this.getProjectDeploymentsV2(projectId)
+      const firstDep = depList.results?.[0]
+      if (firstDep?.id) {
+        const depUrl = `https://app.zyte.com/api/v2/projects/${projectId}/deployment/${firstDep.id}`
+        const depRes = await fetch(depUrl, {
+          headers: {
+            Authorization: `Bearer ${sessionJwt}`,
+            Accept: "application/json, text/plain, */*",
+            "x-feature": "master",
+          },
+          cache: "no-store",
+        })
+        if (depRes.ok) {
+          const depData = await depRes.json()
+          const buildLog: string = depData.build_log || ""
+          const match = buildLog.match(/From\s+https:\/\/github\.com\/([^\s\n\r]+)/i)
+          if (match && match[1]) {
+            const cleanFullName = match[1].replace(/\.git$/, "").trim()
+            const parts = cleanFullName.split("/")
+            if (parts.length === 2) {
+              let branch = "main"
+              if (firstDep.version && firstDep.version.includes("-")) {
+                branch = firstDep.version.split("-")[1]
+              }
+              return {
+                fullName: cleanFullName,
+                org: parts[0],
+                repo: parts[1],
+                branch,
+                defaultBranch: branch,
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore
+    }
+
+    return null
+  }
+
+  /**
+   * Attempt to download project egg bundle from Zyte Scrapy Cloud
+   */
+  static async downloadEgg(
+    projectId: string | number,
+    apiKey?: string
+  ): Promise<Buffer | null> {
+    try {
+      const auth = await this.getAuthHeader(apiKey)
+      const url = `${this.MANAGEMENT_BASE_URL}/eggs/bundle.egg?project=${projectId}`
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: auth,
+        },
+        cache: "no-store",
+      })
+      if (!res.ok) return null
+      const arrayBuffer = await res.arrayBuffer()
+      return Buffer.from(arrayBuffer)
+    } catch {
+      return null
+    }
+  }
 }

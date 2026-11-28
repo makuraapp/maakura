@@ -246,14 +246,14 @@ export function SpidersList({
           <table className="w-full text-xs text-left">
             <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
               <tr>
-                <th className="px-4 py-3">Spider</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Schedule</th>
-                <th className="px-4 py-3">Version</th>
-                <th className="px-4 py-3">Added By</th>
-                <th className="px-4 py-3">Last Run</th>
-                <th className="px-4 py-3 text-center">Items</th>
-                <th className="px-4 py-3 text-center">Runs</th>
+                <th className="px-4 py-3 whitespace-nowrap">Spider</th>
+                <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                <th className="px-4 py-3 whitespace-nowrap">Schedule</th>
+                <th className="px-4 py-3 whitespace-nowrap">Version</th>
+                <th className="px-4 py-3 whitespace-nowrap">Added By</th>
+                <th className="px-4 py-3 whitespace-nowrap">Last Run</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Items</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Runs</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -287,10 +287,10 @@ export function SpidersList({
                     <td className="px-4 py-3">
                       {spider.schedule && spider.schedule.enabled ? (
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-mono text-foreground font-medium">
+                          <span className="font-mono text-foreground font-medium whitespace-nowrap">
                             {spider.schedule.cron}
                           </span>
-                          <span className="text-muted-foreground font-mono truncate max-w-[100px]">
+                          <span className="text-muted-foreground font-mono truncate max-w-[140px]">
                             {spider.schedule.timezone}
                           </span>
                         </div>
@@ -301,7 +301,7 @@ export function SpidersList({
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono text-muted-foreground">
+                    <td className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">
                       {isZyte(spider)
                         ? "Zyte Cloud"
                         : commitShort
@@ -310,7 +310,7 @@ export function SpidersList({
                         ? "v-latest"
                         : "No build"}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       <span>{spider.createdByName || "Aakash Dhakal"}</span>
                     </td>
                     <td className="px-4 py-3">
@@ -327,12 +327,12 @@ export function SpidersList({
                           ) : (
                             <Clock className="size-3.5 text-muted-foreground shrink-0" />
                           )}
-                          <span className="text-foreground">
+                          <span className="text-foreground whitespace-nowrap">
                             <RelativeTime date={spider.lastRun.startedAt} />
                           </span>
                         </div>
                       ) : (
-                        <span className="text-muted-foreground italic">Never executed</span>
+                        <span className="text-muted-foreground italic whitespace-nowrap">Never executed</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-center font-mono font-bold text-foreground">
