@@ -152,14 +152,35 @@ class ImageManager:
         try:
             return self.pull_image(image_ref, image_digest)
         except Exception as pull_err:
-            # Fallback: if pull failed (e.g. 404 Not Found from registry), check if
-            # the image is present locally or matchable by digest/commit in Docker daemon.
+            # Fallback 1: if pull failed (e.g. 404 Not Found from registry), check if
+            # the image is present locally with matching digest in Docker daemon.
             if self.image_exists_locally(image_ref, image_digest):
                 logger.warning(
                     f"Pull failed for {image_ref} ({pull_err}), but found local image in Docker daemon. "
                     "Using local image."
                 )
                 return self.client.images.get(image_ref)
+
+            # Fallback 2: if pull failed (e.g. 404 because image was built locally and not pushed to Docker Hub),
+            # check if the image is present locally by tag alone.
+            try:
+                local_img = self.client.images.get(image_ref)
+                logger.warning(
+                    f"Pull failed for {image_ref} ({pull_err}), but local image with tag {image_ref} exists in Docker daemon. "
+                    "Using local image."
+                )
+                return local_img
+            except Exception:
+                pass
+
+            # Fallback 3: check if any local image matches by repo or commit SHA without strict digest
+            if self.image_exists_locally(image_ref, None):
+                logger.warning(
+                    f"Pull failed for {image_ref} ({pull_err}), but found local image matching commit or repository. "
+                    "Using local image."
+                )
+                return self.client.images.get(image_ref)
+
             raise pull_err
 
     def remove_image(self, image_ref: str, force: bool = False) -> bool:
