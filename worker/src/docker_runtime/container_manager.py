@@ -165,12 +165,20 @@ class ContainerManager:
                 stdout=True,
                 stderr=True,
             )
+            buffer = ""
             for chunk in log_stream:
                 if isinstance(chunk, bytes):
                     text = chunk.decode("utf-8", errors="replace")
                 else:
                     text = str(chunk)
-                yield ("stdout", text)
+                buffer += text
+                while "\n" in buffer:
+                    line, buffer = buffer.split("\n", 1)
+                    line = line.rstrip("\r")
+                    if line:
+                        yield ("stdout", line)
+            if buffer.strip():
+                yield ("stdout", buffer.rstrip("\r\n"))
         except Exception as e:
             logger.warning(f"Log streaming interrupted for container {container.id[:12]}: {e}")
 

@@ -4,6 +4,9 @@ import { requireApiPermission } from "@/lib/api-auth"
 import { Permissions } from "@/lib/rbac"
 import { db } from "@/lib/prisma"
 
+export const dynamic = "force-dynamic"
+export const revalidate = 0
+
 interface RouteParams {
   params: Promise<{ id: string }>
 }
@@ -29,11 +32,18 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const lastLog = logs[logs.length - 1]
     const nextSequence = lastLog ? lastLog.id : (afterId || 0)
 
-    return NextResponse.json({
-      data: logs,
-      logs,
-      nextSequence,
-    })
+    return NextResponse.json(
+      {
+        data: logs,
+        logs,
+        nextSequence,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    )
   } catch (error: any) {
     return NextResponse.json(
       { error: { code: "SERVER_ERROR", message: error.message } },

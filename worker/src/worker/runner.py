@@ -71,14 +71,51 @@ class RunExecutionTask:
             )
             log.info("run_claimed")
 
-        # Buffer for database logs
+        # Buffer for database logs with real-time periodic and threshold flushing
         log_buffer: list[tuple[str, str, datetime.datetime]] = []
+        log_lock = threading.Lock()
+        last_flush_time = [time.time()]
+
+        def flush_pending_logs():
+            with log_lock:
+                if not log_buffer:
+                    return
+                to_flush = list(log_buffer)
+                log_buffer.clear()
+                last_flush_time[0] = time.time()
+            self._flush_logs(run_id, to_flush)
 
         def handle_log_stream(stream: str, line: str):
             ts = utc_now()
-            log_buffer.append((stream, line, ts))
-            if len(log_buffer) >= 50:
-                self._flush_logs(run_id, log_buffer)
+            lines_to_add = []
+            for subline in line.splitlines():
+                subline = subline.strip("\r")
+                if subline:
+                    lines_to_add.append((stream, subline, ts))
+            if not lines_to_add:
+                return
+
+            with log_lock:
+                log_buffer.extend(lines_to_add)
+                now = time.time()
+                if len(log_buffer) >= 3 or (now - last_flush_time[0]) >= 0.2:
+                    to_flush = list(log_buffer)
+                    log_buffer.clear()
+                    last_flush_time[0] = now
+                else:
+                    to_flush = None
+
+            if to_flush:
+                self._flush_logs(run_id, to_flush)
+
+        # Background thread to ensure any single log line is flushed within 500ms
+        stop_flusher = threading.Event()
+        def periodic_flusher():
+            while not stop_flusher.wait(0.5):
+                flush_pending_logs()
+
+        flusher_thread = threading.Thread(target=periodic_flusher, daemon=True)
+        flusher_thread.start()
 
         streamed_item_count = 0
 
@@ -131,11 +168,11 @@ class RunExecutionTask:
         except Exception as e:
             log.error("execution_exception", error=str(e), exc_info=True)
             result = ExecutionResult(exit_code=-1, error=f"Execution failure: {e}")
-
-        # Flush remaining logs
-        if log_buffer:
-            self._flush_logs(run_id, log_buffer)
-            log.info("logs_collected", count=len(log_buffer))
+        finally:
+            # Stop periodic log flusher and flush remaining logs
+            stop_flusher.set()
+            flusher_thread.join(timeout=1.0)
+            flush_pending_logs()
 
         # 4. Ingest Scraped Items into Configured Storage Provider and Database
         items_file = self.storage.get_items_file(run_id)

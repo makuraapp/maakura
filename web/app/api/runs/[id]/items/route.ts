@@ -4,6 +4,9 @@ import { requireApiPermission } from "@/lib/api-auth"
 import { Permissions } from "@/lib/rbac"
 import { db } from "@/lib/prisma"
 
+export const dynamic = "force-dynamic"
+export const revalidate = 0
+
 interface RouteParams {
   params: Promise<{ id: string }>
 }
@@ -25,14 +28,21 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const offset = parseInt(searchParams.get("offset") || "0", 10)
 
     const result = await getRunItems(id, limit, offset)
-    return NextResponse.json({
-      data: {
+    return NextResponse.json(
+      {
+        data: {
+          items: result.items,
+          total: result.total,
+        },
         items: result.items,
         total: result.total,
       },
-      items: result.items,
-      total: result.total,
-    })
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    )
   } catch (error: any) {
     return NextResponse.json(
       { error: { code: "SERVER_ERROR", message: error.message } },

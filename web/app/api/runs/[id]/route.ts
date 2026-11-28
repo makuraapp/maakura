@@ -4,6 +4,9 @@ import { requireApiPermission } from "@/lib/api-auth"
 import { Permissions } from "@/lib/rbac"
 import { db } from "@/lib/prisma"
 
+export const dynamic = "force-dynamic"
+export const revalidate = 0
+
 interface RouteParams {
   params: Promise<{ id: string }>
 }
@@ -26,7 +29,14 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const { error: projError } = await requireApiPermission(Permissions.RUN_VIEW, (run as any).project_id)
     if (projError) return projError
 
-    return NextResponse.json({ data: run })
+    return NextResponse.json(
+      { data: run },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    )
   } catch (error: any) {
     return NextResponse.json(
       { error: { code: "SERVER_ERROR", message: error.message } },

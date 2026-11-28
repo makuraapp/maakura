@@ -85,6 +85,7 @@ const REDIRECT_LOG_REGEX = /Redirecting\s+\((\d{3})\)\s+to\s+<([A-Z]+)\s+([^>]+)
 const SCRAPED_FROM_REGEX = /Scraped\s+from\s+<(\d{3})\s+([^>]+)>/i
 const DUPLICATE_REQ_REGEX = /Filtered\s+duplicate\s+request:\s*<([A-Z]+)\s+([^>]+)>/i
 const GENERIC_HTTP_REQ_REGEX = /<([A-Z]+)\s+(https?:\/\/[^>]+)>/i
+const LOGSTATS_REGEX = /Crawled\s+(\d+)\s+pages\s+\(at\s+[\d.]+\s+pages\/min\),\s+scraped\s+(\d+)\s+items/i
 
 export function RunOverview({
   run,
@@ -128,6 +129,7 @@ export function RunOverview({
     const map = new Map<string, EndpointHit>()
     let logRequests = 0
     let logResponses = 0
+    let logScrapedCount = 0
     const statusCounts: Record<string, number> = {
       "2xx": 0,
       "3xx": 0,
@@ -196,6 +198,18 @@ export function RunOverview({
     for (const log of logs) {
       if (!log.message) continue
       const msg = log.message
+
+      const logstatsMatch = msg.match(LOGSTATS_REGEX)
+      if (logstatsMatch) {
+        const pages = parseInt(logstatsMatch[1], 10)
+        const scraped = parseInt(logstatsMatch[2], 10)
+        if (!isNaN(scraped)) logScrapedCount = Math.max(logScrapedCount, scraped)
+        if (!isNaN(pages)) {
+          logRequests = Math.max(logRequests, pages)
+          logResponses = Math.max(logResponses, pages)
+        }
+        continue
+      }
 
       const crawlMatch = msg.match(CRAWL_LOG_REGEX)
       if (crawlMatch) {
@@ -297,6 +311,7 @@ export function RunOverview({
       logStats: {
         requests: logRequests,
         responses: logResponses,
+        scrapedCount: logScrapedCount,
         statusCounts,
         specificStatusCounts,
       },
@@ -309,31 +324,77 @@ export function RunOverview({
 
   const itemsScraped = Math.max(
     itemsCount,
+    items.length,
     run.itemsCount ?? 0,
     run.itemCount ?? 0,
-    Number(s["item_scraped_count"] ?? s["item_count"] ?? 0)
+    Number(s["item_scraped_count"] ?? s["item_count"] ?? 0),
+    logStats.scrapedCount || 0
   )
 
   const itemsPerMinute = s["items_per_minute"] ? Number(s["items_per_minute"]) : null
 
+  const endpointTotalHits = endpointHits.reduce((acc, h) => acc + h.hits, 0)
+  const endpointResponseCount = endpointHits.reduce(
+    (acc, h) => acc + Object.values(h.statusCodes).reduce((sum, v) => sum + v, 0),
+    0
+  )
+
   const requestCount = Math.max(
     Number(s["downloader/request_count"] ?? s["request_count"] ?? 0),
-    logStats.requests
+    logStats.requests,
+    endpointTotalHits
   )
 
   const responseCount = Math.max(
     Number(s["downloader/response_count"] ?? s["response_count"] ?? 0),
-    logStats.responses
+    logStats.responses,
+    endpointResponseCount
   )
 
   const bytesDownloaded = Number(s["downloader/response_bytes"] ?? run.outputSizeBytes ?? 0)
   const bytesUploaded = Number(s["downloader/request_bytes"] ?? 0)
 
-  // Status code breakdown merging stats & log counts
-  let status200 = logStats.statusCounts["2xx"]
-  let status3xx = logStats.statusCounts["3xx"]
-  let status4xx = logStats.statusCounts["4xx"]
-  let status5xx = logStats.statusCounts["5xx"]
+  // Status code breakdown merging stats, log counts & endpoint hits
+  let status200 = Math.max(
+    logStats.statusCounts["2xx"],
+    endpointHits.reduce((acc, h) => {
+      let sum = 0
+      for (const [code, count] of Object.entries(h.statusCodes)) {
+        if (code.startsWith("2")) sum += count
+      }
+      return acc + sum
+    }, 0)
+  )
+  let status3xx = Math.max(
+    logStats.statusCounts["3xx"],
+    endpointHits.reduce((acc, h) => {
+      let sum = 0
+      for (const [code, count] of Object.entries(h.statusCodes)) {
+        if (code.startsWith("3")) sum += count
+      }
+      return acc + sum
+    }, 0)
+  )
+  let status4xx = Math.max(
+    logStats.statusCounts["4xx"],
+    endpointHits.reduce((acc, h) => {
+      let sum = 0
+      for (const [code, count] of Object.entries(h.statusCodes)) {
+        if (code.startsWith("4")) sum += count
+      }
+      return acc + sum
+    }, 0)
+  )
+  let status5xx = Math.max(
+    logStats.statusCounts["5xx"],
+    endpointHits.reduce((acc, h) => {
+      let sum = 0
+      for (const [code, count] of Object.entries(h.statusCodes)) {
+        if (code.startsWith("5")) sum += count
+      }
+      return acc + sum
+    }, 0)
+  )
 
   Object.entries(s).forEach(([key, val]) => {
     const match = key.match(/downloader\/response_status_count\/(\d+)/)
@@ -740,27 +801,6 @@ export function RunOverview({
         </div>
       </div>
 
-      {/* ── 3. Live Crawler Running Banner ── */}
-      {isRunning && (
-        <div className="p-3.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex size-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full size-2 bg-emerald-500" />
-            </span>
-            <span className="font-semibold text-foreground">
-              Crawler is actively executing
-            </span>
-            <span className="text-muted-foreground hidden sm:inline">
-              &mdash; Duration, items scraped, requests, and endpoints update in real-time.
-            </span>
-          </div>
-          <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1 shrink-0">
-            <RotateCw className="size-3 animate-spin text-emerald-500" />
-            <span>Streaming</span>
-          </span>
-        </div>
-      )}
 
       {/* ── 4. Failure Diagnostics (Execution error) ── */}
       {isRunFailed && run.error && (
