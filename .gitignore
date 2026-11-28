@@ -1,3 +1,5 @@
 .agents/
 worker/data/runs/
 
+__pycache__/
+*.pyc
