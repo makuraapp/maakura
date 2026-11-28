@@ -860,23 +860,6 @@ export function RunOverview({
             </table>
           </div>
         )}
-
-        {/* Footer Jump Link */}
-        {recentRequests.length > 0 && onSelectTab && (
-          <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/50">
-            <span>
-              Showing last {recentRequests.length} requests in preview
-            </span>
-            <button
-              type="button"
-              onClick={() => onSelectTab("requests")}
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium cursor-pointer"
-            >
-              <span>Explore all {requestsTotal || requests.length || responseCount} requests</span>
-              <ArrowRight className="size-3" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* ── 7. Telemetry & Environment Details Grid ── */}
