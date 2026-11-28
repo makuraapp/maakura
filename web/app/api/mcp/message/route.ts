@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { authenticateMcpRequest } from "@/lib/mcp/mcp-auth"
+import { authenticateMcpRequest, toMcpAuthContext } from "@/lib/mcp/mcp-auth"
 import { handleMcpMessage } from "@/lib/mcp/mcp-server"
 import { JsonRpcRequest } from "@/lib/mcp/mcp-types"
 
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const response = await handleMcpMessage(body as JsonRpcRequest)
+    const response = await handleMcpMessage(body as JsonRpcRequest, toMcpAuthContext(authRes) || undefined)
     if (!response) {
       return new NextResponse(null, { status: 204 })
     }

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server"
 import { ApiKeyService } from "@/lib/services/api-key-service"
 import { auth } from "@/auth"
+import type { McpAuthContext } from "./mcp-types"
 
 export interface McpAuthResult {
   authenticated: boolean
@@ -8,6 +9,21 @@ export interface McpAuthResult {
   user?: any
   role?: string
   authMethod?: "api_key" | "session"
+}
+
+/**
+ * Convert a route-level auth result into the context passed down to tool execution.
+ * Returns null when the request is unauthenticated or carries no usable identity.
+ */
+export function toMcpAuthContext(result: McpAuthResult): McpAuthContext | null {
+  if (!result.authenticated || !result.user?.id) return null
+  return {
+    userId: String(result.user.id),
+    name: result.user.name || undefined,
+    email: result.user.email || undefined,
+    role: result.role || result.user.role || undefined,
+    authMethod: result.authMethod,
+  }
 }
 
 /**

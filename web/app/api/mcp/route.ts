@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { authenticateMcpRequest } from "@/lib/mcp/mcp-auth"
+import { authenticateMcpRequest, toMcpAuthContext } from "@/lib/mcp/mcp-auth"
 import { handleMcpMessage, MCP_SERVER_INFO } from "@/lib/mcp/mcp-server"
 import { MCP_TOOLS } from "@/lib/mcp/mcp-tools"
 import { MCP_RESOURCES } from "@/lib/mcp/mcp-resources"
@@ -41,19 +41,20 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
+    const authContext = toMcpAuthContext(authResult) || undefined
 
     // Handle batch JSON-RPC requests
     if (Array.isArray(body)) {
       const responses = await Promise.all(
         body.map(async (item: JsonRpcRequest) => {
-          return handleMcpMessage(item)
+          return handleMcpMessage(item, authContext)
         })
       )
       return NextResponse.json(responses.filter(Boolean), { headers: CORS_HEADERS })
     }
 
     // Handle single JSON-RPC request
-    const response = await handleMcpMessage(body as JsonRpcRequest)
+    const response = await handleMcpMessage(body as JsonRpcRequest, authContext)
     if (!response) {
       return new NextResponse(null, { status: 204, headers: CORS_HEADERS })
     }

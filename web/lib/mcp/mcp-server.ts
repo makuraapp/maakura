@@ -1,4 +1,4 @@
-import { JsonRpcRequest, JsonRpcResponse } from "./mcp-types"
+import { JsonRpcRequest, JsonRpcResponse, McpAuthContext } from "./mcp-types"
 import { MCP_TOOLS, executeMcpTool } from "./mcp-tools"
 import { MCP_RESOURCES, readMcpResource } from "./mcp-resources"
 import { MCP_PROMPTS, getMcpPrompt } from "./mcp-prompts"
@@ -10,7 +10,7 @@ export const MCP_SERVER_INFO = {
   protocolVersion: "2024-11-05",
 }
 
-export async function handleMcpMessage(req: JsonRpcRequest): Promise<JsonRpcResponse | null> {
+export async function handleMcpMessage(req: JsonRpcRequest, auth?: McpAuthContext): Promise<JsonRpcResponse | null> {
   // If it's a notification (no id), we process but do not return a response
   const isNotification = req.id === undefined || req.id === null
 
@@ -67,7 +67,7 @@ export async function handleMcpMessage(req: JsonRpcRequest): Promise<JsonRpcResp
           return makeError(-32602, "Invalid params: 'name' is required for tools/call")
         }
 
-        const result = await executeMcpTool(toolName, toolArgs)
+        const result = await executeMcpTool(toolName, toolArgs, auth)
         return makeSuccess(result)
       }
 

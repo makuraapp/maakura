@@ -1,4 +1,4 @@
-import { db } from "@/lib/prisma"
+import { db } from "../../../lib/prisma"
 import { normalizeWorkflowSteps } from "../lib/workflow-graph"
 import type { Workflow, WorkflowRun, WorkflowNodeRun, WorkflowDefinition, WorkflowInput } from "../types"
 

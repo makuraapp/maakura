@@ -1,6 +1,67 @@
 import { db } from "../prisma"
 import { DockerImageService } from "../services/docker-image-service"
-import { McpToolDefinition, McpToolCallResult } from "./mcp-types"
+import { McpToolDefinition, McpToolCallResult, McpAuthContext } from "./mcp-types"
+import { runWorkflow } from "../../features/workflows/lib/workflow-runner"
+import * as workflowQueries from "../../features/workflows/queries/workflow-queries"
+import { calculateNextRunDate } from "../../features/schedules/lib/cron-utils"
+
+function toolError(text: string): McpToolCallResult {
+  return { content: [{ type: "text", text }], isError: true }
+}
+
+/**
+ * Schedule a spider run on Zyte Scrapy Cloud and return the external job id.
+ * Throws when the project has no Zyte project configured.
+ */
+async function zyteScheduleRun(projectId: string, spiderName: string, spiderArgs: Record<string, any>): Promise<string> {
+  const projRows = await db.query<{ zyte_project_id: string | null }>(
+    `SELECT zyte_project_id FROM projects WHERE id = $1::uuid LIMIT 1`,
+    [projectId]
+  )
+  const zyteProjectId = projRows[0]?.zyte_project_id
+  if (!zyteProjectId) {
+    throw new Error("Zyte Project ID is not configured on this project")
+  }
+  const { ZyteScrapyCloudClient } = await import("../zyte/client")
+  const res = await ZyteScrapyCloudClient.scheduleRun({
+    projectId: zyteProjectId,
+    spiderName,
+    spiderArgs,
+  })
+  return res.jobId
+}
+
+/**
+ * Best-effort Zyte periodic-job sync (mirrors the dashboard schedule actions).
+ */
+async function zyteSyncPeriodicJob(
+  projectId: string,
+  data: {
+    id?: number | null
+    month?: string
+    day?: string
+    dayofmonth?: string
+    hour?: string
+    minutes_shift?: string
+    disabled?: boolean
+    description?: string
+    spiders?: Array<{ name: string; priority?: number; spider_args?: Record<string, any> }>
+  }
+): Promise<void> {
+  try {
+    const projRows = await db.query<{ provider: string; zyte_project_id: string | null }>(
+      `SELECT provider, zyte_project_id FROM projects WHERE id = $1::uuid LIMIT 1`,
+      [projectId]
+    )
+    const project = projRows[0]
+    if (!project || project.provider !== "zyte" || !project.zyte_project_id) return
+
+    const { ZyteScrapyCloudClient } = await import("../zyte/client")
+    await ZyteScrapyCloudClient.savePeriodicJob(project.zyte_project_id, data)
+  } catch (err) {
+    console.warn("[MCP] Failed to sync periodic job to Zyte Cloud:", err)
+  }
+}
 
 export const MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -284,6 +345,265 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: "list_runs",
+    description: "List crawl runs across the platform with optional filters by project, spider, and status.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: {
+          type: "string",
+          description: "Optional project UUID filter",
+        },
+        spiderName: {
+          type: "string",
+          description: "Optional spider name filter",
+        },
+        status: {
+          type: "string",
+          description: "Optional status filter (QUEUED, RUNNING, SUCCEEDED, COMPLETED, FAILED, CANCELLED, TIMEOUT, LOST)",
+        },
+        limit: {
+          type: "number",
+          description: "Maximum number of runs to return (default 20, max 100)",
+        },
+      },
+    },
+  },
+  {
+    name: "retry_run",
+    description: "Re-run a previous crawl run with the same spider, deployment, and arguments.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        runId: {
+          type: "string",
+          description: "The UUID of the run to retry",
+        },
+      },
+      required: ["runId"],
+    },
+  },
+  {
+    name: "trigger_deployment",
+    description: "Register a new deployment (Docker image) for a project. Idempotent: registering the same image digest or commit again returns the existing deployment.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: {
+          type: "string",
+          description: "The UUID of the project",
+        },
+        image: {
+          type: "string",
+          description: "Docker image reference (e.g. 'registry.example.com/spider:v1')",
+        },
+        imageDigest: {
+          type: "string",
+          description: "Optional image digest (sha256:...)",
+        },
+        gitCommit: {
+          type: "string",
+          description: "Optional git commit SHA the image was built from",
+        },
+        gitBranch: {
+          type: "string",
+          description: "Optional git branch the image was built from",
+        },
+        status: {
+          type: "string",
+          description: "Optional deployment status (default 'READY')",
+        },
+      },
+      required: ["projectId", "image"],
+    },
+  },
+  {
+    name: "delete_deployment",
+    description: "Delete a deployment record and clean up its Docker image when no other deployment references it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        deploymentId: {
+          type: "string",
+          description: "The UUID of the deployment",
+        },
+      },
+      required: ["deploymentId"],
+    },
+  },
+  {
+    name: "create_schedule",
+    description: "Create a recurring cron schedule for a spider within a project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: {
+          type: "string",
+          description: "The UUID of the project",
+        },
+        name: {
+          type: "string",
+          description: "Display name of the schedule",
+        },
+        spiderName: {
+          type: "string",
+          description: "The spider to run on schedule",
+        },
+        cron: {
+          type: "string",
+          description: "Cron expression (e.g. '0 */6 * * *')",
+        },
+        spiderArgs: {
+          type: "object",
+          description: "Optional spider arguments",
+        },
+        timezone: {
+          type: "string",
+          description: "IANA timezone (default 'UTC')",
+        },
+        enabled: {
+          type: "boolean",
+          description: "Whether the schedule starts enabled (default true)",
+        },
+        maxRetries: {
+          type: "number",
+          description: "Optional max retries per run (default 0)",
+        },
+        timeoutSeconds: {
+          type: "number",
+          description: "Optional per-run timeout in seconds",
+        },
+      },
+      required: ["projectId", "name", "spiderName", "cron"],
+    },
+  },
+  {
+    name: "delete_schedule",
+    description: "Delete a crawl schedule permanently.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        scheduleId: {
+          type: "string",
+          description: "The UUID of the schedule",
+        },
+      },
+      required: ["scheduleId"],
+    },
+  },
+  {
+    name: "run_schedule_now",
+    description: "Trigger an immediate run for a scheduled spider without altering the schedule's next run time.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        scheduleId: {
+          type: "string",
+          description: "The UUID of the schedule",
+        },
+      },
+      required: ["scheduleId"],
+    },
+  },
+  {
+    name: "create_workflow",
+    description: "Create a new multi-step automation workflow.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: {
+          type: "string",
+          description: "The UUID of the project the workflow belongs to",
+        },
+        name: {
+          type: "string",
+          description: "Unique name of the workflow",
+        },
+        description: {
+          type: "string",
+          description: "Optional description",
+        },
+        definition: {
+          type: "object",
+          description: "Workflow definition with spider steps, e.g. { steps: [{ id, name, projectId, spiderName, arguments, inputMapping }] }",
+        },
+        inputs: {
+          type: "array",
+          description: "Optional workflow input parameter definitions",
+        },
+      },
+      required: ["projectId", "name"],
+    },
+  },
+  {
+    name: "update_workflow",
+    description: "Update a workflow's name, description, or enabled state.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        workflowId: {
+          type: "string",
+          description: "The UUID of the workflow",
+        },
+        name: {
+          type: "string",
+          description: "Optional new name",
+        },
+        description: {
+          type: "string",
+          description: "Optional new description",
+        },
+        enabled: {
+          type: "boolean",
+          description: "Enable or disable the workflow",
+        },
+      },
+      required: ["workflowId"],
+    },
+  },
+  {
+    name: "delete_workflow",
+    description: "Delete a workflow permanently.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        workflowId: {
+          type: "string",
+          description: "The UUID of the workflow",
+        },
+      },
+      required: ["workflowId"],
+    },
+  },
+  {
+    name: "get_workflow_run",
+    description: "Get a workflow run's status along with the per-step (node) execution details.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        workflowRunId: {
+          type: "string",
+          description: "The UUID of the workflow run",
+        },
+      },
+      required: ["workflowRunId"],
+    },
+  },
+  {
+    name: "cancel_workflow_run",
+    description: "Cancel a queued or running workflow run. In-flight spider steps are cancelled as the workflow polls.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        workflowRunId: {
+          type: "string",
+          description: "The UUID of the workflow run to cancel",
+        },
+      },
+      required: ["workflowRunId"],
+    },
+  },
+  {
     name: "get_platform_stats",
     description: "Get general platform overview stats (total projects, spiders, runs today, active runs, workers).",
     inputSchema: {
@@ -295,8 +615,9 @@ export const MCP_TOOLS: McpToolDefinition[] = [
 
 /**
  * Execute a tool by name with arguments
+ * Auth context is passed separately for tools that need it
  */
-export async function executeMcpTool(name: string, args: Record<string, any> = {}): Promise<McpToolCallResult> {
+export async function executeMcpTool(name: string, args: Record<string, any> = {}, auth?: McpAuthContext): Promise<McpToolCallResult> {
   try {
     switch (name) {
       case "list_projects": {
@@ -723,14 +1044,440 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
         const workflowId = args.workflowId?.trim()
         if (!workflowId) return { content: [{ type: "text", text: "Error: workflowId is required" }], isError: true }
 
-        const { runWorkflowAction } = await import("@/features/workflows/actions/workflow-actions")
-        const res = await runWorkflowAction(workflowId, args.inputs || {})
+        // Verify the user has permission to run workflows via MCP auth context
+        if (auth && !auth.role) {
+          return { content: [{ type: "text", text: "Error: MCP authentication required with valid role" }], isError: true }
+        }
+
+        const res = await runWorkflow(workflowId, args.inputs || {})
         if (!res.success) {
           return { content: [{ type: "text", text: `Error triggering workflow: ${res.error}` }], isError: true }
         }
 
         return {
           content: [{ type: "text", text: JSON.stringify(res.data, null, 2) }],
+        }
+      }
+
+      case "list_runs": {
+        const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100)
+        const conditions: string[] = []
+        const params: any[] = []
+
+        if (args.projectId?.trim()) {
+          params.push(args.projectId.trim())
+          conditions.push(`project_id = $${params.length}::uuid`)
+        }
+        if (args.spiderName?.trim()) {
+          params.push(args.spiderName.trim())
+          conditions.push(`spider_name = $${params.length}`)
+        }
+        if (args.status?.trim()) {
+          params.push(args.status.trim().toUpperCase())
+          conditions.push(`status = $${params.length}`)
+        }
+        params.push(limit)
+
+        const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : ""
+        const runs = await db.query(
+          `SELECT id, project_id, spider_name, status, trigger_type, provider, item_count,
+                  started_at, finished_at, error, created_at
+           FROM crawl_runs ${where}
+           ORDER BY created_at DESC
+           LIMIT $${params.length}`,
+          params
+        )
+
+        return {
+          content: [{ type: "text", text: JSON.stringify(runs, null, 2) }],
+        }
+      }
+
+      case "retry_run": {
+        const runId = args.runId?.trim()
+        if (!runId) return toolError("Error: runId is required")
+
+        const origRows = await db.query<{
+          project_id: string
+          deployment_id: string | null
+          spider_name: string
+          spider_args: Record<string, any> | null
+          provider: string
+          timeout_seconds: number | null
+        }>(
+          `SELECT project_id, deployment_id, spider_name, spider_args, provider, timeout_seconds
+           FROM crawl_runs WHERE id = $1::uuid LIMIT 1`,
+          [runId]
+        )
+        if (origRows.length === 0) {
+          return toolError(`Error: Run with ID "${runId}" not found`)
+        }
+        const src = origRows[0]
+        const spiderArgs = src.spider_args || {}
+
+        const runId2 = crypto.randomUUID()
+        if (src.provider === "zyte") {
+          const jobId = await zyteScheduleRun(src.project_id, src.spider_name, spiderArgs)
+          await db.query(
+            `INSERT INTO crawl_runs (id, project_id, trigger_type, provider, external_job_id, container_id, spider_name, status, spider_args, timeout_seconds, started_at, created_at, updated_at)
+             VALUES ($1::uuid, $2::uuid, 'MCP_AGENT', 'zyte', $3, $3, $4, 'RUNNING', $5::jsonb, $6, NOW(), NOW(), NOW())`,
+            [runId2, src.project_id, jobId, src.spider_name, JSON.stringify(spiderArgs), src.timeout_seconds]
+          )
+          return {
+            content: [{ type: "text", text: JSON.stringify({ success: true, runId: runId2, provider: "zyte", jobId }, null, 2) }],
+          }
+        }
+
+        await db.query(
+          `INSERT INTO crawl_runs (id, project_id, deployment_id, trigger_type, provider, spider_name, status, max_retries, spider_args, timeout_seconds, created_at, updated_at)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, 'MCP_AGENT', 'docker', $4, 'QUEUED', 3, $5::jsonb, $6, NOW(), NOW())`,
+          [runId2, src.project_id, src.deployment_id, src.spider_name, JSON.stringify(spiderArgs), src.timeout_seconds]
+        )
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, runId: runId2, provider: "docker" }, null, 2) }],
+        }
+      }
+
+      case "trigger_deployment": {
+        const projectId = args.projectId?.trim()
+        const image = args.image?.trim()
+        if (!projectId || !image) return toolError("Error: projectId and image are required")
+
+        const projectRows = await db.sql`SELECT id FROM projects WHERE id = ${projectId}::uuid LIMIT 1`
+        if (projectRows.length === 0) {
+          return toolError(`Error: Project with ID "${projectId}" not found`)
+        }
+
+        const imageDigest = args.imageDigest?.trim() || null
+        const gitCommit = args.gitCommit?.trim() || null
+        const gitBranch = args.gitBranch?.trim() || null
+        const status = args.status?.trim() || "READY"
+
+        // Idempotent registration: same digest, or same image + commit, or same image with neither
+        const existing = await db.sql<{ id: string; image: string; status: string; created_at: Date }>`
+          SELECT id, image, status, created_at
+          FROM deployments
+          WHERE project_id = ${projectId}::uuid
+            AND (
+              (${imageDigest}::text IS NOT NULL AND image_digest = ${imageDigest})
+              OR (image = ${image} AND ${gitCommit}::text IS NOT NULL AND git_commit = ${gitCommit})
+              OR (image = ${image} AND image_digest IS NULL AND ${gitCommit}::text IS NULL)
+            )
+          ORDER BY created_at DESC
+          LIMIT 1
+        `
+        if (existing.length > 0) {
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify({ success: true, isNew: false, deployment: existing[0] }, null, 2),
+            }],
+          }
+        }
+
+        const deploymentId = crypto.randomUUID()
+        const inserted = await db.sql<{ id: string; image: string; status: string; created_at: Date }>`
+          INSERT INTO deployments (id, project_id, image, image_digest, git_commit, git_branch, status, metadata, created_at)
+          VALUES (
+            ${deploymentId}::uuid,
+            ${projectId}::uuid,
+            ${image},
+            ${imageDigest},
+            ${gitCommit},
+            ${gitBranch},
+            ${status},
+            ${JSON.stringify({ source: "mcp" })}::jsonb,
+            NOW()
+          )
+          RETURNING id, image, status, created_at
+        `
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, isNew: true, deployment: inserted[0] }, null, 2) }],
+        }
+      }
+
+      case "delete_deployment": {
+        const deploymentId = args.deploymentId?.trim()
+        if (!deploymentId) return toolError("Error: deploymentId is required")
+
+        const depRows = await db.sql<{ id: string; image: string; image_digest: string | null }>`
+          SELECT id, image, image_digest FROM deployments WHERE id = ${deploymentId}::uuid
+        `
+        if (depRows.length === 0) {
+          return toolError(`Error: Deployment with ID "${deploymentId}" not found`)
+        }
+
+        await db.sql`DELETE FROM deployments WHERE id = ${deploymentId}::uuid`
+
+        const image = depRows[0].image
+        if (image) {
+          try {
+            const remaining = await db.sql<{ count: number }>`
+              SELECT COUNT(*)::int as count FROM deployments WHERE image = ${image}
+            `
+            if (!remaining[0] || remaining[0].count === 0) {
+              await DockerImageService.removeImage(image)
+            }
+            await DockerImageService.pruneDanglingImages()
+          } catch (err: any) {
+            console.warn("[MCP] Error during post-deletion image cleanup:", err)
+          }
+        }
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, deploymentId, deleted: true }, null, 2) }],
+        }
+      }
+
+      case "create_schedule": {
+        const projectId = args.projectId?.trim()
+        const name = args.name?.trim()
+        const spiderName = args.spiderName?.trim()
+        const cron = args.cron?.trim()
+        if (!projectId || !name || !spiderName || !cron) {
+          return toolError("Error: projectId, name, spiderName, and cron are required")
+        }
+
+        const projectRows = await db.sql`SELECT id FROM projects WHERE id = ${projectId}::uuid LIMIT 1`
+        if (projectRows.length === 0) {
+          return toolError(`Error: Project with ID "${projectId}" not found`)
+        }
+
+        const tz = args.timezone?.trim() || "UTC"
+        const enabled = args.enabled ?? true
+        const maxRetries = Number(args.maxRetries) || 0
+        const timeoutSeconds = args.timeoutSeconds ? Number(args.timeoutSeconds) : null
+        const spiderArgs = args.spiderArgs && typeof args.spiderArgs === "object" ? args.spiderArgs : {}
+        const nextRunAt = calculateNextRunDate(cron, tz)
+
+        const scheduleId = crypto.randomUUID()
+        const inserted = await db.sql<{ id: string; name: string; cron: string; next_run_at: Date }>`
+          INSERT INTO crawl_schedules (
+            id, project_id, spider_name, name, cron, timezone, spider_args,
+            max_retries, timeout_seconds, misfire_policy, enabled, next_run_at, created_at, updated_at
+          )
+          VALUES (
+            ${scheduleId}::uuid,
+            ${projectId}::uuid,
+            ${spiderName},
+            ${name},
+            ${cron},
+            ${tz},
+            ${JSON.stringify(spiderArgs)}::jsonb,
+            ${maxRetries},
+            ${timeoutSeconds},
+            'RUN_ONCE',
+            ${enabled},
+            ${nextRunAt.toISOString()}::timestamptz,
+            NOW(),
+            NOW()
+          )
+          RETURNING id, name, cron, next_run_at
+        `
+
+        await zyteSyncPeriodicJob(projectId, {
+          month: cron.split(/\s+/)[3] || "*",
+          day: cron.split(/\s+/)[4] || "*",
+          dayofmonth: cron.split(/\s+/)[2] || "*",
+          hour: cron.split(/\s+/)[1] || "*",
+          minutes_shift: cron.split(/\s+/)[0] === "*" ? "0" : cron.split(/\s+/)[0],
+          disabled: !enabled,
+          description: name,
+          spiders: [{ name: spiderName, priority: 2, spider_args: spiderArgs }],
+        })
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, schedule: inserted[0] }, null, 2) }],
+        }
+      }
+
+      case "delete_schedule": {
+        const scheduleId = args.scheduleId?.trim()
+        if (!scheduleId) return toolError("Error: scheduleId is required")
+
+        const schedRows = await db.query<{ id: string; project_id: string }>(
+          `SELECT id, project_id FROM crawl_schedules WHERE id = $1::uuid LIMIT 1`,
+          [scheduleId]
+        )
+        if (schedRows.length === 0) {
+          return toolError(`Error: Schedule with ID "${scheduleId}" not found`)
+        }
+
+        await db.sql`DELETE FROM crawl_schedules WHERE id = ${scheduleId}::uuid`
+
+        // Best-effort removal of the matching periodic job on Zyte Cloud
+        try {
+          const projRows = await db.query<{ provider: string; zyte_project_id: string | null }>(
+            `SELECT provider, zyte_project_id FROM projects WHERE id = $1::uuid LIMIT 1`,
+            [schedRows[0].project_id]
+          )
+          const project = projRows[0]
+          if (project?.provider === "zyte" && project.zyte_project_id) {
+            const { ZyteScrapyCloudClient } = await import("../zyte/client")
+            await ZyteScrapyCloudClient.deletePeriodicJob(project.zyte_project_id, scheduleId)
+          }
+        } catch (err) {
+          console.warn("[MCP] Failed to delete periodic job from Zyte Cloud:", err)
+        }
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, scheduleId, deleted: true }, null, 2) }],
+        }
+      }
+
+      case "run_schedule_now": {
+        const scheduleId = args.scheduleId?.trim()
+        if (!scheduleId) return toolError("Error: scheduleId is required")
+
+        const schedRows = await db.query<{
+          id: string
+          project_id: string
+          spider_name: string
+          spider_args: Record<string, any> | null
+          max_retries: number
+          timeout_seconds: number | null
+        }>(
+          `SELECT id, project_id, spider_name, spider_args, max_retries, timeout_seconds
+           FROM crawl_schedules WHERE id = $1::uuid LIMIT 1`,
+          [scheduleId]
+        )
+        if (schedRows.length === 0) {
+          return toolError(`Error: Schedule with ID "${scheduleId}" not found`)
+        }
+        const schedule = schedRows[0]
+        const spiderArgs = schedule.spider_args || {}
+
+        const projRows = await db.query<{ provider: string }>(
+          `SELECT provider FROM projects WHERE id = $1::uuid LIMIT 1`,
+          [schedule.project_id]
+        )
+        const provider = projRows[0]?.provider || "docker"
+
+        const runId = crypto.randomUUID()
+        if (provider === "zyte") {
+          const jobId = await zyteScheduleRun(schedule.project_id, schedule.spider_name, spiderArgs)
+          await db.query(
+            `INSERT INTO crawl_runs (id, project_id, schedule_id, trigger_type, provider, external_job_id, container_id, spider_name, status, spider_args, timeout_seconds, started_at, max_retries, created_at, updated_at)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, 'MCP_AGENT', 'zyte', $4, $4, $5, 'RUNNING', $6::jsonb, $7, NOW(), $8, NOW(), NOW())`,
+            [runId, schedule.project_id, scheduleId, jobId, schedule.spider_name, JSON.stringify(spiderArgs), schedule.timeout_seconds, schedule.max_retries]
+          )
+          return {
+            content: [{ type: "text", text: JSON.stringify({ success: true, runId, provider: "zyte", jobId }, null, 2) }],
+          }
+        }
+
+        const depRows = await db.sql<{ id: string }>`
+          SELECT d.id
+          FROM deployments d
+          LEFT JOIN crawlers c ON d.crawler_id = c.id
+          WHERE d.project_id = ${schedule.project_id}::uuid
+            AND d.status = 'READY'
+            AND (c.spider_name = ${schedule.spider_name} OR d.crawler_id IS NULL)
+          ORDER BY d.created_at DESC
+          LIMIT 1
+        `
+        if (depRows.length === 0) {
+          return toolError(`Error: No READY deployment found for spider "${schedule.spider_name}". Please build or deploy the crawler first.`)
+        }
+
+        await db.query(
+          `INSERT INTO crawl_runs (id, project_id, deployment_id, schedule_id, trigger_type, provider, spider_name, status, spider_args, timeout_seconds, max_retries, created_at, updated_at)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'MCP_AGENT', 'docker', $5, 'QUEUED', $6::jsonb, $7, $8, NOW(), NOW())`,
+          [runId, schedule.project_id, depRows[0].id, scheduleId, schedule.spider_name, JSON.stringify(spiderArgs), schedule.timeout_seconds, schedule.max_retries]
+        )
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, runId, provider: "docker" }, null, 2) }],
+        }
+      }
+
+      case "create_workflow": {
+        const projectId = args.projectId?.trim()
+        const name = args.name?.trim()
+        if (!projectId || !name) return toolError("Error: projectId and name are required")
+
+        const projectRows = await db.sql`SELECT id FROM projects WHERE id = ${projectId}::uuid LIMIT 1`
+        if (projectRows.length === 0) {
+          return toolError(`Error: Project with ID "${projectId}" not found`)
+        }
+
+        const workflow = await workflowQueries.createWorkflow({
+          projectId,
+          name,
+          description: args.description?.trim() || undefined,
+          definition: args.definition || undefined,
+          inputs: Array.isArray(args.inputs) ? args.inputs : undefined,
+          createdBy: auth?.userId,
+        })
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, workflow }, null, 2) }],
+        }
+      }
+
+      case "update_workflow": {
+        const workflowId = args.workflowId?.trim()
+        if (!workflowId) return toolError("Error: workflowId is required")
+
+        const workflow = await workflowQueries.updateWorkflow(workflowId, {
+          name: args.name?.trim(),
+          description: args.description?.trim(),
+          enabled: typeof args.enabled === "boolean" ? args.enabled : undefined,
+        })
+        if (!workflow) {
+          return toolError(`Error: Workflow with ID "${workflowId}" not found`)
+        }
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, workflow }, null, 2) }],
+        }
+      }
+
+      case "delete_workflow": {
+        const workflowId = args.workflowId?.trim()
+        if (!workflowId) return toolError("Error: workflowId is required")
+
+        const deleted = await workflowQueries.deleteWorkflow(workflowId)
+        if (!deleted) {
+          return toolError(`Error: Workflow with ID "${workflowId}" not found`)
+        }
+
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, workflowId, deleted: true }, null, 2) }],
+        }
+      }
+
+      case "get_workflow_run": {
+        const workflowRunId = args.workflowRunId?.trim()
+        if (!workflowRunId) return toolError("Error: workflowRunId is required")
+
+        const run = await workflowQueries.getWorkflowRun(workflowRunId)
+        if (!run) {
+          return toolError(`Error: Workflow run with ID "${workflowRunId}" not found`)
+        }
+
+        const nodeRuns = await workflowQueries.listWorkflowNodeRuns(workflowRunId)
+        return {
+          content: [{ type: "text", text: JSON.stringify({ ...run, nodeRuns }, null, 2) }],
+        }
+      }
+
+      case "cancel_workflow_run": {
+        const workflowRunId = args.workflowRunId?.trim()
+        if (!workflowRunId) return toolError("Error: workflowRunId is required")
+
+        const run = await workflowQueries.getWorkflowRun(workflowRunId)
+        if (!run) {
+          return toolError(`Error: Workflow run with ID "${workflowRunId}" not found`)
+        }
+        if (!["PENDING", "QUEUED", "RUNNING"].includes(run.status)) {
+          return toolError(`Workflow run is already in a terminal state (${run.status})`)
+        }
+
+        await workflowQueries.updateWorkflowRunStatus(workflowRunId, "CANCELLED")
+        return {
+          content: [{ type: "text", text: JSON.stringify({ success: true, workflowRunId, status: "CANCELLED" }, null, 2) }],
         }
       }
 

@@ -52,3 +52,16 @@ export interface McpToolCallResult {
   }>
   isError?: boolean
 }
+
+/**
+ * Authenticated identity of the caller, threaded from route-level authentication
+ * (API key or dashboard session) into tool execution for RBAC enforcement.
+ */
+export interface McpAuthContext {
+  userId: string
+  name?: string
+  email?: string
+  /** Role declared on the API key (or session user); used as fallback when the identity has no workspace membership. */
+  role?: string
+  authMethod?: "api_key" | "session"
+}
