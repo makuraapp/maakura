@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ChevronsUpDown,
   ChevronsDownUp,
+  ChevronRight,
   RefreshCw,
   Database,
   X,
@@ -128,14 +129,22 @@ export function RunItemsToolbar({
         )}
       </div>
 
-      {/* Expand/Collapse All (only shown when JSON tree format is active) */}
-      {format === "json" && onToggleExpandCollapse && (
+      {/* Expand/Collapse All (JSON tree + CSV table) */}
+      {(format === "json" || format === "csv") && onToggleExpandCollapse && (
         <Button
           variant="outline"
           size="xs"
           onClick={onToggleExpandCollapse}
           className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 cursor-pointer font-medium"
-          title={isAllExpanded ? "Collapse each item" : "Expand each item"}
+          title={
+            isAllExpanded
+              ? format === "csv"
+                ? "Collapse all rows"
+                : "Collapse each item"
+              : format === "csv"
+              ? "Expand all rows"
+              : "Expand each item"
+          }
         >
           {isAllExpanded ? (
             <>
@@ -227,7 +236,7 @@ function renderCellValue(val: any) {
   if (typeof val === "string") {
     if (val.startsWith("http://") || val.startsWith("https://")) {
       return (
-        <div className="flex items-center gap-1.5 max-w-xs sm:max-w-sm">
+        <div className="flex items-center gap-1.5 max-w-xs sm:max-w-sm" onClick={(e) => e.stopPropagation()}>
           <a
             href={val}
             target="_blank"
@@ -281,6 +290,58 @@ function renderCellValue(val: any) {
   return String(val)
 }
 
+// Full (unclipped) rendering of a value for an expanded cell.
+// The w-0 min-w-full wrapper keeps the column at its collapsed width
+// (zero min-content contribution) so growth is vertical only.
+function renderExpandedCellValue(val: any) {
+  if (val === null || val === undefined) {
+    return <span className="text-muted-foreground/40 font-mono">—</span>
+  }
+  if (typeof val === "number") {
+    return <span className="font-mono">{val.toLocaleString()}</span>
+  }
+  if (typeof val === "boolean") {
+    return (
+      <Badge
+        variant={val ? "success" : "secondary"}
+        className="text-[10px] font-mono px-1.5 py-0 uppercase"
+      >
+        {String(val)}
+      </Badge>
+    )
+  }
+  if (typeof val === "string") {
+    if (val.startsWith("http://") || val.startsWith("https://")) {
+      return (
+        <span className="block w-0 min-w-full">
+          <a
+            href={val}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="text-primary hover:underline break-all font-mono text-[11px]"
+          >
+            {val}
+          </a>
+        </span>
+      )
+    }
+    return (
+      <span className="block w-0 min-w-full whitespace-pre-wrap break-words font-mono text-[11px]">
+        {val}
+      </span>
+    )
+  }
+  if (typeof val === "object") {
+    return (
+      <span className="block w-0 min-w-full whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+        {JSON.stringify(val, null, 2)}
+      </span>
+    )
+  }
+  return <span className="block w-0 min-w-full">{String(val)}</span>
+}
+
 export function RunItems({
   runId,
   items,
@@ -308,6 +369,11 @@ export function RunItems({
   const [internalExpandAllSignal, setInternalExpandAllSignal] = useState(0)
   const [internalCollapseAllSignal, setInternalCollapseAllSignal] = useState(0)
   const [copiedAllJsonl, setCopiedAllJsonl] = useState(false)
+  const [csvExpansion, setCsvExpansion] = useState<{
+    expandSig: number
+    collapseSig: number
+    rows: Set<number>
+  }>({ expandSig: 0, collapseSig: 0, rows: new Set() })
 
   const activeFormat = externalFormat ?? internalFormat
   const handleFormatChange = externalOnFormatChange ?? setInternalFormat
@@ -402,6 +468,29 @@ export function RunItems({
     if (keysSet.size === 0) return ["value"]
     return Array.from(keysSet)
   }, [cleanData])
+
+  // Expanded CSV rows: derived from stored rows + Expand/Collapse All signals.
+  // A stale signal means the button was pressed since the last manual toggle,
+  // so all rows are expanded (or none) without a state round-trip.
+  const expandedCsvRows = useMemo(() => {
+    if (csvExpansion.collapseSig !== effectiveCollapseSignal) return new Set<number>()
+    if (csvExpansion.expandSig !== effectiveExpandSignal) {
+      return new Set(cleanData.map((_, i) => i))
+    }
+    return csvExpansion.rows
+  }, [csvExpansion, effectiveExpandSignal, effectiveCollapseSignal, cleanData])
+
+  const toggleCsvRow = (idx: number) => {
+    setCsvExpansion((prev) => {
+      const rows = new Set(prev.rows)
+      if (rows.has(idx)) {
+        rows.delete(idx)
+      } else {
+        rows.add(idx)
+      }
+      return { expandSig: effectiveExpandSignal, collapseSig: effectiveCollapseSignal, rows }
+    })
+  }
 
   const handleToggleInternalExpandCollapse = () => {
     if (internalIsAllExpanded) {
@@ -512,32 +601,53 @@ export function RunItems({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {cleanData.map((row, idx) => (
-                    <tr
-                      key={idx}
-                      className="hover:bg-muted/30 transition-colors group select-text"
-                    >
-                      <td className="px-3 py-2 text-center font-mono text-[11px] text-muted-foreground border-r border-border/40 select-none">
-                        {idx + 1}
-                      </td>
-                      {columns.map((col) => {
-                        const cellVal =
-                          row && typeof row === "object" && !Array.isArray(row)
-                            ? row[col]
-                            : col === "value"
-                            ? row
-                            : undefined
-                        return (
-                          <td
-                            key={col}
-                            className="px-4 py-2 text-xs border-r border-border/20 last:border-r-0 align-middle"
-                          >
-                            {renderCellValue(cellVal)}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
+                  {cleanData.map((row, idx) => {
+                    const isRowExpanded = expandedCsvRows.has(idx)
+                    return (
+                      <tr
+                        key={idx}
+                        onClick={() => toggleCsvRow(idx)}
+                        className={cn(
+                          "transition-colors group select-text cursor-pointer",
+                          isRowExpanded ? "bg-muted/30" : "hover:bg-muted/30"
+                        )}
+                        title={isRowExpanded ? "Click to collapse row" : "Click to expand row"}
+                      >
+                        <td className="px-2 py-2 text-center font-mono text-[11px] text-muted-foreground border-r border-border/40 select-none">
+                          <div className="flex items-center justify-center gap-0.5">
+                            <ChevronRight
+                              className={cn(
+                                "size-3 text-muted-foreground/60 transition-transform shrink-0",
+                                isRowExpanded && "rotate-90 text-foreground"
+                              )}
+                            />
+                            <span>{idx + 1}</span>
+                          </div>
+                        </td>
+                        {columns.map((col) => {
+                          const cellVal =
+                            row && typeof row === "object" && !Array.isArray(row)
+                              ? row[col]
+                              : col === "value"
+                              ? row
+                              : undefined
+                          return (
+                            <td
+                              key={col}
+                              className={cn(
+                                "px-4 py-2 text-xs border-r border-border/20 last:border-r-0",
+                                isRowExpanded ? "align-top" : "align-middle"
+                              )}
+                            >
+                              {isRowExpanded
+                                ? renderExpandedCellValue(cellVal)
+                                : renderCellValue(cellVal)}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
