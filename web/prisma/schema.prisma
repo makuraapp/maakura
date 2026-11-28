@@ -205,6 +205,7 @@ model CrawlRun {
 
   @@index([scheduleId])
   @@index([status])
+  @@index([projectId, createdAt(sort: Desc)])
   @@map("crawl_runs")
 }
 

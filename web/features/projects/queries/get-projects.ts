@@ -52,26 +52,15 @@ export async function getProjects(): Promise<ProjectWithCounts[]> {
         p.updated_at,
         p.created_by as created_by_id,
         COALESCE(u.name, 'Aakash Dhakal') as created_by_name,
-        latest_r.status as last_run_status,
-        COUNT(DISTINCT d.id) as deployments_count,
-        COUNT(DISTINCT c.id) as crawlers_count,
-        COUNT(DISTINCT r.id) as runs_count,
-        COUNT(DISTINCT CASE WHEN r.status IN ('QUEUED', 'STARTING', 'RUNNING') THEN r.id END) as active_runs_count,
-        MAX(r.created_at) as last_run_at
+        (SELECT status FROM crawl_runs WHERE project_id = p.id ORDER BY created_at DESC LIMIT 1) as last_run_status,
+        (SELECT COUNT(*) FROM deployments d WHERE d.project_id = p.id) as deployments_count,
+        (SELECT COUNT(*) FROM crawlers c WHERE c.project_id = p.id) as crawlers_count,
+        (SELECT COUNT(*) FROM crawl_runs r WHERE r.project_id = p.id) as runs_count,
+        (SELECT COUNT(*) FROM crawl_runs r WHERE r.project_id = p.id AND r.status IN ('QUEUED', 'STARTING', 'RUNNING')) as active_runs_count,
+        (SELECT MAX(created_at) FROM crawl_runs r WHERE r.project_id = p.id) as last_run_at
       FROM projects p
       LEFT JOIN github_repositories gr ON gr.id = p.github_repository_id
       LEFT JOIN users u ON u.id = p.created_by
-      LEFT JOIN crawlers c ON c.project_id = p.id
-      LEFT JOIN deployments d ON d.project_id = p.id
-      LEFT JOIN crawl_runs r ON r.project_id = p.id
-      LEFT JOIN LATERAL (
-        SELECT status
-        FROM crawl_runs
-        WHERE project_id = p.id
-        ORDER BY created_at DESC
-        LIMIT 1
-      ) latest_r ON true
-      GROUP BY p.id, p.name, p.description, p.github_repository_id, gr.full_name, p.provider, p.zyte_project_id, p.branch, p.auto_deploy, p.repository_url, p.repository_provider, p.repository_owner, p.repository_name, p.deploy_token_prefix, p.deploy_token_created_at, p.deploy_token_hash, p.created_at, p.updated_at, p.created_by, u.name, latest_r.status
       ORDER BY p.created_at DESC
     `
 
@@ -160,27 +149,16 @@ export async function getProjectById(id: string): Promise<ProjectWithCounts | nu
         p.updated_at,
         p.created_by as created_by_id,
         COALESCE(u.name, 'Aakash Dhakal') as created_by_name,
-        latest_r.status as last_run_status,
-        COUNT(DISTINCT d.id) as deployments_count,
-        COUNT(DISTINCT c.id) as crawlers_count,
-        COUNT(DISTINCT r.id) as runs_count,
-        COUNT(DISTINCT CASE WHEN r.status IN ('QUEUED', 'STARTING', 'RUNNING') THEN r.id END) as active_runs_count,
-        MAX(r.created_at) as last_run_at
+        (SELECT status FROM crawl_runs WHERE project_id = p.id ORDER BY created_at DESC LIMIT 1) as last_run_status,
+        (SELECT COUNT(*) FROM deployments d WHERE d.project_id = p.id) as deployments_count,
+        (SELECT COUNT(*) FROM crawlers c WHERE c.project_id = p.id) as crawlers_count,
+        (SELECT COUNT(*) FROM crawl_runs r WHERE r.project_id = p.id) as runs_count,
+        (SELECT COUNT(*) FROM crawl_runs r WHERE r.project_id = p.id AND r.status IN ('QUEUED', 'STARTING', 'RUNNING')) as active_runs_count,
+        (SELECT MAX(created_at) FROM crawl_runs r WHERE r.project_id = p.id) as last_run_at
       FROM projects p
       LEFT JOIN github_repositories gr ON gr.id = p.github_repository_id
       LEFT JOIN users u ON u.id = p.created_by
-      LEFT JOIN crawlers c ON c.project_id = p.id
-      LEFT JOIN deployments d ON d.project_id = p.id
-      LEFT JOIN crawl_runs r ON r.project_id = p.id
-      LEFT JOIN LATERAL (
-        SELECT status
-        FROM crawl_runs
-        WHERE project_id = p.id
-        ORDER BY created_at DESC
-        LIMIT 1
-      ) latest_r ON true
       WHERE p.id = ${id}::uuid
-      GROUP BY p.id, p.name, p.description, p.github_repository_id, gr.full_name, p.provider, p.zyte_project_id, p.branch, p.auto_deploy, p.repository_url, p.repository_provider, p.repository_owner, p.repository_name, p.deploy_token_prefix, p.deploy_token_created_at, p.deploy_token_hash, p.created_at, p.updated_at, p.created_by, u.name, latest_r.status
       LIMIT 1
     `
 
