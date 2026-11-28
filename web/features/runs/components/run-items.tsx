@@ -578,22 +578,22 @@ export function RunItems({
 
       {/* ── Mode 3: Raw JSON Lines (JSONL format) ── */}
       {activeFormat === "jsonl" && (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-zinc-950 text-zinc-100 dark:bg-zinc-950">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-card text-foreground">
           {/* JSONL Sub-header with copy all */}
           {cleanData.length > 0 && (
-            <div className="flex items-center justify-between px-3 py-1.5 bg-zinc-900 border-b border-zinc-800 text-[11px] font-mono text-zinc-400 shrink-0">
+            <div className="flex items-center justify-between px-3.5 py-1.5 bg-muted/30 border-b border-border text-[11px] font-mono text-muted-foreground shrink-0">
               <span>{cleanData.length} JSON Lines formatted</span>
               <Button
                 variant="ghost"
                 size="xs"
                 onClick={handleCopyAllJsonl}
-                className="h-6 px-2 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 gap-1.5 cursor-pointer"
+                className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 gap-1.5 cursor-pointer"
                 title="Copy all lines to clipboard"
               >
                 {copiedAllJsonl ? (
                   <>
-                    <Check className="size-3 text-emerald-400" />
-                    <span className="text-emerald-400 font-medium">Copied!</span>
+                    <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">Copied!</span>
                   </>
                 ) : (
                   <>
@@ -605,9 +605,9 @@ export function RunItems({
             </div>
           )}
 
-          <div className="flex-1 min-h-0 overflow-auto p-2 sm:p-3 font-mono text-xs leading-relaxed select-text">
+          <div className="flex-1 min-h-0 overflow-auto p-2 sm:p-3 font-mono text-xs leading-relaxed select-text bg-muted/10 dark:bg-zinc-950/40">
             {cleanData.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-zinc-500 text-xs font-sans py-12">
+              <div className="flex items-center justify-center h-full text-muted-foreground text-xs font-sans py-12">
                 {search ? "No lines matching search query." : "No scraped items recorded."}
               </div>
             ) : (
@@ -617,14 +617,14 @@ export function RunItems({
                   return (
                     <div
                       key={idx}
-                      className="flex items-start hover:bg-zinc-900/80 rounded group transition-colors py-0.5"
+                      className="flex items-start hover:bg-muted/40 rounded transition-colors py-0.5 group"
                     >
                       {/* Monospace Line Number Gutter */}
-                      <span className="w-12 pr-3 text-right text-[11px] font-mono select-none text-zinc-600 group-hover:text-zinc-400 border-r border-zinc-800/80 shrink-0">
+                      <span className="w-12 pr-3 text-right text-[11px] font-mono select-none text-muted-foreground/50 group-hover:text-muted-foreground border-r border-border/60 shrink-0">
                         {idx + 1}
                       </span>
                       {/* JSON Line Content */}
-                      <div className="pl-3 pr-2 flex-1 min-w-0 font-mono text-xs text-zinc-200 whitespace-pre overflow-x-auto select-text">
+                      <div className="pl-3 pr-2 flex-1 min-w-0 font-mono text-xs text-foreground/90 whitespace-pre overflow-x-auto select-text">
                         {lineStr}
                       </div>
                       {/* Quick Line Copy */}
