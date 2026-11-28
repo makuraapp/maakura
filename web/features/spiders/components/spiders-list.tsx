@@ -167,7 +167,7 @@ export function SpidersList({
             placeholder="Search spiders by name, path, cron..."
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:text-muted-foreground font-mono"
+            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground font-mono"
           />
           {search && (
             <button

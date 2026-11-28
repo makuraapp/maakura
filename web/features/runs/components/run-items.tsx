@@ -45,7 +45,7 @@ export function RunItemsToolbar({
           placeholder="Search JSON..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-6.5 pr-6 h-7 text-xs bg-background font-mono border-border text-foreground placeholder:text-muted-foreground"
+          className="pl-6.5 pr-6 h-7 text-xs bg-background font-mono border-border text-foreground placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground"
         />
         {search && (
           <button

@@ -339,7 +339,7 @@ export function JsonViewer({
                 placeholder={searchPlaceholder}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-7 h-7 text-xs bg-background font-mono"
+                className="pl-7 h-7 text-xs bg-background font-mono placeholder:font-sans placeholder:text-xs"
               />
             </div>
           )}

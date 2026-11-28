@@ -929,7 +929,7 @@ export function RunOverview({
                 setEndpointSearch(e.target.value)
                 setEndpointPage(1)
               }}
-              className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:text-muted-foreground"
+              className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground"
             />
           </div>
 

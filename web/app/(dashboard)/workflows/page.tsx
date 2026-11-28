@@ -252,7 +252,7 @@ export default function WorkflowsPage() {
             placeholder="Search workflows by name, project, description..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:text-muted-foreground font-mono"
+            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground font-mono"
           />
           {search && (
             <button

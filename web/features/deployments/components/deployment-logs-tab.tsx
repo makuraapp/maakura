@@ -125,7 +125,7 @@ export function DeploymentLogsToolbar({
           placeholder="Search build logs..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-7 pr-6 h-7 text-xs bg-background border-border text-foreground placeholder:text-muted-foreground font-mono"
+          className="pl-7 pr-6 h-7 text-xs bg-background border-border text-foreground placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground font-mono"
         />
         {search && (
           <button

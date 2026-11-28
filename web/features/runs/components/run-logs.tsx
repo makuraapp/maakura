@@ -134,7 +134,7 @@ export function RunLogsToolbar({
           placeholder="Search logs..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-6.5 pr-6 h-7 text-xs bg-background border-border text-foreground placeholder:text-muted-foreground"
+          className="pl-6.5 pr-6 h-7 text-xs bg-background border-border text-foreground placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground"
         />
         {search && (
           <button
