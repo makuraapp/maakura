@@ -275,6 +275,29 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_crawl_logs_run_id ON crawl_logs (run_id);
       `)
 
+      // 13b. Crawl Requests & Telemetry Table
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS crawl_requests (
+          id BIGSERIAL PRIMARY KEY,
+          run_id UUID NOT NULL REFERENCES crawl_runs(id) ON DELETE CASCADE,
+          url TEXT NOT NULL,
+          method VARCHAR(16) NOT NULL DEFAULT 'GET',
+          status INTEGER,
+          status_text VARCHAR(64),
+          duration_ms INTEGER,
+          request_headers JSONB,
+          request_params JSONB,
+          request_payload TEXT,
+          request_cookies JSONB,
+          response_headers JSONB,
+          response_size INTEGER,
+          response_preview TEXT,
+          error TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_crawl_requests_run_id_id ON crawl_requests (run_id, id);
+      `)
+
       // -------------------------------------------------------------
       // Self-Healing Safe Migrations for Pre-existing Databases
       // -------------------------------------------------------------

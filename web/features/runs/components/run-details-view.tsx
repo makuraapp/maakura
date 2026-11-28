@@ -24,6 +24,7 @@ import {
   XCircle,
   AlertTriangle,
   Download,
+  Globe,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -35,8 +36,10 @@ import { DownloadDialog } from "@/features/exports/components/download-dialog"
 import { RunExportsTab, RunExportsToolbar } from "@/features/exports/components/run-exports-tab"
 import { getExportsAction } from "@/features/exports/actions/export-actions"
 import { RunOverview } from "./run-overview"
+import { RunRequests, RunRequestsToolbar } from "./run-requests"
 import { RunLogs, RunLogsToolbar } from "./run-logs"
 import { RunItems, RunItemsToolbar } from "./run-items"
+import { RunLifecycleTimeline } from "./run-lifecycle-timeline"
 import { useRunLive } from "../hooks/use-run-live"
 import { cancelRunAction, rerunAction } from "../actions/run-actions"
 import { formatDuration, formatRelativeTime, truncateId } from "@/lib/utils"
@@ -57,7 +60,7 @@ interface RunDetailsViewProps {
   backHref?: string
 }
 
-type RunTabKey = "overview" | "logs" | "items" | "qa" | "exports"
+type RunTabKey = "overview" | "requests" | "logs" | "items" | "qa" | "exports"
 
 export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = false, backHref }: RunDetailsViewProps) {
   const router = useRouter()
@@ -65,11 +68,11 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
 
   const tabParam = searchParams.get("tab") as RunTabKey | null
   const activeTab: RunTabKey =
-    tabParam && ["overview", "logs", "items", "qa", "exports"].includes(tabParam)
+    tabParam && ["overview", "requests", "logs", "items", "qa", "exports"].includes(tabParam)
       ? tabParam
       : "overview"
 
-  const { run, logs, stats, items, itemsTotal, isLive, refetchAll } = useRunLive(initialRun)
+  const { run, logs, stats, items, itemsTotal, requests, requestsTotal, requestsSummary, isLive, refetchAll } = useRunLive(initialRun)
 
   const exportsQuery = useQuery({
     queryKey: ["exports", run.id],
@@ -200,6 +203,11 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
     }
   }
 
+  // Tab-level Requests toolbar state
+  const [requestsSearch, setRequestsSearch] = useState("")
+  const [requestsStatusFilter, setRequestsStatusFilter] = useState("ALL")
+  const [requestsMethodFilter, setRequestsMethodFilter] = useState("ALL")
+
   // Tab-level Logs toolbar state
   const [logsSearch, setLogsSearch] = useState("")
   const [logsLevelFilter, setLogsLevelFilter] = useState<"all" | "error" | "warning" | "info">("all")
@@ -322,6 +330,18 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
         </div>
       </div>
 
+      {/* Execution Lifecycle Status Timeline */}
+      <RunLifecycleTimeline
+        run={run}
+        stats={stats}
+        qaData={qaData}
+        runningQa={runningQa}
+        itemsCount={itemsTotal}
+        onSelectTab={handleTabChange}
+        variant="compact"
+        className="shrink-0"
+      />
+
       {/* Main Tab Controls & Tab-Level Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <Tabs
@@ -333,6 +353,15 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
               <LayoutDashboard className="size-3.5" />
               <span>Overview</span>
             </TabsTrigger>
+            <TabsTrigger value="requests" className="gap-1.5">
+              <Globe className="size-3.5" />
+              <span>Requests</span>
+              {requestsTotal > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-muted-foreground/15 font-mono">
+                  {requestsTotal}
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="logs" className="gap-1.5">
               <FileText className="size-3.5" />
               <span>Logs</span>
@@ -340,6 +369,11 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             <TabsTrigger value="items" className="gap-1.5">
               <Database className="size-3.5" />
               <span>Items</span>
+              {itemsTotal > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-muted-foreground/15 font-mono">
+                  {itemsTotal}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger value="exports" className="gap-1.5">
               <Download className="size-3.5" />
@@ -351,6 +385,20 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             </TabsTrigger>
           </TabsList>
         </Tabs>
+
+        {/* Tab-Level Toolbar Controls */}
+        {activeTab === "requests" && (
+          <RunRequestsToolbar
+            search={requestsSearch}
+            onSearchChange={setRequestsSearch}
+            statusFilter={requestsStatusFilter}
+            onStatusFilterChange={setRequestsStatusFilter}
+            methodFilter={requestsMethodFilter}
+            onMethodFilterChange={setRequestsMethodFilter}
+            summary={requestsSummary}
+            onRefresh={refetchAll}
+          />
+        )}
 
         {/* Tab-Level Toolbar Controls */}
         {activeTab === "logs" && (
@@ -397,10 +445,27 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
             logs={logs}
             items={items}
             itemsCount={itemsTotal}
+            requests={requests}
+            requestsTotal={requestsTotal}
             qaData={qaData}
             runningQa={runningQa}
             onRunQa={handleRunQa}
             onSelectTab={handleTabChange}
+          />
+        )}
+        {activeTab === "requests" && (
+          <RunRequests
+            requests={requests}
+            totalCount={requestsTotal}
+            isLive={isLive}
+            search={requestsSearch}
+            onSearchChange={setRequestsSearch}
+            statusFilter={requestsStatusFilter}
+            onStatusFilterChange={setRequestsStatusFilter}
+            methodFilter={requestsMethodFilter}
+            onMethodFilterChange={setRequestsMethodFilter}
+            onRefresh={refetchAll}
+            hideToolbar
           />
         )}
         {activeTab === "logs" && (

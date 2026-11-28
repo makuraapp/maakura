@@ -441,6 +441,9 @@ class CrawlRun(Base):
     logs: Mapped[List[CrawlLog]] = relationship(
         "CrawlLog", back_populates="run", cascade="all, delete-orphan"
     )
+    requests: Mapped[List[CrawlRequest]] = relationship(
+        "CrawlRequest", back_populates="run", cascade="all, delete-orphan"
+    )
 
     def transition_to(self, target: RunStatus) -> None:
         allowed = VALID_STATE_TRANSITIONS.get(self.status, set())
@@ -508,3 +511,45 @@ class CrawlLog(Base):
     )
 
     run: Mapped[CrawlRun] = relationship("CrawlRun", back_populates="logs")
+
+
+class CrawlRequest(Base):
+    __tablename__ = "crawl_requests"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("crawl_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    method: Mapped[str] = mapped_column(String(16), default="GET", nullable=False)
+    status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    status_text: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    request_headers: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    request_params: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    request_payload: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    request_cookies: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    response_headers: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    response_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    response_preview: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    run: Mapped[CrawlRun] = relationship("CrawlRun", back_populates="requests")
+
+    __table_args__ = (
+        Index("idx_crawl_requests_run_id_id", "run_id", "id"),
+    )
+

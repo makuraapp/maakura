@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { isTerminalStatus } from "@/lib/status"
-import type { CrawlItem, CrawlLog, CrawlRun, CrawlStat } from "../types"
+import type { CrawlItem, CrawlLog, CrawlRequest, CrawlRun, CrawlStat } from "../types"
 
 export function useRunLive(initialRun: CrawlRun) {
   // 1. Run Details Polling
@@ -99,12 +99,39 @@ export function useRunLive(initialRun: CrawlRun) {
     itemsData.length
   )
 
+  // 5. Requests & Endpoints Polling
+  const requestsQuery = useQuery({
+    queryKey: ["run-requests", initialRun.id],
+    queryFn: async (): Promise<{ requests: CrawlRequest[]; total: number; summary: any }> => {
+      const res = await fetch(`/api/runs/${encodedId}/requests?limit=1000`, { cache: "no-store" })
+      if (!res.ok) return { requests: [], total: 0, summary: null }
+      const json = await res.json()
+      return {
+        requests: json.data?.requests || json.requests || [],
+        total: json.data?.total || json.total || 0,
+        summary: json.data?.summary || json.summary || null,
+      }
+    },
+    refetchInterval: () => {
+      const runData = runQuery.data || initialRun
+      if (isTerminalStatus(runData.status)) return false
+      return 1000
+    },
+    refetchIntervalInBackground: true,
+  })
+
+  const requestsData = requestsQuery.data?.requests || []
+  const requestsTotal = requestsQuery.data?.total ?? requestsData.length
+
   return {
     run: currentRun,
     logs: logsQuery.data || [],
     stats: statsQuery.data,
     items: itemsData,
     itemsTotal,
+    requests: requestsData,
+    requestsTotal,
+    requestsSummary: requestsQuery.data?.summary || null,
     isLoadingLogs: logsQuery.isLoading,
     isLive: !isCurrentTerminal,
     refetchAll: () => {
@@ -112,6 +139,7 @@ export function useRunLive(initialRun: CrawlRun) {
       logsQuery.refetch()
       statsQuery.refetch()
       itemsQuery.refetch()
+      requestsQuery.refetch()
     },
   }
 }

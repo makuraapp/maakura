@@ -1,5 +1,5 @@
 import { db } from "@/lib/prisma"
-import type { CrawlItem, CrawlLog, CrawlRun, CrawlStat, CreateRunInput, RunFilters } from "../types"
+import type { CrawlItem, CrawlLog, CrawlRequest, CrawlRun, CrawlStat, CreateRunInput, RunFilters } from "../types"
 import type { RunStatus } from "@/lib/status"
 import { ZyteScrapyCloudClient } from "@/lib/zyte/client"
 import { notifyRunEvent } from "@/lib/notifications/dispatcher"
@@ -647,6 +647,245 @@ export async function getRunStats(runId: string): Promise<CrawlStat | null> {
   } catch (error) {
     console.error(`Error in getRunStats(${runId}):`, error)
     return null
+  }
+}
+
+export async function getRunRequests(
+  runId: string,
+  limit = 500,
+  offset = 0,
+  search?: string,
+  statusFilter?: string,
+  methodFilter?: string
+): Promise<{
+  requests: CrawlRequest[]
+  total: number
+  summary: { total: number; "2xx": number; "3xx": number; "4xx": number; "5xx": number }
+}> {
+  try {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(runId)
+    if (!isUuid) return { requests: [], total: 0, summary: { total: 0, "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0 } }
+
+    let allRequests: CrawlRequest[] = []
+
+    // 1. Query crawl_requests table
+    try {
+      const rows = await db.sql<{
+        id: number
+        run_id: string
+        url: string
+        method: string
+        status: number | null
+        status_text: string | null
+        duration_ms: number | null
+        request_headers: any
+        request_params: any
+        request_payload: string | null
+        request_cookies: any
+        response_headers: any
+        response_size: number | null
+        response_preview: string | null
+        error: string | null
+        created_at: string
+      }>`
+        SELECT id, run_id, url, method, status, status_text, duration_ms,
+               request_headers, request_params, request_payload, request_cookies,
+               response_headers, response_size, response_preview, error, created_at
+        FROM crawl_requests
+        WHERE run_id = ${runId}::uuid
+        ORDER BY id ASC
+      `
+
+      if (rows && rows.length > 0) {
+        allRequests = rows.map((r) => ({
+          id: Number(r.id),
+          runId: r.run_id,
+          url: r.url,
+          method: r.method,
+          status: r.status,
+          statusText: r.status_text,
+          durationMs: r.duration_ms,
+          requestHeaders: typeof r.request_headers === "string" ? JSON.parse(r.request_headers) : r.request_headers,
+          requestParams: typeof r.request_params === "string" ? JSON.parse(r.request_params) : r.request_params,
+          requestPayload: r.request_payload,
+          requestCookies: typeof r.request_cookies === "string" ? JSON.parse(r.request_cookies) : r.request_cookies,
+          responseHeaders: typeof r.response_headers === "string" ? JSON.parse(r.response_headers) : r.response_headers,
+          responseSize: r.response_size,
+          responsePreview: r.response_preview,
+          error: r.error,
+          createdAt: r.created_at,
+        }))
+      }
+    } catch {
+      // crawl_requests might be empty or fallback needed
+    }
+
+    // 2. Fallback: check requests.jsonl on disk if DB had 0 rows
+    if (allRequests.length === 0) {
+      try {
+        const fs = await import("fs")
+        const path = await import("path")
+        const candidatePaths = [
+          path.resolve(process.cwd(), "..", "worker", "data", "runs", runId, "requests.jsonl"),
+          path.resolve(process.cwd(), "worker", "data", "runs", runId, "requests.jsonl"),
+          path.resolve("D:/Projects/scrapy-platform/worker/data/runs", runId, "requests.jsonl"),
+        ]
+        for (const cp of candidatePaths) {
+          if (fs.existsSync(cp)) {
+            const content = fs.readFileSync(cp, "utf-8")
+            const lines = content.split(/\r?\n/)
+            let idx = 1
+            for (const line of lines) {
+              const trimmed = line.trim()
+              if (!trimmed) continue
+              try {
+                const parsed = JSON.parse(trimmed)
+                if (parsed && parsed.url) {
+                  allRequests.push({
+                    id: idx++,
+                    runId,
+                    url: parsed.url,
+                    method: parsed.method || "GET",
+                    status: parsed.status ?? null,
+                    statusText: parsed.status_text ?? null,
+                    durationMs: parsed.duration_ms ?? null,
+                    requestHeaders: parsed.request_headers || null,
+                    requestParams: parsed.request_params || null,
+                    requestPayload: parsed.request_payload || null,
+                    requestCookies: parsed.request_cookies || null,
+                    responseHeaders: parsed.response_headers || null,
+                    responseSize: parsed.response_size ?? null,
+                    responsePreview: parsed.response_preview || null,
+                    error: parsed.error || null,
+                    createdAt: parsed.timestamp || new Date().toISOString(),
+                  })
+                }
+              } catch {}
+            }
+            if (allRequests.length > 0) break
+          }
+        }
+      } catch {}
+    }
+
+    // 3. Fallback: Reconstruct from crawl_logs if DB and file both had 0 rows
+    if (allRequests.length === 0) {
+      try {
+        const logs = await getRunLogs(runId, 5000)
+        let pseudoId = 1
+        for (const log of logs) {
+          const msg = log.message || ""
+          const crawlMatch = msg.match(/Crawled \((\d+)\)\s*<([A-Z]+)\s+([^>]+)>/i)
+          if (crawlMatch) {
+            const status = parseInt(crawlMatch[1], 10)
+            const method = crawlMatch[2].toUpperCase()
+            const rawUrl = crawlMatch[3].trim()
+            let parsedParams = null
+            try {
+              const u = new URL(rawUrl)
+              if (u.search) {
+                parsedParams = Object.fromEntries(u.searchParams.entries())
+              }
+            } catch {}
+
+            allRequests.push({
+              id: pseudoId++,
+              runId,
+              url: rawUrl,
+              method,
+              status,
+              statusText: status === 200 ? "OK" : status === 404 ? "Not Found" : `HTTP ${status}`,
+              durationMs: null,
+              requestHeaders: null,
+              requestParams: parsedParams,
+              requestPayload: null,
+              requestCookies: null,
+              responseHeaders: null,
+              responseSize: null,
+              responsePreview: null,
+              error: null,
+              createdAt: log.timestamp || new Date().toISOString(),
+            })
+            continue
+          }
+
+          const redirMatch = msg.match(/Redirecting \((\d+)\)\s*to\s*<([A-Z]+)\s+([^>]+)>\s*from\s*<([A-Z]+)\s+([^>]+)>/i)
+          if (redirMatch) {
+            const status = parseInt(redirMatch[1], 10)
+            const method = redirMatch[2].toUpperCase()
+            const toUrl = redirMatch[3].trim()
+            allRequests.push({
+              id: pseudoId++,
+              runId,
+              url: toUrl,
+              method,
+              status,
+              statusText: "Redirect",
+              durationMs: null,
+              requestHeaders: null,
+              requestParams: null,
+              requestPayload: null,
+              requestCookies: null,
+              responseHeaders: null,
+              responseSize: null,
+              responsePreview: null,
+              error: null,
+              createdAt: log.timestamp || new Date().toISOString(),
+            })
+          }
+        }
+      } catch {}
+    }
+
+    // Compute Summary counts across ALL requests
+    const summary = {
+      total: allRequests.length,
+      "2xx": 0,
+      "3xx": 0,
+      "4xx": 0,
+      "5xx": 0,
+    }
+    for (const r of allRequests) {
+      const s = r.status || 0
+      if (s >= 200 && s < 300) summary["2xx"]++
+      else if (s >= 300 && s < 400) summary["3xx"]++
+      else if (s >= 400 && s < 500) summary["4xx"]++
+      else if (s >= 500 && s < 600) summary["5xx"]++
+    }
+
+    // Apply filters
+    let filtered = allRequests
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase()
+      filtered = filtered.filter((r) => r.url.toLowerCase().includes(q))
+    }
+
+    if (methodFilter && methodFilter !== "ALL") {
+      filtered = filtered.filter((r) => r.method.toUpperCase() === methodFilter.toUpperCase())
+    }
+
+    if (statusFilter && statusFilter !== "ALL") {
+      if (statusFilter === "2xx") filtered = filtered.filter((r) => (r.status || 0) >= 200 && (r.status || 0) < 300)
+      else if (statusFilter === "3xx") filtered = filtered.filter((r) => (r.status || 0) >= 300 && (r.status || 0) < 400)
+      else if (statusFilter === "4xx") filtered = filtered.filter((r) => (r.status || 0) >= 400 && (r.status || 0) < 500)
+      else if (statusFilter === "5xx") filtered = filtered.filter((r) => (r.status || 0) >= 500 && (r.status || 0) < 600)
+      else {
+        const num = parseInt(statusFilter, 10)
+        if (!isNaN(num)) filtered = filtered.filter((r) => r.status === num)
+      }
+    }
+
+    const total = filtered.length
+    const paginated = filtered.slice(offset, offset + limit)
+
+    return {
+      requests: paginated,
+      total,
+      summary,
+    }
+  } catch (error) {
+    console.error(`Error in getRunRequests(${runId}):`, error)
+    return { requests: [], total: 0, summary: { total: 0, "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0 } }
   }
 }
 

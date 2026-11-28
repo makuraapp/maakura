@@ -39,15 +39,25 @@ def build_scrapy_command(
     }
     cmd.extend(["-s", f"FEEDS={json.dumps(feed_config)}"])
 
-    # Additional custom settings
-    if extra_settings:
-        for k, v in extra_settings.items():
-            if k == "LOG_LEVEL":
-                continue
-            if isinstance(v, (dict, list)):
-                cmd.extend(["-s", f"{k}={json.dumps(v)}"])
-            else:
-                cmd.extend(["-s", f"{k}={v}"])
+    # Additional custom settings + Injected platform request/response telemetry
+    settings_to_apply = dict(extra_settings or {})
+
+    # Inject platform telemetry middleware for full request & response details
+    dmw = dict(settings_to_apply.get("DOWNLOADER_MIDDLEWARES") or {})
+    dmw["platform_telemetry.PlatformTelemetryMiddleware"] = 999
+    settings_to_apply["DOWNLOADER_MIDDLEWARES"] = dmw
+
+    ext = dict(settings_to_apply.get("EXTENSIONS") or {})
+    ext["platform_telemetry.PlatformTelemetryExtension"] = 999
+    settings_to_apply["EXTENSIONS"] = ext
+
+    for k, v in settings_to_apply.items():
+        if k == "LOG_LEVEL":
+            continue
+        if isinstance(v, (dict, list)):
+            cmd.extend(["-s", f"{k}={json.dumps(v)}"])
+        else:
+            cmd.extend(["-s", f"{k}={v}"])
 
     # Spider arguments (-a key=value)
     if spider_args:

@@ -25,6 +25,7 @@ class ExecutionBackend(Protocol):
         deployment: Deployment,
         log_callback: Optional[Callable[[str, str], None]] = None,
         item_callback: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
+        request_callback: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
     ) -> ExecutionResult:
         """Executes the crawl run in an isolated environment and returns the result."""
         ...

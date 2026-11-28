@@ -4,6 +4,7 @@ import io
 import logging
 import os
 from pathlib import Path
+import shutil
 import tarfile
 import threading
 import time
@@ -74,6 +75,7 @@ class DockerExecutionBackend:
         deployment: Deployment,
         log_callback: Optional[Callable[[str, str], None]] = None,
         item_callback: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
+        request_callback: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
     ) -> ExecutionResult:
         """
         Executes a single crawl run in a managed Docker container:
@@ -115,8 +117,17 @@ class DockerExecutionBackend:
                 pkg = parts[0]
                 settings_module = f"{pkg}.settings"
 
+        # Prepare platform_telemetry module in run_dir so Scrapy container can import it
+        try:
+            telemetry_target = run_dir / "platform_telemetry.py"
+            telemetry_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "telemetry.py"
+            if telemetry_src.exists():
+                shutil.copy2(telemetry_src, telemetry_target)
+        except Exception as tel_err:
+            logger.debug(f"Could not copy telemetry script to {run_dir}: {tel_err}")
+
         # Collect extra PYTHONPATH entries based on settings_module, project_name, crawler path
-        extra_paths: List[str] = ["/app/spiders"]
+        extra_paths: List[str] = ["/app/spiders", "/platform/output"]
         if settings_module:
             parts = settings_module.split(".")
             # e.g. "quotes_crawler.settings" -> add "/app/quotes_crawler", "/app/quotes_crawler/spiders"
@@ -230,6 +241,39 @@ class DockerExecutionBackend:
             except Exception as e:
                 logger.debug(f"Live item poll error for run {run_id}: {e}")
 
+        # Tailing requests for real-time request/response telemetry streaming
+        requests_file = run_dir / "requests.jsonl"
+        try:
+            requests_file.parent.mkdir(parents=True, exist_ok=True)
+            requests_file.touch(exist_ok=True)
+        except Exception:
+            pass
+        requests_file_offset = 0
+
+        def poll_new_requests():
+            nonlocal requests_file_offset
+            if not request_callback or not requests_file.exists():
+                return
+            try:
+                new_requests: list[dict[str, Any]] = []
+                with open(requests_file, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(requests_file_offset)
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            data = json.loads(line)
+                            if isinstance(data, dict) and data.get("url"):
+                                new_requests.append(data)
+                        except Exception:
+                            pass
+                    requests_file_offset = f.tell()
+                if new_requests:
+                    request_callback(new_requests)
+            except Exception as e:
+                logger.debug(f"Live request poll error for run {run_id}: {e}")
+
         recent_log_window: list[str] = []
 
         def log_streamer():
@@ -286,8 +330,9 @@ class DockerExecutionBackend:
                 )
                 break
 
-            # Poll for newly written items every monitor tick
+            # Poll for newly written items & requests every monitor tick
             poll_new_items()
+            poll_new_requests()
 
             # Check container status
             try:
@@ -305,8 +350,9 @@ class DockerExecutionBackend:
         # Wait for log streamer thread to finish flushing
         stream_thread.join(timeout=3.0)
 
-        # Final check for any items written right before container exit
+        # Final check for any items and requests written right before container exit
         poll_new_items()
+        poll_new_requests()
 
         # 6. Retrieve exit code and inspect execution state
         exit_code = -1

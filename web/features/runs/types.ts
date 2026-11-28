@@ -78,6 +78,25 @@ export interface CrawlLog {
   timestamp: string
 }
 
+export interface CrawlRequest {
+  id: number
+  runId: string
+  url: string
+  method: string
+  status: number | null
+  statusText?: string | null
+  durationMs?: number | null
+  requestHeaders?: Record<string, string> | null
+  requestParams?: Record<string, any> | null
+  requestPayload?: string | null
+  requestCookies?: Record<string, any> | null
+  responseHeaders?: Record<string, string> | null
+  responseSize?: number | null
+  responsePreview?: string | null
+  error?: string | null
+  createdAt: string
+}
+
 export interface CreateRunInput {
   projectId: string
   deploymentId?: string

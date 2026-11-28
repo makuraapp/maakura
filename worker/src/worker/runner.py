@@ -138,6 +138,24 @@ class RunExecutionTask:
             except Exception as stream_err:
                 log.warning("stream_item_save_warning", error=str(stream_err))
 
+        streamed_request_count = 0
+
+        def handle_request_stream(new_requests: List[Dict[str, Any]]):
+            nonlocal streamed_request_count
+            if not new_requests:
+                return
+            try:
+                with self.session_factory() as session:
+                    repo = Repository(session)
+                    for i in range(0, len(new_requests), STORAGE_BATCH_SIZE):
+                        batch = new_requests[i : i + STORAGE_BATCH_SIZE]
+                        repo.save_requests_batch(run_id, batch)
+                    streamed_request_count += len(new_requests)
+                    session.commit()
+                    log.info("requests_streamed_live", count=len(new_requests), total=streamed_request_count)
+            except Exception as stream_err:
+                log.warning("stream_request_save_warning", error=str(stream_err))
+
         # 2. Transition to RUNNING as execution begins
         with self.session_factory() as session:
             repo = Repository(session)
@@ -159,6 +177,7 @@ class RunExecutionTask:
                     deployment=dep_obj,
                     log_callback=handle_log_stream,
                     item_callback=handle_item_stream,
+                    request_callback=handle_request_stream,
                 )
                 log.info(
                     "container_exited",
@@ -252,6 +271,36 @@ class RunExecutionTask:
                     output_location=final_output.output_location,
                     output_size_bytes=final_output.output_size_bytes,
                 )
+
+                # Persist any trailing un-streamed requests from requests.jsonl
+                try:
+                    requests_file = self.storage.get_run_dir(run_id) / "requests.jsonl"
+                    if requests_file.exists():
+                        all_recorded_requests: List[Dict[str, Any]] = []
+                        with open(requests_file, "r", encoding="utf-8", errors="replace") as rf:
+                            for rline in rf:
+                                rline = rline.strip()
+                                if not rline:
+                                    continue
+                                try:
+                                    rdata = json.loads(rline)
+                                    if isinstance(rdata, dict) and rdata.get("url"):
+                                        all_recorded_requests.append(rdata)
+                                except Exception:
+                                    pass
+                        trailing_requests = (
+                            all_recorded_requests[streamed_request_count:]
+                            if len(all_recorded_requests) > streamed_request_count
+                            else []
+                        )
+                        if trailing_requests:
+                            for i in range(0, len(trailing_requests), STORAGE_BATCH_SIZE):
+                                batch = trailing_requests[i : i + STORAGE_BATCH_SIZE]
+                                repo.save_requests_batch(run_id, batch)
+                            session.commit()
+                            log.info("trailing_requests_saved", count=len(trailing_requests))
+                except Exception as req_err:
+                    log.warning("failed_saving_trailing_requests", error=str(req_err))
         except Exception as e:
             log.error("storage_persistence_failed", error=str(e), exc_info=True)
             # If external storage failed, fallback to persisting items directly to DB crawl_items

@@ -11,6 +11,7 @@ from src.database.models import (
     Crawler,
     CrawlItem,
     CrawlLog,
+    CrawlRequest,
     CrawlRun,
     CrawlSchedule,
     CrawlStat,
@@ -330,6 +331,57 @@ class Repository:
 
     def count_run_items(self, run_id: uuid.UUID) -> int:
         stmt = select(func.count(CrawlItem.id)).where(CrawlItem.run_id == run_id)
+        return self.session.scalar(stmt) or 0
+
+    # -------------------------------------------------------------
+    # CrawlRequest Operations
+    # -------------------------------------------------------------
+    def save_requests_batch(
+        self, run_id: uuid.UUID, requests_data: List[Dict[str, Any]]
+    ) -> int:
+        if not requests_data:
+            return 0
+        records: List[CrawlRequest] = []
+        for r in requests_data:
+            if not isinstance(r, dict) or not r.get("url"):
+                continue
+            records.append(
+                CrawlRequest(
+                    run_id=run_id,
+                    url=str(r["url"]),
+                    method=str(r.get("method") or "GET").upper(),
+                    status=r.get("status"),
+                    status_text=r.get("status_text"),
+                    duration_ms=r.get("duration_ms"),
+                    request_headers=r.get("request_headers"),
+                    request_params=r.get("request_params"),
+                    request_payload=r.get("request_payload"),
+                    request_cookies=r.get("request_cookies"),
+                    response_headers=r.get("response_headers"),
+                    response_size=r.get("response_size"),
+                    response_preview=r.get("response_preview"),
+                    error=r.get("error"),
+                )
+            )
+        if records:
+            self.session.add_all(records)
+            self.session.flush()
+        return len(records)
+
+    def get_run_requests(
+        self, run_id: uuid.UUID, limit: int = 100, offset: int = 0
+    ) -> Sequence[CrawlRequest]:
+        stmt = (
+            select(CrawlRequest)
+            .where(CrawlRequest.run_id == run_id)
+            .order_by(CrawlRequest.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return self.session.scalars(stmt).all()
+
+    def count_run_requests(self, run_id: uuid.UUID) -> int:
+        stmt = select(func.count(CrawlRequest.id)).where(CrawlRequest.run_id == run_id)
         return self.session.scalar(stmt) or 0
 
     # -------------------------------------------------------------
