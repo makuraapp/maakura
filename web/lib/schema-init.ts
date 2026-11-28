@@ -681,6 +681,14 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         await client.query(`ALTER TABLE crawlers ADD COLUMN spider_args JSONB NOT NULL DEFAULT '{}'::jsonb`)
       }
 
+      const crawlerTelCol = await client.query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'crawlers' AND column_name = 'telemetry_config'
+      `)
+      if (crawlerTelCol.rows.length === 0) {
+        await client.query(`ALTER TABLE crawlers ADD COLUMN telemetry_config JSONB NOT NULL DEFAULT '{}'::jsonb`)
+      }
+
       await client.query(`
         CREATE TABLE IF NOT EXISTS export_links (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

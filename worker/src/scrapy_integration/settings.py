@@ -63,6 +63,9 @@ def build_scrapy_command(
     # Spider arguments (-a key=value)
     if spider_args:
         for k, v in spider_args.items():
+            # Skip internal platform metadata flags
+            if str(k).startswith("_"):
+                continue
             cmd.extend(["-a", f"{k}={v}"])
 
     return cmd

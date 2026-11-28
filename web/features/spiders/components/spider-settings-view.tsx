@@ -9,6 +9,9 @@ import {
   ShieldAlert,
   Sliders,
   Plus,
+  Activity,
+  ShieldCheck,
+  Clock,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -16,9 +19,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
 import { updateSpiderAction, deleteSpiderAction } from "../actions/spider-actions"
 import { cn } from "@/lib/utils"
-import type { Spider } from "../types"
+import type { Spider, TelemetryMode } from "../types"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 
 interface SpiderSettingsViewProps {
@@ -39,6 +43,19 @@ export function SpiderSettingsView({
   const [spiderName, setSpiderName] = useState(spider.spiderName)
   const [path, setPath] = useState(spider.path)
   const [defaultExportFormat, setDefaultExportFormat] = useState(spider.defaultExportFormat || "json")
+
+  const [telemetryMode, setTelemetryMode] = useState<TelemetryMode>(
+    spider.telemetryConfig?.mode || "inherit"
+  )
+  const [maxRequests, setMaxRequests] = useState<number | null>(
+    spider.telemetryConfig?.maxRequests !== undefined ? spider.telemetryConfig.maxRequests : 5000
+  )
+  const [redactHeaders, setRedactHeaders] = useState<boolean>(
+    spider.telemetryConfig?.redactHeaders !== false
+  )
+  const [retentionDays, setRetentionDays] = useState<number | null>(
+    spider.telemetryConfig?.retentionDays ?? null
+  )
 
   const [argsList, setArgsList] = useState<Array<{ id: string; key: string; value: string }>>(() => {
     const initial = spider.spiderArgs || {}
@@ -75,6 +92,12 @@ export function SpiderSettingsView({
         path,
         defaultExportFormat,
         spiderArgs,
+        telemetryConfig: {
+          mode: telemetryMode,
+          maxRequests,
+          redactHeaders,
+          retentionDays,
+        },
       })
 
       if (res.success) {
@@ -280,6 +303,190 @@ export function SpiderSettingsView({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Logging & Network Telemetry Section */}
+          <div className="space-y-4 pt-4 border-t border-border">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Activity className="size-4 text-primary" />
+                <Label className="text-sm font-semibold text-foreground">
+                  Logging & Network Telemetry
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Configure HTTP request/response metrics capture, header redaction, and data retention specifically for this spider.
+              </p>
+            </div>
+
+            {/* Mode selection */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-foreground">
+                Telemetry Capture Mode
+              </Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: "inherit" as TelemetryMode,
+                    label: "Inherit Global",
+                    badge: "Default",
+                    desc: "Uses platform-wide default capture settings.",
+                  },
+                  {
+                    id: "full" as TelemetryMode,
+                    label: "Full Telemetry",
+                    badge: "Recommended",
+                    desc: "Full URL, headers, params, payload, and response previews.",
+                  },
+                  {
+                    id: "errors_only" as TelemetryMode,
+                    label: "Errors & Sample",
+                    badge: "Optimized",
+                    desc: "Full details on 4xx/5xx or failures; lightweight summary for 2xx.",
+                  },
+                  {
+                    id: "summary" as TelemetryMode,
+                    label: "Summary Only",
+                    badge: "Metadata Only",
+                    desc: "Method, URL, status, duration, and size only (no bodies or headers).",
+                  },
+                  {
+                    id: "disabled" as TelemetryMode,
+                    label: "Disabled",
+                    badge: "Off",
+                    desc: "Disable HTTP telemetry recording completely to minimize database usage.",
+                  },
+                ].map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setTelemetryMode(mode.id)}
+                    disabled={loading}
+                    className={cn(
+                      "flex flex-col items-start p-3 rounded-md border text-left transition-all cursor-pointer",
+                      telemetryMode === mode.id
+                        ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-border/80"
+                    )}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="font-semibold text-xs text-foreground">{mode.label}</span>
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+                        {mode.badge}
+                      </Badge>
+                    </div>
+                    <span className="text-[11px] text-muted-foreground mt-1.5">{mode.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Limits & Options */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              {/* Max Requests Cap */}
+              <div className="space-y-2 p-3.5 rounded-md border border-border bg-muted/10">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-foreground">
+                    Max Requests Captured per Run
+                  </Label>
+                  <span className="text-xs font-mono font-medium text-foreground">
+                    {maxRequests === 0 || maxRequests === null ? "Unlimited" : `${maxRequests.toLocaleString()} reqs`}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Caps recorded requests per crawl to prevent storage exhaustion on large scraping jobs.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    { val: 500, label: "500" },
+                    { val: 1000, label: "1,000" },
+                    { val: 5000, label: "5,000 (Default)" },
+                    { val: 10000, label: "10,000" },
+                    { val: 0, label: "Unlimited" },
+                  ].map((opt) => (
+                    <Button
+                      key={opt.val}
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setMaxRequests(opt.val)}
+                      disabled={loading}
+                      className={cn(
+                        "h-7 text-xs font-mono cursor-pointer",
+                        (maxRequests === opt.val || (opt.val === 0 && maxRequests === null))
+                          ? "border-primary bg-primary/15 text-primary font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Retention Policy Override */}
+              <div className="space-y-2 p-3.5 rounded-md border border-border bg-muted/10">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Clock className="size-3.5 text-muted-foreground" />
+                    <span>Data Retention Override</span>
+                  </Label>
+                  <span className="text-xs font-medium text-foreground">
+                    {retentionDays ? `${retentionDays} days` : "Inherit Global"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Purge requests, logs, and items for this spider after a custom period.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    { val: null, label: "Inherit Global" },
+                    { val: 3, label: "3 Days" },
+                    { val: 7, label: "7 Days" },
+                    { val: 14, label: "14 Days" },
+                    { val: 30, label: "30 Days" },
+                  ].map((opt) => (
+                    <Button
+                      key={String(opt.val)}
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setRetentionDays(opt.val)}
+                      disabled={loading}
+                      className={cn(
+                        "h-7 text-xs cursor-pointer",
+                        retentionDays === opt.val
+                          ? "border-primary bg-primary/15 text-primary font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Header Redaction Toggle */}
+            <div className="flex items-center justify-between p-3.5 rounded-md border border-border bg-muted/10">
+              <div className="space-y-0.5 pr-4">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="size-4 text-emerald-500" />
+                  <Label htmlFor="redact-headers-toggle" className="text-xs font-semibold text-foreground cursor-pointer">
+                    Redact Sensitive Headers & Cookies
+                  </Label>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Automatically replaces sensitive values (<code className="font-mono text-xs">Authorization</code>, <code className="font-mono text-xs">Cookie</code>, <code className="font-mono text-xs">X-Api-Key</code>) with <code className="font-mono text-xs">[REDACTED]</code> in request and response telemetry.
+                </p>
+              </div>
+              <Switch
+                id="redact-headers-toggle"
+                checked={redactHeaders}
+                onCheckedChange={setRedactHeaders}
+                disabled={loading}
+              />
+            </div>
           </div>
         </div>
 

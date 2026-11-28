@@ -63,6 +63,7 @@ export async function updateSpiderAction(spiderId: string, projectId: string, in
     if (error) return { success: false, error }
 
     const spiderArgsJson = input.spiderArgs !== undefined ? JSON.stringify(input.spiderArgs) : null
+    const telemetryConfigJson = input.telemetryConfig !== undefined ? JSON.stringify(input.telemetryConfig) : null
 
     await db.sql`
       UPDATE crawlers
@@ -73,6 +74,7 @@ export async function updateSpiderAction(spiderId: string, projectId: string, in
         enabled = COALESCE(${input.enabled ?? null}, enabled),
         default_export_format = COALESCE(${input.defaultExportFormat || null}, default_export_format),
         spider_args = CASE WHEN ${spiderArgsJson}::jsonb IS NOT NULL THEN ${spiderArgsJson}::jsonb ELSE spider_args END,
+        telemetry_config = CASE WHEN ${telemetryConfigJson}::jsonb IS NOT NULL THEN ${telemetryConfigJson}::jsonb ELSE telemetry_config END,
         updated_at = NOW()
       WHERE id = ${spiderId}::uuid AND project_id = ${projectId}::uuid
     `

@@ -81,6 +81,7 @@ model Crawler {
   path        String       @db.VarChar(512)
   enabled     Boolean      @default(true)
   spiderArgs  Json         @default("{}") @map("spider_args")
+  telemetryConfig Json     @default("{}") @map("telemetry_config")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -152,6 +152,37 @@ class DockerExecutionBackend:
 
         working_dir = dep_meta.get("working_dir") or "/app"
 
+        # Extract telemetry configuration (mode, maxRequests, redactHeaders)
+        tel_cfg: Dict[str, Any] = {}
+        if isinstance(run.spider_args, dict) and "_platform_telemetry" in run.spider_args:
+            tel_cfg = run.spider_args.get("_platform_telemetry") or {}
+        elif getattr(deployment, "crawler", None) and hasattr(deployment.crawler, "telemetry_config"):
+            tel_cfg = getattr(deployment.crawler, "telemetry_config") or {}
+        else:
+            try:
+                from sqlalchemy import text
+                from src.database.connection import get_session
+                with get_session() as db_session:
+                    row = db_session.execute(
+                        text("SELECT telemetry_config FROM crawlers WHERE project_id = :p_id AND spider_name = :s_name LIMIT 1"),
+                        {"p_id": run.project_id, "s_name": run.spider_name}
+                    ).first()
+                    if row and row[0]:
+                        tel_cfg = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+            except Exception as e:
+                logger.debug(f"Could not load spider telemetry config from DB: {e}")
+
+        tel_mode = str(tel_cfg.get("mode") or "inherit")
+        max_req = tel_cfg.get("maxRequests")
+        max_req_str = str(max_req) if max_req is not None else ""
+        redact_headers = "true" if tel_cfg.get("redactHeaders", True) else "false"
+
+        extra_env = {
+            "PLATFORM_TELEMETRY_MODE": tel_mode,
+            "PLATFORM_TELEMETRY_MAX_REQUESTS": max_req_str,
+            "PLATFORM_REDACT_HEADERS": redact_headers,
+        }
+
         command = build_scrapy_command(
             spider_name=run.spider_name,
             output_items_path="/platform/output/items.jsonl",
@@ -159,6 +190,7 @@ class DockerExecutionBackend:
         )
         environment = build_environment_variables(
             proxy_config=run.proxy_config,
+            extra_env=extra_env,
             settings_module=settings_module,
             project_name=project_name,
             extra_pythonpaths=extra_paths,
@@ -467,7 +499,7 @@ class DockerExecutionBackend:
                     if not member.isfile():
                         continue
                     name = os.path.basename(member.name)
-                    if name not in ("items.jsonl", "stats.json"):
+                    if name not in ("items.jsonl", "stats.json", "requests.jsonl"):
                         continue
                     source = tar.extractfile(member)
                     if source is None:

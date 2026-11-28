@@ -37,6 +37,19 @@ class PlatformTelemetryMiddleware:
         self.output_path = os.environ.get(
             "PLATFORM_REQUESTS_PATH", "/platform/output/requests.jsonl"
         )
+        mode_env = os.environ.get("PLATFORM_TELEMETRY_MODE", "inherit").strip().lower()
+        self.mode = "full" if mode_env in ("", "inherit") else mode_env
+
+        max_req_env = os.environ.get("PLATFORM_TELEMETRY_MAX_REQUESTS", "").strip()
+        try:
+            self.max_requests = int(max_req_env) if max_req_env else 5000
+        except ValueError:
+            self.max_requests = 5000
+
+        redact_env = os.environ.get("PLATFORM_REDACT_HEADERS", "true").strip().lower()
+        self.redact_headers = redact_env not in ("false", "0", "no")
+
+        self._recorded_count = 0
         self._start_times: Dict[int, float] = {}
         self._recorded_keys: set = set()
 
@@ -65,6 +78,8 @@ class PlatformTelemetryMiddleware:
 
     def process_request(self, request: Any, spider: Any) -> None:
         """Called before sending request to the downloader."""
+        if self.mode == "disabled":
+            return None
         try:
             self._start_times[id(request)] = time.time()
         except Exception:
@@ -73,6 +88,8 @@ class PlatformTelemetryMiddleware:
 
     def process_response(self, request: Any, response: Any, spider: Any) -> Any:
         """Called after response is returned from downloader."""
+        if self.mode == "disabled":
+            return response
         try:
             start_time = self._start_times.pop(id(request), None)
             duration_ms = (
@@ -85,6 +102,8 @@ class PlatformTelemetryMiddleware:
 
     def process_exception(self, request: Any, exception: Any, spider: Any) -> None:
         """Called if download failed with an exception."""
+        if self.mode == "disabled":
+            return None
         try:
             start_time = self._start_times.pop(id(request), None)
             duration_ms = (
@@ -120,6 +139,11 @@ class PlatformTelemetryMiddleware:
         duration_ms: Optional[int] = None,
     ) -> None:
         try:
+            if self.mode == "disabled":
+                return
+            if self.max_requests > 0 and self._recorded_count >= self.max_requests:
+                return
+
             req_key = f"{id(request)}_{getattr(response, 'status', None)}"
             if req_key in self._recorded_keys:
                 return
@@ -129,62 +153,7 @@ class PlatformTelemetryMiddleware:
             if not raw_url:
                 return
 
-            parsed = urlparse(raw_url)
-            params: Dict[str, Any] = {}
-            if parsed.query:
-                try:
-                    params = {
-                        k: v[0] if len(v) == 1 else v
-                        for k, v in parse_qs(parsed.query).items()
-                    }
-                except Exception:
-                    pass
-
             method = str(getattr(request, "method", "GET") or "GET").upper()
-
-            # Extract request headers
-            req_headers: Dict[str, str] = {}
-            if hasattr(request, "headers") and request.headers:
-                try:
-                    for k, v in request.headers.items():
-                        key = (
-                            k.decode("utf-8", "replace")
-                            if isinstance(k, bytes)
-                            else str(k)
-                        )
-                        if isinstance(v, (list, tuple)):
-                            val = b", ".join(
-                                item if isinstance(item, bytes) else str(item).encode()
-                                for item in v
-                            ).decode("utf-8", "replace")
-                        elif isinstance(v, bytes):
-                            val = v.decode("utf-8", "replace")
-                        else:
-                            val = str(v)
-                        req_headers[key] = val
-                except Exception:
-                    pass
-
-            # Extract cookies
-            req_cookies: Dict[str, Any] = {}
-            if hasattr(request, "cookies") and request.cookies:
-                try:
-                    if isinstance(request.cookies, dict):
-                        req_cookies = dict(request.cookies)
-                    elif isinstance(request.cookies, list):
-                        for c in request.cookies:
-                            if isinstance(c, dict) and "name" in c:
-                                req_cookies[str(c["name"])] = c.get("value", "")
-                except Exception:
-                    pass
-
-            # Extract request payload / body
-            req_payload: Optional[str] = None
-            if hasattr(request, "body") and request.body:
-                try:
-                    req_payload = request.body[:8192].decode("utf-8", errors="replace")
-                except Exception:
-                    req_payload = f"<binary body: {len(request.body)} bytes>"
 
             # Response metrics
             status = getattr(response, "status", None) if response is not None else None
@@ -195,14 +164,41 @@ class PlatformTelemetryMiddleware:
                 except Exception:
                     status_text = f"HTTP {status}"
 
-            res_headers: Dict[str, str] = {}
             res_size = 0
+            if response is not None and hasattr(response, "body") and response.body:
+                res_size = len(response.body)
+
+            # Determine whether full payload should be captured
+            # "summary": metadata only (no headers, params, cookies, payloads, previews)
+            # "errors_only": full payload on >=400 or exception, or initial 5 requests sample; summary for 2xx/3xx
+            # "full": full payload on all requests
+            is_error = (status is not None and status >= 400) or exception is not None
+            is_sample = self._recorded_count < 5
+            capture_full = (self.mode == "full") or (self.mode == "errors_only" and (is_error or is_sample))
+
+            req_headers: Optional[Dict[str, str]] = None
+            params: Optional[Dict[str, Any]] = None
+            req_cookies: Optional[Dict[str, Any]] = None
+            req_payload: Optional[str] = None
+            res_headers: Optional[Dict[str, str]] = None
             res_preview: Optional[str] = None
 
-            if response is not None:
-                if hasattr(response, "headers") and response.headers:
+            if capture_full:
+                parsed = urlparse(raw_url)
+                if parsed.query:
                     try:
-                        for k, v in response.headers.items():
+                        params = {
+                            k: v[0] if len(v) == 1 else v
+                            for k, v in parse_qs(parsed.query).items()
+                        }
+                    except Exception:
+                        pass
+
+                # Extract request headers
+                if hasattr(request, "headers") and request.headers:
+                    extracted_req_h: Dict[str, str] = {}
+                    try:
+                        for k, v in request.headers.items():
                             key = (
                                 k.decode("utf-8", "replace")
                                 if isinstance(k, bytes)
@@ -210,78 +206,151 @@ class PlatformTelemetryMiddleware:
                             )
                             if isinstance(v, (list, tuple)):
                                 val = b", ".join(
-                                    item
-                                    if isinstance(item, bytes)
-                                    else str(item).encode()
+                                    item if isinstance(item, bytes) else str(item).encode()
                                     for item in v
                                 ).decode("utf-8", "replace")
                             elif isinstance(v, bytes):
                                 val = v.decode("utf-8", "replace")
                             else:
                                 val = str(v)
-                            res_headers[key] = val
+
+                            if self.redact_headers and any(
+                                s in key.lower()
+                                for s in (
+                                    "authorization",
+                                    "cookie",
+                                    "token",
+                                    "key",
+                                    "secret",
+                                    "password",
+                                )
+                            ):
+                                val = "[REDACTED]"
+                            extracted_req_h[key] = val
                     except Exception:
                         pass
+                    if extracted_req_h:
+                        req_headers = extracted_req_h
 
-                if hasattr(response, "body") and response.body:
-                    res_size = len(response.body)
-
-                # 1. Prefer Scrapy's decompressed and decoded text if available (TextResponse / HtmlResponse)
-                if hasattr(response, "text") and response.text:
+                # Extract cookies
+                if hasattr(request, "cookies") and request.cookies:
+                    extracted_cookies: Dict[str, Any] = {}
                     try:
-                        res_preview = str(response.text)[:4096]
+                        if isinstance(request.cookies, dict):
+                            extracted_cookies = dict(request.cookies)
+                        elif isinstance(request.cookies, list):
+                            for c in request.cookies:
+                                if isinstance(c, dict) and "name" in c:
+                                    extracted_cookies[str(c["name"])] = c.get("value", "")
+                        if self.redact_headers and extracted_cookies:
+                            extracted_cookies = {k: "[REDACTED]" for k in extracted_cookies}
                     except Exception:
                         pass
+                    if extracted_cookies:
+                        req_cookies = extracted_cookies
 
-                # 2. Otherwise inspect body and decompress if Content-Encoding is present
-                if not res_preview and hasattr(response, "body") and response.body:
-                    body_bytes = bytes(response.body)
-                    ce = (
-                        res_headers.get("Content-Encoding")
-                        or res_headers.get("content-encoding")
-                        or ""
-                    ).lower()
+                # Extract request payload / body
+                if hasattr(request, "body") and request.body:
+                    try:
+                        req_payload = request.body[:8192].decode("utf-8", errors="replace")
+                    except Exception:
+                        req_payload = f"<binary body: {len(request.body)} bytes>"
 
-                    if "br" in ce:
+                if response is not None:
+                    if hasattr(response, "headers") and response.headers:
+                        extracted_res_h: Dict[str, str] = {}
                         try:
-                            import brotli
-                            body_bytes = brotli.decompress(body_bytes)
+                            for k, v in response.headers.items():
+                                key = (
+                                    k.decode("utf-8", "replace")
+                                    if isinstance(k, bytes)
+                                    else str(k)
+                                )
+                                if isinstance(v, (list, tuple)):
+                                    val = b", ".join(
+                                        item
+                                        if isinstance(item, bytes)
+                                        else str(item).encode()
+                                        for item in v
+                                    ).decode("utf-8", "replace")
+                                elif isinstance(v, bytes):
+                                    val = v.decode("utf-8", "replace")
+                                else:
+                                    val = str(v)
+
+                                if self.redact_headers and any(
+                                    s in key.lower()
+                                    for s in (
+                                        "set-cookie",
+                                        "authorization",
+                                        "token",
+                                        "key",
+                                        "secret",
+                                    )
+                                ):
+                                    val = "[REDACTED]"
+                                extracted_res_h[key] = val
                         except Exception:
                             pass
-                    elif "gzip" in ce:
+                        if extracted_res_h:
+                            res_headers = extracted_res_h
+
+                    # 1. Prefer Scrapy's decompressed and decoded text if available (TextResponse / HtmlResponse)
+                    if hasattr(response, "text") and response.text:
                         try:
-                            import gzip
-                            body_bytes = gzip.decompress(body_bytes)
-                        except Exception:
-                            pass
-                    elif "deflate" in ce:
-                        try:
-                            import zlib
-                            body_bytes = zlib.decompress(body_bytes)
-                        except Exception:
-                            pass
-                    elif "zstd" in ce:
-                        try:
-                            import zstandard
-                            body_bytes = zstandard.ZstdDecompressor().decompress(body_bytes)
+                            res_preview = str(response.text)[:4096]
                         except Exception:
                             pass
 
-                    ct = (
-                        res_headers.get("Content-Type")
-                        or res_headers.get("content-type")
-                        or ""
-                    ).lower()
-                    if not ct or any(
-                        t in ct
-                        for t in ["text", "json", "xml", "html", "javascript", "csv"]
-                    ):
-                        try:
-                            res_preview = body_bytes[:4096].decode(
-                                "utf-8", errors="replace"
-                            )
-                        except Exception:
-                            res_preview = f"<binary content: {res_size} bytes>"
+                    # 2. Otherwise inspect body and decompress if Content-Encoding is present
+                    if not res_preview and hasattr(response, "body") and response.body:
+                        body_bytes = bytes(response.body)
+                        ce = (
+                            (res_headers.get("Content-Encoding") if res_headers else "")
+                            or (res_headers.get("content-encoding") if res_headers else "")
+                            or ""
+                        ).lower()
+
+                        if "br" in ce:
+                            try:
+                                import brotli
+                                body_bytes = brotli.decompress(body_bytes)
+                            except Exception:
+                                pass
+                        elif "gzip" in ce:
+                            try:
+                                import gzip
+                                body_bytes = gzip.decompress(body_bytes)
+                            except Exception:
+                                pass
+                        elif "deflate" in ce:
+                            try:
+                                import zlib
+                                body_bytes = zlib.decompress(body_bytes)
+                            except Exception:
+                                pass
+                        elif "zstd" in ce:
+                            try:
+                                import zstandard
+                                body_bytes = zstandard.ZstdDecompressor().decompress(body_bytes)
+                            except Exception:
+                                pass
+
+                        ct = (
+                            (res_headers.get("Content-Type") if res_headers else "")
+                            or (res_headers.get("content-type") if res_headers else "")
+                            or ""
+                        ).lower()
+                        if not ct or any(
+                            t in ct
+                            for t in ["text", "json", "xml", "html", "javascript", "csv"]
+                        ):
+                            try:
+                                res_preview = body_bytes[:4096].decode(
+                                    "utf-8", errors="replace"
+                                )
+                            except Exception:
+                                res_preview = f"<binary content: {res_size} bytes>"
 
             error_msg: Optional[str] = str(exception) if exception else None
 
@@ -292,11 +361,11 @@ class PlatformTelemetryMiddleware:
                 "status_text": status_text,
                 "duration_ms": duration_ms,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
-                "request_headers": req_headers if req_headers else None,
-                "request_params": params if params else None,
+                "request_headers": req_headers,
+                "request_params": params,
                 "request_payload": req_payload,
-                "request_cookies": req_cookies if req_cookies else None,
-                "response_headers": res_headers if res_headers else None,
+                "request_cookies": req_cookies,
+                "response_headers": res_headers,
                 "response_size": res_size,
                 "response_preview": res_preview,
                 "error": error_msg,
@@ -305,6 +374,7 @@ class PlatformTelemetryMiddleware:
             os.makedirs(os.path.dirname(self.output_path), exist_ok=True)
             with open(self.output_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            self._recorded_count += 1
         except Exception:
             pass
 

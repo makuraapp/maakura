@@ -74,9 +74,10 @@ export async function createRunAction(input: CreateRunInput) {
 
     // 1b. Load default spider arguments configured on the spider
     let defaultSpiderArgs: Record<string, any> = {}
+    let spiderTelemetryConfig: Record<string, any> = {}
     try {
-      const crawlerRows = (await db.sql<{ spider_args?: Record<string, any> }>`
-        SELECT spider_args
+      const crawlerRows = (await db.sql<{ spider_args?: Record<string, any>; telemetry_config?: Record<string, any> }>`
+        SELECT spider_args, telemetry_config
         FROM crawlers
         WHERE project_id = ${validated.projectId}::uuid
           AND spider_name = ${validated.spiderName}
@@ -84,11 +85,16 @@ export async function createRunAction(input: CreateRunInput) {
       `) as any[]
       if (crawlerRows.length > 0 && crawlerRows[0].spider_args) {
         defaultSpiderArgs = crawlerRows[0].spider_args
+        if (crawlerRows[0].telemetry_config) spiderTelemetryConfig = crawlerRows[0].telemetry_config
       }
     } catch {
       // Ignore if table/col issue
     }
-    const finalSpiderArgs = { ...defaultSpiderArgs, ...(validated.spiderArgs || {}) }
+    const finalSpiderArgs = {
+      ...defaultSpiderArgs,
+      ...(validated.spiderArgs || {}),
+      ...(Object.keys(spiderTelemetryConfig).length > 0 ? { _platform_telemetry: spiderTelemetryConfig } : {})
+    }
 
     // If a workflowId is explicitly requested (e.g. from manual run with workflow toggle enabled)
     if (input.workflowId) {

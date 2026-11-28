@@ -2,6 +2,15 @@ import type { Deployment } from "../deployments/types"
 import type { CrawlSchedule } from "../schedules/types"
 import type { CrawlRun } from "../runs/types"
 
+export type TelemetryMode = "inherit" | "full" | "errors_only" | "summary" | "disabled"
+
+export interface SpiderTelemetryConfig {
+  mode?: TelemetryMode
+  maxRequests?: number | null
+  redactHeaders?: boolean
+  retentionDays?: number | null
+}
+
 export interface Spider {
   id: string
   projectId: string
@@ -12,6 +21,7 @@ export interface Spider {
   enabled: boolean
   defaultExportFormat?: string | null
   spiderArgs?: Record<string, any> | null
+  telemetryConfig?: SpiderTelemetryConfig | null
   createdAt: string
   updatedAt: string
   latestDeployment?: Deployment | null
@@ -33,6 +43,7 @@ export interface CreateSpiderInput {
   enabled?: boolean
   defaultExportFormat?: string
   spiderArgs?: Record<string, any>
+  telemetryConfig?: SpiderTelemetryConfig
 }
 
 export interface UpdateSpiderInput {
@@ -43,4 +54,5 @@ export interface UpdateSpiderInput {
   enabled?: boolean
   defaultExportFormat?: string
   spiderArgs?: Record<string, any>
+  telemetryConfig?: SpiderTelemetryConfig
 }
