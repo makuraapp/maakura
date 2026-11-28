@@ -131,6 +131,102 @@ class PlatformTelemetryMiddleware:
         except Exception:
             pass
 
+    @staticmethod
+    def _decode_text(response: Any, res_headers: Optional[Dict[str, str]]) -> Optional[str]:
+        """Return a decoded text preview for *response*, or None if not decodable.
+
+        If the response still carries a Content-Encoding header its body is
+        compressed, and ``response.text`` would decode the raw compressed bytes
+        into mojibake (a truthy string), so decompression is attempted first.
+        """
+        def _header(name: str) -> str:
+            """Case-insensitive header lookup tolerant of bytes keys/values."""
+            if not res_headers:
+                return ""
+            lname = name.lower()
+            for key, value in res_headers.items():
+                k = (
+                    key.decode("utf-8", "replace")
+                    if isinstance(key, bytes)
+                    else str(key)
+                )
+                if k.lower() != lname:
+                    continue
+                if isinstance(value, (list, tuple)):
+                    parts = [
+                        v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v)
+                        for v in value
+                    ]
+                    return ", ".join(parts).lower()
+                if isinstance(value, bytes):
+                    return value.decode("utf-8", "replace").lower()
+                return str(value).lower()
+            return ""
+
+        body_bytes = bytes(getattr(response, "body", b"") or b"")
+        if not body_bytes:
+            return None
+
+        ce = _header("Content-Encoding")
+        if ce and ce != "identity":
+            decoded = False
+            failed = False
+            # Content-Encoding lists encodings in the order applied; decode in
+            # reverse.
+            encodings = [e.strip() for e in ce.split(",") if e.strip()]
+            for encoding in reversed(encodings):
+                if not body_bytes:
+                    break
+                if encoding == "identity":
+                    decoded = True
+                    continue
+                try:
+                    if encoding in ("br", "brotli"):
+                        import brotli
+
+                        body_bytes = brotli.decompress(body_bytes)
+                        decoded = True
+                    elif encoding in ("gzip", "x-gzip"):
+                        import gzip
+
+                        body_bytes = gzip.decompress(body_bytes)
+                        decoded = True
+                    elif encoding == "deflate":
+                        import zlib
+
+                        body_bytes = zlib.decompress(body_bytes)
+                        decoded = True
+                    elif encoding == "zstd":
+                        import zstandard
+
+                        body_bytes = zstandard.ZstdDecompressor().decompress(body_bytes)
+                        decoded = True
+                except Exception:
+                    # Body stays (partially) compressed; never fall through to
+                    # a text decode of compressed bytes.
+                    failed = True
+                    break
+            if failed or not decoded:
+                return f"<compressed content: {len(body_bytes)} bytes>"
+        elif hasattr(response, "text"):
+            # No Content-Encoding: Scrapy (HttpCompressionMiddleware) has
+            # already decompressed and decoded the body.
+            try:
+                return str(response.text)
+            except Exception:
+                return None
+
+        if not body_bytes:
+            return None
+
+        ct = _header("Content-Type")
+        if not ct or any(t in ct for t in ("text", "json", "xml", "html", "javascript", "csv")):
+            try:
+                return body_bytes[:4096].decode("utf-8", errors="replace")
+            except Exception:
+                pass
+        return f"<binary content: {len(body_bytes)} bytes>"
+
     def _record_activity(
         self,
         request: Any,
@@ -295,62 +391,13 @@ class PlatformTelemetryMiddleware:
                         if extracted_res_h:
                             res_headers = extracted_res_h
 
-                    # 1. Prefer Scrapy's decompressed and decoded text if available (TextResponse / HtmlResponse)
-                    if hasattr(response, "text") and response.text:
-                        try:
-                            res_preview = str(response.text)[:4096]
-                        except Exception:
-                            pass
-
-                    # 2. Otherwise inspect body and decompress if Content-Encoding is present
-                    if not res_preview and hasattr(response, "body") and response.body:
-                        body_bytes = bytes(response.body)
-                        ce = (
-                            (res_headers.get("Content-Encoding") if res_headers else "")
-                            or (res_headers.get("content-encoding") if res_headers else "")
-                            or ""
-                        ).lower()
-
-                        if "br" in ce:
-                            try:
-                                import brotli
-                                body_bytes = brotli.decompress(body_bytes)
-                            except Exception:
-                                pass
-                        elif "gzip" in ce:
-                            try:
-                                import gzip
-                                body_bytes = gzip.decompress(body_bytes)
-                            except Exception:
-                                pass
-                        elif "deflate" in ce:
-                            try:
-                                import zlib
-                                body_bytes = zlib.decompress(body_bytes)
-                            except Exception:
-                                pass
-                        elif "zstd" in ce:
-                            try:
-                                import zstandard
-                                body_bytes = zstandard.ZstdDecompressor().decompress(body_bytes)
-                            except Exception:
-                                pass
-
-                        ct = (
-                            (res_headers.get("Content-Type") if res_headers else "")
-                            or (res_headers.get("content-type") if res_headers else "")
-                            or ""
-                        ).lower()
-                        if not ct or any(
-                            t in ct
-                            for t in ["text", "json", "xml", "html", "javascript", "csv"]
-                        ):
-                            try:
-                                res_preview = body_bytes[:4096].decode(
-                                    "utf-8", errors="replace"
-                                )
-                            except Exception:
-                                res_preview = f"<binary content: {res_size} bytes>"
+                    # Build the preview: if Content-Encoding is still present the
+                    # body is compressed (e.g. recorded from the response_downloaded
+                    # signal, before HttpCompressionMiddleware at priority 590), so
+                    # response.text would be mojibake — decompress first instead.
+                    preview = self._decode_text(response, res_headers)
+                    if preview is not None:
+                        res_preview = preview[:4096]
 
             error_msg: Optional[str] = str(exception) if exception else None
 

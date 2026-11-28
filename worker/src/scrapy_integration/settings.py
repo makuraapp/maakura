@@ -44,13 +44,12 @@ def build_scrapy_command(
 
     # Inject platform telemetry middleware for full request & response details
     # Priority 585 ensures it runs after HttpCompressionMiddleware (590) on response decompression
+    # NOTE: register ONLY as a downloader middleware. The extension is the same
+    # class, and registering it as well creates a second instance that connects
+    # the same signals with its own dedup set -- every request was written twice.
     dmw = dict(settings_to_apply.get("DOWNLOADER_MIDDLEWARES") or {})
     dmw["platform_telemetry.PlatformTelemetryMiddleware"] = 585
     settings_to_apply["DOWNLOADER_MIDDLEWARES"] = dmw
-
-    ext = dict(settings_to_apply.get("EXTENSIONS") or {})
-    ext["platform_telemetry.PlatformTelemetryExtension"] = 999
-    settings_to_apply["EXTENSIONS"] = ext
 
     for k, v in settings_to_apply.items():
         if k == "LOG_LEVEL":

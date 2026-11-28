@@ -164,3 +164,89 @@ def test_telemetry_errors_only_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert lines[1]["request_headers"] is not None
     assert lines[1]["request_headers"]["Custom"] == "Val"
     assert lines[1]["response_preview"] == "404 Page Not Found"
+
+
+def _record(middleware, tmp_path, res):
+    out_file = tmp_path / "requests.jsonl"
+    req = DummyRequest(url=res.url)
+    middleware.process_request(req, None)
+    middleware.process_response(req, res, None)
+    lines = [
+        json.loads(line)
+        for line in out_file.read_text("utf-8").splitlines()
+        if line
+    ]
+    return lines[-1]["response_preview"]
+
+
+def test_telemetry_preview_decompresses_brotli_textresponse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A TextResponse recorded before HttpCompressionMiddleware runs still carries
+    Content-Encoding: br and a raw brotli body. response.text then returns truthy
+    mojibake, so the preview must decompress instead of trusting .text."""
+    brotli = pytest.importorskip("brotli")
+    from scrapy.http import TextResponse
+
+    raw = b"<!doctype html>\n<html lang=en>\n<title>404 Not Found</title>\n"
+    out_file = tmp_path / "requests.jsonl"
+    monkeypatch.setenv("PLATFORM_REQUESTS_PATH", str(out_file))
+    monkeypatch.setenv("PLATFORM_TELEMETRY_MODE", "full")
+
+    res = TextResponse(
+        url="https://quotes.toscrape.com/robots.txt",
+        status=404,
+        headers={
+            "Content-Type": "text/html",
+            "Content-Encoding": "br",
+        },
+        body=brotli.compress(raw),
+    )
+    # Guard: Scrapy decodes the raw bytes into mojibake, not the real text.
+    assert res.text and "doctype" not in res.text
+
+    preview = _record(PlatformTelemetryMiddleware(), tmp_path, res)
+    assert preview == raw.decode("utf-8")
+
+
+def test_telemetry_preview_decompresses_gzip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import gzip
+
+    raw = b'{"ok": true, "page": 1}'
+    out_file = tmp_path / "requests.jsonl"
+    monkeypatch.setenv("PLATFORM_REQUESTS_PATH", str(out_file))
+    monkeypatch.setenv("PLATFORM_TELEMETRY_MODE", "full")
+
+    class GzipResponse(DummyResponse):
+        pass
+
+    res = GzipResponse(
+        url="https://example.com/api/data",
+        headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+        body=gzip.compress(raw),
+    )
+
+    preview = _record(PlatformTelemetryMiddleware(), tmp_path, res)
+    assert preview == raw.decode("utf-8")
+
+
+def test_telemetry_preview_undecodable_compression(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """If decompression fails the preview must not be mojibake."""
+    out_file = tmp_path / "requests.jsonl"
+    monkeypatch.setenv("PLATFORM_REQUESTS_PATH", str(out_file))
+    monkeypatch.setenv("PLATFORM_TELEMETRY_MODE", "full")
+
+    res = DummyResponse(
+        url="https://example.com/api/data",
+        headers={"Content-Type": "text/plain", "Content-Encoding": "br"},
+        body=b"not-actually-brotli",
+        text="mojibake that must not be used",
+    )
+
+    preview = _record(PlatformTelemetryMiddleware(), tmp_path, res)
+    assert preview.startswith("<compressed content:")
+    assert "mojibake" not in preview

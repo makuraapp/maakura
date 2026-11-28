@@ -19,6 +19,30 @@ def test_build_scrapy_command():
     assert "limit=10" in cmd
 
 
+def test_build_scrapy_command_registers_telemetry_once():
+    """The telemetry class must be registered as a downloader middleware only.
+
+    Registering it again as an EXTENSIONS entry instantiates the same class a
+    second time; each instance connects the same signals with its own dedup set,
+    so every request was written to requests.jsonl twice.
+    """
+    cmd = build_scrapy_command(
+        spider_name="quotes",
+        output_items_path="/platform/output/items.jsonl",
+    )
+    settings = {}
+    for i, tok in enumerate(cmd):
+        if tok == "-s" and i + 1 < len(cmd):
+            key, _, val = cmd[i + 1].partition("=")
+            settings[key] = val
+
+    dmw = json.loads(settings["DOWNLOADER_MIDDLEWARES"])
+    assert dmw == {"platform_telemetry.PlatformTelemetryMiddleware": 585}
+
+    ext = settings.get("EXTENSIONS")
+    assert not ext or "platform_telemetry" not in ext
+
+
 def test_build_environment_variables():
     env = build_environment_variables(
         proxy_config={"enabled": True, "url": "http://proxy.example.com:8080"},
