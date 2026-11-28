@@ -43,8 +43,9 @@ def build_scrapy_command(
     settings_to_apply = dict(extra_settings or {})
 
     # Inject platform telemetry middleware for full request & response details
+    # Priority 585 ensures it runs after HttpCompressionMiddleware (590) on response decompression
     dmw = dict(settings_to_apply.get("DOWNLOADER_MIDDLEWARES") or {})
-    dmw["platform_telemetry.PlatformTelemetryMiddleware"] = 999
+    dmw["platform_telemetry.PlatformTelemetryMiddleware"] = 585
     settings_to_apply["DOWNLOADER_MIDDLEWARES"] = dmw
 
     ext = dict(settings_to_apply.get("EXTENSIONS") or {})

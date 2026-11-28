@@ -38,6 +38,7 @@ class PlatformTelemetryMiddleware:
             "PLATFORM_REQUESTS_PATH", "/platform/output/requests.jsonl"
         )
         self._start_times: Dict[int, float] = {}
+        self._recorded_keys: set = set()
 
     @classmethod
     def from_crawler(cls, crawler: Any) -> "PlatformTelemetryMiddleware":
@@ -119,6 +120,11 @@ class PlatformTelemetryMiddleware:
         duration_ms: Optional[int] = None,
     ) -> None:
         try:
+            req_key = f"{id(request)}_{getattr(response, 'status', None)}"
+            if req_key in self._recorded_keys:
+                return
+            self._recorded_keys.add(req_key)
+
             raw_url = str(getattr(request, "url", "") or "")
             if not raw_url:
                 return
@@ -219,18 +225,59 @@ class PlatformTelemetryMiddleware:
 
                 if hasattr(response, "body") and response.body:
                     res_size = len(response.body)
+
+                # 1. Prefer Scrapy's decompressed and decoded text if available (TextResponse / HtmlResponse)
+                if hasattr(response, "text") and response.text:
+                    try:
+                        res_preview = str(response.text)[:4096]
+                    except Exception:
+                        pass
+
+                # 2. Otherwise inspect body and decompress if Content-Encoding is present
+                if not res_preview and hasattr(response, "body") and response.body:
+                    body_bytes = bytes(response.body)
+                    ce = (
+                        res_headers.get("Content-Encoding")
+                        or res_headers.get("content-encoding")
+                        or ""
+                    ).lower()
+
+                    if "br" in ce:
+                        try:
+                            import brotli
+                            body_bytes = brotli.decompress(body_bytes)
+                        except Exception:
+                            pass
+                    elif "gzip" in ce:
+                        try:
+                            import gzip
+                            body_bytes = gzip.decompress(body_bytes)
+                        except Exception:
+                            pass
+                    elif "deflate" in ce:
+                        try:
+                            import zlib
+                            body_bytes = zlib.decompress(body_bytes)
+                        except Exception:
+                            pass
+                    elif "zstd" in ce:
+                        try:
+                            import zstandard
+                            body_bytes = zstandard.ZstdDecompressor().decompress(body_bytes)
+                        except Exception:
+                            pass
+
                     ct = (
                         res_headers.get("Content-Type")
                         or res_headers.get("content-type")
                         or ""
                     ).lower()
-                    # Only attempt preview for textual / structured payloads
                     if not ct or any(
                         t in ct
                         for t in ["text", "json", "xml", "html", "javascript", "csv"]
                     ):
                         try:
-                            res_preview = response.body[:4096].decode(
+                            res_preview = body_bytes[:4096].decode(
                                 "utf-8", errors="replace"
                             )
                         except Exception:

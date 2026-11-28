@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import {
   Dialog,
   DialogContent,
@@ -94,19 +94,37 @@ export function RequestDetailsSheet({
     toast.success("Copied to clipboard")
   }
 
-  // Generate cURL command
+  // Generate cURL command with --compressed support for compressed responses
   const generateCurl = () => {
     const parts = [`curl -X ${request.method} '${request.url}'`]
+    let hasAcceptEncoding = false
     if (request.requestHeaders) {
       for (const [k, v] of Object.entries(request.requestHeaders)) {
+        if (k.toLowerCase() === "accept-encoding") {
+          hasAcceptEncoding = true
+        }
         parts.push(`  -H '${k}: ${v}'`)
       }
+    }
+    if (hasAcceptEncoding) {
+      parts.push(`  --compressed`)
     }
     if (request.requestPayload) {
       parts.push(`  --data-raw '${request.requestPayload.replace(/'/g, "\\'")}'`)
     }
     return parts.join(" \\\n")
   }
+
+  // Format response preview if it is valid JSON
+  const formattedResponseBody = useMemo(() => {
+    if (!request.responsePreview) return null
+    try {
+      const parsed = JSON.parse(request.responsePreview)
+      return JSON.stringify(parsed, null, 2)
+    } catch {
+      return request.responsePreview
+    }
+  }, [request.responsePreview])
 
   const queryParams = request.requestParams || {}
   const hasQueryParams = Object.keys(queryParams).length > 0
@@ -390,7 +408,7 @@ export function RequestDetailsSheet({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleCopy(request.responsePreview || "", "body")}
+                      onClick={() => handleCopy(formattedResponseBody || request.responsePreview || "", "body")}
                       className="h-6 text-[11px] gap-1 px-2"
                     >
                       {copiedBody ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
@@ -401,7 +419,7 @@ export function RequestDetailsSheet({
 
                 {request.responsePreview ? (
                   <pre className="p-3 rounded-md bg-muted/60 border border-border font-mono text-xs overflow-x-auto text-foreground whitespace-pre-wrap break-all max-h-96 select-all">
-                    {request.responsePreview}
+                    {formattedResponseBody || request.responsePreview}
                   </pre>
                 ) : (
                   <p className="text-xs text-muted-foreground italic bg-muted/20 p-3 rounded-md border border-dashed border-border">
