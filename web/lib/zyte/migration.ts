@@ -99,6 +99,15 @@ function toDateOrNull(val: any): Date | null {
   return null
 }
 
+function toRepositorySlug(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+  return slug || `zyte-project-${Date.now()}`
+}
+
 export function convertZyteScheduleToCron(job: {
   minutes_shift?: string | number
   hour?: string | number
@@ -224,26 +233,36 @@ export class ZyteMigrationService {
       let newRepoUrl: string | null = null
       let linkedRepoInfo: { id: string; fullName: string; defaultBranch: string; cloneUrl?: string } | null = null
 
-      if (options.createNewRepo && options.newRepoName && options.newRepoName.trim()) {
+      const requestedNewRepoName = options.newRepoName?.trim() || null
+      // Without an explicit name, Zyte is checked first and a repository is only
+      // created when the project has none (batch migrations rely on this).
+      const createRepoIfMissing = Boolean(options.createNewRepo && !requestedNewRepoName)
+      let repoNameForCreation: string | null = null
+
+      const createRepository = async (name: string) => {
+        const created = await createGitHubRepository({
+          name,
+          description: options.newRepoDescription || `Migrated from Zyte project ${projectName || zyteProjectId}`,
+          isPrivate: options.newRepoPrivate ?? true,
+          personalAccessToken: options.githubPat,
+        })
+        targetGithubRepoId = created.id
+        linkedRepoInfo = {
+          id: created.id,
+          fullName: created.fullName,
+          defaultBranch: created.defaultBranch,
+          cloneUrl: created.cloneUrl,
+        }
+        isNewRepoCreated = true
+        newRepoUrl = created.htmlUrl
+        if (!preferredBranch && created.defaultBranch) {
+          projectBranch = created.defaultBranch
+        }
+      }
+
+      const tryCreateRepository = async (name: string) => {
         try {
-          const created = await createGitHubRepository({
-            name: options.newRepoName.trim(),
-            description: options.newRepoDescription || `Migrated from Zyte project ${projectName || zyteProjectId}`,
-            isPrivate: options.newRepoPrivate ?? true,
-            personalAccessToken: options.githubPat,
-          })
-          targetGithubRepoId = created.id
-          linkedRepoInfo = {
-            id: created.id,
-            fullName: created.fullName,
-            defaultBranch: created.defaultBranch,
-            cloneUrl: created.cloneUrl,
-          }
-          isNewRepoCreated = true
-          newRepoUrl = created.htmlUrl
-          if (!preferredBranch && created.defaultBranch) {
-            projectBranch = created.defaultBranch
-          }
+          await createRepository(name)
         } catch (createErr: any) {
           if (requireGithubRepo) {
             throw new Error(`Failed to create new GitHub repository: ${createErr.message}`)
@@ -251,6 +270,10 @@ export class ZyteMigrationService {
             warnings.push(`Failed to create new GitHub repository: ${createErr.message}`)
           }
         }
+      }
+
+      if (options.createNewRepo && requestedNewRepoName) {
+        await tryCreateRepository(requestedNewRepoName)
       }
 
       if (!targetGithubRepoId) {
@@ -273,6 +296,9 @@ export class ZyteMigrationService {
               if (!preferredBranch && detected.branch) {
                 projectBranch = detected.branch
               }
+            } else if (createRepoIfMissing) {
+              // Linked on Zyte but not connected here: create a fresh repository.
+              repoNameForCreation = detected.repo || detected.fullName
             } else {
               // The repository was detected on Zyte, but it is not connected to this platform's GitHub App
               throw new Error(
@@ -288,6 +314,10 @@ export class ZyteMigrationService {
           // Otherwise log detection error
           warnings.push(`Auto-detection of Zyte GitHub repo failed: ${err.message}`)
         }
+      }
+
+      if (!targetGithubRepoId && createRepoIfMissing) {
+        await tryCreateRepository(toRepositorySlug(repoNameForCreation || projectName))
       }
 
       // If user requires GitHub repository or makeIndependent requires deployment readiness:
