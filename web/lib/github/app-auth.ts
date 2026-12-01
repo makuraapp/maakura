@@ -106,6 +106,36 @@ export async function getInstallationAccessToken(
 	return data.token;
 }
 
+/**
+ * Resolve a GitHub access token for a repository, preferring the GitHub App
+ * installation token when an installation id is available and falling back to
+ * a stored Personal Access Token (GITHUB_PAT / GITHUB_TOKEN) otherwise.
+ * This allows repositories created with a PAT (no installation id) to be read.
+ */
+export async function getGitHubAccessToken(
+	installationId?: number | string | null,
+): Promise<string> {
+	const pat = (
+		(await SettingsService.get("GITHUB_PAT")) ||
+		(await SettingsService.get("GITHUB_TOKEN")) ||
+		""
+	).trim()
+
+	if (!installationId) {
+		if (pat) return pat
+		throw new Error(
+			"No GitHub authentication available: missing installation id and Personal Access Token.",
+		)
+	}
+
+	try {
+		return await getInstallationAccessToken(installationId)
+	} catch (err) {
+		if (pat) return pat
+		throw err
+	}
+}
+
 const GITHUB_API_HEADERS = (token: string) => ({
 	Authorization: `Bearer ${token}`,
 	Accept: "application/vnd.github+json",

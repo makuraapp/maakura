@@ -97,6 +97,24 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
 - [Docker](https://www.docker.com/) & Docker Compose
 - [PostgreSQL](https://www.postgresql.org/) 16+
 
+### Local Development (this machine, no Docker)
+
+From the repository root, `npm run dev` starts the whole stack:
+
+```bash
+npm run dev
+```
+
+- `predev` starts a user-space PostgreSQL 18 instance at `127.0.0.1:5432` (data in `~/.local/pg/data`, no sudo/Docker required).
+- Web control plane: [http://localhost:3000](http://localhost:3000)
+- Python worker: runs directly from `worker/.venv` against the same database.
+- Cloudflare tunnel: a quick tunnel URL is printed in the log (set `TUNNEL_TOKEN` to use a named tunnel instead).
+- First login: there are no seeded users — complete the **Super Admin** setup at `/login`.
+- Configuration lives in `web/.env` (gitignored) and `worker/.env`. Keep `ENCRYPTION_KEY` identical in both.
+- `npm run db:init` re-runs schema initialization for both services.
+
+One-time setup on a fresh machine: install web deps (`cd web && npm install`), worker deps (`cd worker && .venv/bin/pip install -r requirements.txt`), and the local Postgres binaries (`apt-get download postgresql-18 postgresql-client-18 libpq5`, then `dpkg-deb -x` each `.deb` into `~/.local/pg`).
+
 ### Quick Start (Docker)
 
 The fastest way to get running:

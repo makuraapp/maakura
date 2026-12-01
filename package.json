@@ -1,7 +1,9 @@
 {
 	"private": true,
 	"scripts": {
-		"dev": "concurrently \"npm --prefix web run dev\" \"cd worker && .venv\\Scripts\\python.exe -m src.main run-worker --concurrency 2\" \"cloudflared tunnel run scrapy-dev\""
+		"predev": "bash scripts/pg.sh start",
+		"dev": "concurrently -n web,worker,tunnel -c cyan,magenta,yellow \"npm --prefix web run dev\" \"cd worker && .venv/bin/python -m src.main run-worker --concurrency 2\" \"bash scripts/dev-tunnel.sh\"",
+		"db:init": "npm --prefix web run db:migrate && cd worker && .venv/bin/python -m src.main init-db"
 	},
 	"devDependencies": {
 		"concurrently": "^9.0.0"

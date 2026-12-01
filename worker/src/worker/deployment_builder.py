@@ -401,6 +401,21 @@ class DeploymentBuilder:
             logger.error("get_github_token_failed", error=str(e))
             return None
 
+    def _get_github_pat(self) -> Optional[str]:
+        """Resolve a Personal Access Token from DB (system_settings) or env."""
+        with self.session_factory() as session:
+            try:
+                row = session.execute(
+                    text("SELECT value FROM system_settings WHERE key = 'GITHUB_PAT'")
+                ).first()
+                if row and row[0]:
+                    return str(row[0]).strip()
+            except Exception as e:
+                logger.warning("query_github_pat_failed", error=str(e))
+
+        pat = os.environ.get("GITHUB_PAT") or os.environ.get("GITHUB_TOKEN")
+        return pat.strip() if pat else None
+
     def _prepare_source_workspace(
         self,
         workspace_dir: str,
@@ -439,6 +454,8 @@ class DeploymentBuilder:
             token = None
             if repo_installation_id:
                 token = self._get_github_installation_token(repo_installation_id)
+            if not token:
+                token = self._get_github_pat()
 
             tarball_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/tarball/{target_ref}"
             headers = {

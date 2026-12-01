@@ -32,10 +32,11 @@ export default async function GitHubIntegrationPage() {
 
   const canManage = hasPermission(permissions, Permissions.INTEGRATION_MANAGE)
   const apps = await SettingsService.getGitHubAppSummaries()
+  const hasPat = Boolean(await SettingsService.get("GITHUB_PAT"))
 
   return (
     <div className="space-y-6 w-full">
-      <GitHubIntegrationView initialApps={apps} canManage={canManage} />
+      <GitHubIntegrationView initialApps={apps} initialHasPat={hasPat} canManage={canManage} />
     </div>
   )
 }

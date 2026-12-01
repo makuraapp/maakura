@@ -1,4 +1,4 @@
-import { getInstallationAccessToken } from "./app-auth"
+import { getGitHubAccessToken } from "./app-auth"
 import { db } from "../prisma"
 
 export interface DiscoveredCrawler {
@@ -216,7 +216,7 @@ export async function inspectAndDiscoverCrawlers(
 
   const repo = repos[0]
   const targetBranch = branch || repo.default_branch || "main"
-  const token = await getInstallationAccessToken(repo.installation_id)
+  const token = await getGitHubAccessToken(repo.installation_id)
 
   // Get existing assigned crawlers across all projects for this repository
   const assigned = await db.sql<{

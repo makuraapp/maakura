@@ -5,7 +5,7 @@ import { db } from "@/lib/prisma"
 import { requireActionPermission } from "@/lib/action-auth"
 import { Permissions } from "@/lib/rbac"
 import { BuildService } from "@/lib/services/build-service"
-import { getInstallationAccessToken } from "@/lib/github/app-auth"
+import { getGitHubAccessToken } from "@/lib/github/app-auth"
 import type { DiscoveredCrawler } from "@/lib/github/crawler-discovery"
 
 export interface RepositoryCommit {
@@ -46,7 +46,7 @@ export async function listCrawlerCommitsAction(
     }
 
     const info = rows[0]
-    const token = await getInstallationAccessToken(info.repo_installation_id)
+    const token = await getGitHubAccessToken(info.repo_installation_id)
 
     const res = await fetch(
       `https://api.github.com/repos/${info.repo_owner}/${info.repo_name}/commits?sha=${encodeURIComponent(info.branch)}&per_page=15`,

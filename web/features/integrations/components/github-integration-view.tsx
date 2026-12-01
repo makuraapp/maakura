@@ -9,8 +9,6 @@ import {
   RefreshCw,
   Loader2,
   ExternalLink,
-  ChevronDown,
-  ChevronUp,
   BookOpen,
   Plus,
   Edit2,
@@ -35,33 +33,33 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
-import { CopyButton } from "@/components/shared/copy-button"
 import { PageHeader } from "@/components/layout/page-header"
 import {
   saveGitHubAppAction,
   deleteGitHubAppAction,
   testGitHubAppConnectionAction,
+  saveGitHubPersonalAccessTokenAction,
+  deleteGitHubPersonalAccessTokenAction,
 } from "@/features/settings/actions/settings-actions"
 import type { GitHubAppSummary } from "@/lib/settings"
 
 interface GitHubIntegrationViewProps {
   initialApps?: GitHubAppSummary[]
+  initialHasPat?: boolean
   canManage?: boolean
 }
 
 export function GitHubIntegrationView({
   initialApps = [],
+  initialHasPat = false,
   canManage = true,
 }: GitHubIntegrationViewProps) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [apps, setApps] = useState<GitHubAppSummary[]>(initialApps)
-
-  // Guide Accordion State
-  const [guideOpen, setGuideOpen] = useState(initialApps.length === 0)
-
-  // Modal State for Add / Edit App
+  const [hasPat, setHasPat] = useState<boolean>(initialHasPat)
+  const [pat, setPat] = useState<string>("")  // Modal State for Add / Edit App
   const [modalOpen, setModalOpen] = useState(false)
   const [editingAppId, setEditingAppId] = useState<string | null>(null)
   const [appName, setAppName] = useState("")
@@ -78,9 +76,6 @@ export function GitHubIntegrationView({
   // Syncing state
   const [syncingAppId, setSyncingAppId] = useState<string | null>(null)
 
-  const originUrl = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"
-  const webhookUrl = `${originUrl}/api/integrations/github/webhook`
-
   // Open modal for new app
   const handleOpenAddModal = () => {
     setEditingAppId(null)
@@ -89,6 +84,7 @@ export function GitHubIntegrationView({
     setAppSlug("")
     setPrivateKey("")
     setWebhookSecret("")
+    setPat("")
     setModalOpen(true)
   }
 
@@ -100,6 +96,7 @@ export function GitHubIntegrationView({
     setAppSlug(app.appSlug || "")
     setPrivateKey("") // leave blank to keep unchanged
     setWebhookSecret("")
+    setPat("")
     setModalOpen(true)
   }
 
@@ -142,6 +139,15 @@ export function GitHubIntegrationView({
       })
 
       if (res.success) {
+        if (pat.trim()) {
+          const patRes = await saveGitHubPersonalAccessTokenAction(pat.trim())
+          if (patRes.success) {
+            setHasPat(true)
+            setPat("")
+          } else {
+            toast.error(patRes.error || "Failed to save Personal Access Token")
+          }
+        }
         toast.success(editingAppId ? "GitHub App updated!" : "GitHub App added and synced!")
         if (res.apps) setApps(res.apps)
         setModalOpen(false)
@@ -215,140 +221,28 @@ export function GitHubIntegrationView({
         }
       />
 
-      {/* Step-by-Step GitHub App Guide Banner */}
+      {/* Setup documentation */}
       <Card className="border-primary/30 bg-primary/5 w-full rounded-sm">
-        <CardHeader
-          className="cursor-pointer select-none py-3.5"
-          onClick={() => setGuideOpen(!guideOpen)}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <BookOpen className="size-5 text-primary shrink-0" />
-                <CardTitle className="text-base">GitHub App Setup Guide</CardTitle>
-              </div>
-              <CardDescription className="text-xs">
-                Step-by-step instructions on creating and connecting your GitHub App for automated crawling deployments.
-              </CardDescription>
+        <CardContent className="flex flex-col items-start justify-between gap-3 py-3.5 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <BookOpen className="size-5 text-primary shrink-0" />
+              <span className="text-base font-semibold text-foreground">GitHub App Setup Guide</span>
             </div>
-            <Button variant="ghost" size="icon-sm" type="button" className="cursor-pointer">
-              {guideOpen ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-            </Button>
+            <p className="text-xs text-muted-foreground">
+              Follow the documentation to create and connect your GitHub App.
+            </p>
           </div>
-        </CardHeader>
-
-        {guideOpen && (
-          <CardContent className="space-y-5 text-sm pt-0 border-t border-primary/20">
-            {/* Step 1 */}
-            <div className="space-y-2 pt-4">
-              <div className="flex items-start gap-2.5 font-bold text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-mono shrink-0 mt-0.5">
-                  1
-                </span>
-                <span>Create a New GitHub App on GitHub.com</span>
-              </div>
-              <p className="text-xs text-muted-foreground ml-7">
-                Navigate to your personal or organization Developer Settings:
-              </p>
-              <div className="ml-7 flex items-center gap-3">
-                <a
-                  href="https://github.com/settings/apps/new"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors"
-                >
-                  <span>Open GitHub App Creator</span>
-                  <ExternalLink className="size-3" />
-                </a>
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div className="space-y-2.5">
-              <div className="flex items-start gap-2.5 font-bold text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-mono shrink-0 mt-0.5">
-                  2
-                </span>
-                <span>Fill in Basic App Information & Webhook</span>
-              </div>
-              <div className="ml-7 space-y-2 text-xs">
-                <div className="flex items-center justify-between p-2.5 rounded-sm bg-card border border-border">
-                  <div>
-                    <strong className="text-foreground">GitHub App name:</strong>{" "}
-                    <span className="text-muted-foreground font-mono">maakura-crawler</span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-sm bg-card border border-border">
-                  <div className="truncate mr-2">
-                    <strong className="text-foreground">Homepage URL:</strong>{" "}
-                    <span className="text-muted-foreground font-mono">{originUrl}</span>
-                  </div>
-                  <CopyButton value={originUrl} label="Homepage URL copied" />
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-sm bg-card border border-border">
-                  <div className="truncate mr-2">
-                    <strong className="text-foreground">Webhook URL:</strong>{" "}
-                    <span className="text-muted-foreground font-mono">{webhookUrl}</span>
-                  </div>
-                  <CopyButton value={webhookUrl} label="Webhook URL copied" />
-                </div>
-                <div className="flex items-center justify-between p-2.5 rounded-sm bg-card border border-border">
-                  <div>
-                    <strong className="text-foreground">Webhook secret:</strong>{" "}
-                    <span className="text-muted-foreground">Enter a secure random string (save the same secret in the app)</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div className="space-y-2.5">
-              <div className="flex items-start gap-2.5 font-bold text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-mono shrink-0 mt-0.5">
-                  3
-                </span>
-                <span>Set Repository Permissions & Events</span>
-              </div>
-              <div className="ml-7 space-y-2 text-xs">
-                <p className="text-muted-foreground">Under <strong>Repository permissions</strong>, enable:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="p-2 rounded-sm bg-card border border-border">
-                    <strong className="text-foreground">Contents:</strong> <Badge variant="outline" className="ml-1 text-xs rounded-sm">Read-only</Badge>
-                  </div>
-                  <div className="p-2 rounded-sm bg-card border border-border">
-                    <strong className="text-foreground">Metadata:</strong> <Badge variant="outline" className="ml-1 text-xs rounded-sm">Read-only (Default)</Badge>
-                  </div>
-                </div>
-                <p className="text-muted-foreground pt-1">Under <strong>Subscribe to events</strong>, check:</p>
-                <div className="flex flex-wrap gap-2">
-                  <Badge variant="secondary" className="text-xs font-mono rounded-sm">☑ Push</Badge>
-                  <Badge variant="secondary" className="text-xs font-mono rounded-sm">☑ Repository</Badge>
-                </div>
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="space-y-2">
-              <div className="flex items-start gap-2.5 font-bold text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground font-mono shrink-0 mt-0.5">
-                  4
-                </span>
-                <span>Generate Private Key & Install App</span>
-              </div>
-              <div className="ml-7 space-y-2 text-xs text-muted-foreground">
-                <p>
-                  1. Scroll down to <strong>Private keys</strong> and click <strong>&quot;Generate a private key&quot;</strong>. This downloads a <code className="font-mono text-foreground">.pem</code> file.
-                </p>
-                <p>
-                  2. Use the <strong>&quot;Upload .pem file&quot;</strong> button in the Add App dialog to upload the key directly.
-                </p>
-                <p>
-                  3. In the left sidebar of your GitHub App settings, click <strong>&quot;Install App&quot;</strong> and choose your crawler repository or organization.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        )}
+          <a
+            href="https://maakura.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
+          >
+            View docs
+            <ExternalLink className="size-3" />
+          </a>
+        </CardContent>
       </Card>
 
       {/* No Apps Configured: Info State (NO duplicate button in middle) */}
@@ -591,6 +485,21 @@ export function GitHubIntegrationView({
                   placeholder={editingAppId ? "•••••••• (Unchanged)" : "Enter webhook secret"}
                   className="text-xs h-9"
                 />
+              </div>
+
+              {/* Personal Access Token (optional) */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-foreground block">
+                  Personal Access Token (Optional)
+                </label>
+                <PasswordInput
+                  value={pat}
+                  onChange={(e) => setPat(e.target.value)}
+                  placeholder={hasPat ? "•••••••• (Configured - enter new to replace)" : "ghp_... (repo scope)"}
+                  className="text-xs h-9"
+                  autoComplete="off"
+                />
+
               </div>
             </div>
 

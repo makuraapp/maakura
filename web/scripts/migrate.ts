@@ -1,3 +1,4 @@
+import "dotenv/config"
 import { db } from "../lib/prisma"
 import { ensureDatabaseSchema } from "../lib/schema-init"
 

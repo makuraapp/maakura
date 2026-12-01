@@ -1,6 +1,6 @@
 import { db } from "../prisma"
 import { SettingsService } from "../settings"
-import { getInstallationAccessToken } from "../github/app-auth"
+import { getGitHubAccessToken } from "../github/app-auth"
 import type { Deployment } from "@/features/deployments/types"
 
 export interface BuildCrawlerJobOptions {
@@ -68,7 +68,7 @@ export class BuildService {
     // commit on the branch so the version carries its SHA and message.
     if (!commit) {
       try {
-        const token = await getInstallationAccessToken(info.repo_installation_id)
+        const token = await getGitHubAccessToken(info.repo_installation_id)
         const headRes = await fetch(
           `https://api.github.com/repos/${info.repo_owner}/${info.repo_name}/commits/${encodeURIComponent(branch)}`,
           {

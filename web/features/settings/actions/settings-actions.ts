@@ -207,6 +207,48 @@ export async function getNotificationSettingsAction() {
   }
 }
 
+export async function saveGitHubPersonalAccessTokenAction(pat: string) {
+  try {
+    const { error } = await requireActionPermission(Permissions.SETTINGS_MANAGE)
+    if (error) return { success: false, error }
+
+    if (!pat?.trim()) {
+      return { success: false, error: "Personal Access Token is required" }
+    }
+
+    await SettingsService.set("GITHUB_PAT", pat.trim(), true)
+
+    try {
+      revalidatePath("/integrations/github")
+      revalidatePath("/settings")
+      revalidatePath("/projects")
+    } catch { }
+
+    return { success: true, message: "GitHub Personal Access Token saved." }
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to save GitHub Personal Access Token" }
+  }
+}
+
+export async function deleteGitHubPersonalAccessTokenAction() {
+  try {
+    const { error } = await requireActionPermission(Permissions.SETTINGS_MANAGE)
+    if (error) return { success: false, error }
+
+    await SettingsService.delete("GITHUB_PAT")
+
+    try {
+      revalidatePath("/integrations/github")
+      revalidatePath("/settings")
+      revalidatePath("/projects")
+    } catch { }
+
+    return { success: true, message: "GitHub Personal Access Token removed." }
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to remove GitHub Personal Access Token" }
+  }
+}
+
 export async function getPlatformTelegramChatIdsAction() {
   try {
     const { error } = await requireActionPermission(Permissions.SETTINGS_VIEW)
