@@ -148,12 +148,22 @@ class CronScheduler:
                     # 3. Create normal CrawlRun with trigger_type='SCHEDULE'
                     project = repo.get_project(schedule.project_id)
                     storage_id = project.default_storage_id if project else None
+                    effective_proxy_profile_id = getattr(
+                        schedule, "proxy_profile_id", None
+                    ) or repo.get_crawler_default_proxy_profile_id(
+                        schedule.project_id, schedule.spider_name
+                    )
+                    proxy_config = repo.resolve_proxy_config_for_profile(
+                        effective_proxy_profile_id
+                    )
 
                     run = repo.create_run(
                         project_id=schedule.project_id,
                         deployment_id=deployment.id,
                         spider_name=schedule.spider_name,
                         spider_args=schedule.spider_args or {},
+                        proxy_config=proxy_config,
+                        proxy_profile_id=effective_proxy_profile_id,
                         max_retries=schedule.max_retries,
                         timeout_seconds=schedule.timeout_seconds,
                         schedule_id=schedule.id,

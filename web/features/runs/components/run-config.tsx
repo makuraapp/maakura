@@ -82,18 +82,49 @@ export function RunConfig({ run }: RunConfigProps) {
             <Shield className="size-4 text-primary" />
             <span>Network & Proxy</span>
           </div>
-          <div className="p-2.5 rounded bg-muted/40 border border-border font-mono text-xs space-y-1">
+          <div className="p-2.5 rounded bg-muted/40 border border-border font-mono text-xs space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Proxy Enabled:</span>
               <span className={run.proxyConfig?.enabled ? "text-emerald-500 font-semibold" : "text-muted-foreground"}>
                 {run.proxyConfig?.enabled ? "Yes" : "No"}
               </span>
             </div>
-            {run.proxyConfig?.url && (
+            {run.proxyConfig?.profileName && (
               <div className="flex items-center justify-between pt-1 border-t border-border/60">
-                <span className="text-muted-foreground">URL:</span>
-                <span className="text-foreground">{maskProxyUrl(run.proxyConfig.url)}</span>
+                <span className="text-muted-foreground">Profile:</span>
+                <span className="text-foreground font-semibold">{run.proxyConfig.profileName}</span>
               </div>
+            )}
+            {run.proxyConfig?.proxies && run.proxyConfig.proxies.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between pt-1 border-t border-border/60">
+                  <span className="text-muted-foreground">Pool Size:</span>
+                  <span className="text-foreground">
+                    {run.proxyConfig.proxies.length}{" "}
+                    {run.proxyConfig.proxies.length === 1 ? "proxy" : "proxies"}
+                    {run.proxyConfig.rotationStrategy ? ` (${run.proxyConfig.rotationStrategy})` : ""}
+                  </span>
+                </div>
+                <div className="pt-1 border-t border-border/60 space-y-0.5">
+                  {run.proxyConfig.proxies.slice(0, 4).map((p, idx) => (
+                    <div key={idx} className="truncate text-[11px] text-foreground/90">
+                      {maskProxyUrl(p)}
+                    </div>
+                  ))}
+                  {run.proxyConfig.proxies.length > 4 && (
+                    <div className="text-[10px] text-muted-foreground">
+                      +{run.proxyConfig.proxies.length - 4} more
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              run.proxyConfig?.url && (
+                <div className="flex items-center justify-between pt-1 border-t border-border/60">
+                  <span className="text-muted-foreground">URL:</span>
+                  <span className="text-foreground">{maskProxyUrl(run.proxyConfig.url)}</span>
+                </div>
+              )
             )}
           </div>
         </div>

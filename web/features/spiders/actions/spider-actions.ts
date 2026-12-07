@@ -64,6 +64,12 @@ export async function updateSpiderAction(spiderId: string, projectId: string, in
 
     const spiderArgsJson = input.spiderArgs !== undefined ? JSON.stringify(input.spiderArgs) : null
     const telemetryConfigJson = input.telemetryConfig !== undefined ? JSON.stringify(input.telemetryConfig) : null
+    const updateProxyProfile = input.defaultProxyProfileId !== undefined
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const safeProxyProfileId =
+      input.defaultProxyProfileId && uuidRegex.test(input.defaultProxyProfileId)
+        ? input.defaultProxyProfileId
+        : null
 
     await db.sql`
       UPDATE crawlers
@@ -75,6 +81,7 @@ export async function updateSpiderAction(spiderId: string, projectId: string, in
         default_export_format = COALESCE(${input.defaultExportFormat || null}, default_export_format),
         spider_args = CASE WHEN ${spiderArgsJson}::jsonb IS NOT NULL THEN ${spiderArgsJson}::jsonb ELSE spider_args END,
         telemetry_config = CASE WHEN ${telemetryConfigJson}::jsonb IS NOT NULL THEN ${telemetryConfigJson}::jsonb ELSE telemetry_config END,
+        default_proxy_profile_id = CASE WHEN ${updateProxyProfile} THEN ${safeProxyProfileId}::uuid ELSE default_proxy_profile_id END,
         updated_at = NOW()
       WHERE id = ${spiderId}::uuid AND project_id = ${projectId}::uuid
     `

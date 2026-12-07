@@ -180,6 +180,9 @@ class CrawlSchedule(Base):
     timeout_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     misfire_policy: Mapped[str] = mapped_column(String(32), default="RUN_ONCE", nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    proxy_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("proxy_profiles.id", ondelete="SET NULL"), nullable=True
+    )
     last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -266,6 +269,9 @@ class Crawler(Base):
     telemetry_config: Mapped[Dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), default=dict, nullable=False
     )
+    default_proxy_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("proxy_profiles.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )
@@ -276,6 +282,32 @@ class Crawler(Base):
     project: Mapped[Project] = relationship("Project", back_populates="crawlers")
     deployments: Mapped[List[Deployment]] = relationship(
         "Deployment", back_populates="crawler"
+    )
+
+
+class ProxyProfile(Base):
+    __tablename__ = "proxy_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    proxies: Mapped[List[Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), default=list, nullable=False
+    )
+    rotation_strategy: Mapped[str] = mapped_column(String(32), default="round_robin", nullable=False)
+    bypass_domains: Mapped[List[str]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), default=list, nullable=False
+    )
+    rotate_on_status: Mapped[List[int]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), default=lambda: [403, 429, 503], nullable=False
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
 
 
@@ -416,6 +448,9 @@ class CrawlRun(Base):
     # JSON configurations (Postgres JSONB compatible or SQLite JSON compatible)
     resource_limits: Mapped[Dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), default=dict, nullable=False
+    )
+    proxy_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("proxy_profiles.id", ondelete="SET NULL"), nullable=True
     )
     proxy_config: Mapped[Optional[Dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=True

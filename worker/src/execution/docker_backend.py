@@ -126,6 +126,22 @@ class DockerExecutionBackend:
         except Exception as tel_err:
             logger.debug(f"Could not copy telemetry script to {run_dir}: {tel_err}")
 
+        # Prepare platform_proxy module + config in run_dir when proxy is enabled
+        proxy_enabled = bool(
+            isinstance(run.proxy_config, dict) and run.proxy_config.get("enabled", False)
+        )
+        if proxy_enabled:
+            try:
+                import json as _json
+
+                proxy_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "proxy.py"
+                if proxy_src.exists():
+                    shutil.copy2(proxy_src, run_dir / "platform_proxy.py")
+                with open(run_dir / "platform_proxy_config.json", "w", encoding="utf-8") as pfh:
+                    _json.dump(run.proxy_config, pfh)
+            except Exception as proxy_err:
+                logger.warning(f"Could not prepare proxy middleware for run {run_id}: {proxy_err}")
+
         # Collect extra PYTHONPATH entries based on settings_module, project_name, crawler path
         extra_paths: List[str] = ["/app/spiders", "/platform/output"]
         if settings_module:
@@ -187,6 +203,7 @@ class DockerExecutionBackend:
             spider_name=run.spider_name,
             output_items_path="/platform/output/items.jsonl",
             spider_args=run.spider_args,
+            proxy_enabled=proxy_enabled,
         )
         environment = build_environment_variables(
             proxy_config=run.proxy_config,

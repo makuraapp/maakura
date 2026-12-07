@@ -16,6 +16,8 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
         c.default_export_format,
         c.spider_args,
         c.telemetry_config,
+        c.default_proxy_profile_id,
+        pp.name as default_proxy_profile_name,
         c.created_at,
         c.updated_at,
         c.created_by as created_by_id,
@@ -50,6 +52,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       FROM crawlers c
       JOIN projects p ON p.id = c.project_id
       LEFT JOIN users u ON u.id = c.created_by
+      LEFT JOIN proxy_profiles pp ON pp.id = c.default_proxy_profile_id
       LEFT JOIN crawl_runs r ON r.project_id = c.project_id AND r.spider_name = c.spider_name
       LEFT JOIN LATERAL (
         SELECT id, image, image_digest, git_commit, git_branch, status, created_at
@@ -74,7 +77,7 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       ) lr ON true
       WHERE c.project_id = ${projectId}::uuid
       GROUP BY
-        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.telemetry_config, c.created_at, c.updated_at, c.created_by, u.name,
+        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.telemetry_config, c.default_proxy_profile_id, pp.name, c.created_at, c.updated_at, c.created_by, u.name,
         p.provider,
         d.id, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.created_at,
         s.id, s.name, s.cron, s.timezone, s.enabled, s.next_run_at, s.last_run_at,
@@ -92,6 +95,8 @@ export async function getSpidersByProject(projectId: string): Promise<Spider[]> 
       defaultExportFormat: r.default_export_format || "json",
       spiderArgs: r.spider_args || {},
       telemetryConfig: r.telemetry_config || {},
+      defaultProxyProfileId: r.default_proxy_profile_id || null,
+      defaultProxyProfileName: r.default_proxy_profile_name || null,
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
       createdById: r.created_by_id,
@@ -187,6 +192,8 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
         c.default_export_format,
         c.spider_args,
         c.telemetry_config,
+        c.default_proxy_profile_id,
+        pp.name as default_proxy_profile_name,
         c.created_at,
         c.updated_at,
         c.created_by as created_by_id,
@@ -219,6 +226,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       FROM crawlers c
       JOIN projects p ON p.id = c.project_id
       LEFT JOIN users u ON u.id = c.created_by
+      LEFT JOIN proxy_profiles pp ON pp.id = c.default_proxy_profile_id
       LEFT JOIN crawl_runs r ON r.project_id = c.project_id AND r.spider_name = c.spider_name
       LEFT JOIN LATERAL (
         SELECT id, image, image_digest, git_commit, git_branch, status, created_at
@@ -244,7 +252,7 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       WHERE c.id = ${spiderId}::uuid
         AND (${projectId || null}::uuid IS NULL OR c.project_id = ${projectId || null}::uuid)
       GROUP BY
-        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.telemetry_config, c.created_at, c.updated_at, c.created_by, u.name,
+        c.id, c.project_id, c.name, c.spider_name, c.path, c.enabled, c.default_export_format, c.spider_args, c.telemetry_config, c.default_proxy_profile_id, pp.name, c.created_at, c.updated_at, c.created_by, u.name,
         p.provider,
         d.id, d.image, d.image_digest, d.git_commit, d.git_branch, d.status, d.created_at,
         s.id, s.name, s.cron, s.timezone, s.spider_args, s.max_retries, s.timeout_seconds, s.enabled, s.next_run_at, s.last_run_at,
@@ -265,6 +273,8 @@ export async function getSpiderById(spiderId: string, projectId?: string): Promi
       defaultExportFormat: r.default_export_format || "json",
       spiderArgs: r.spider_args || {},
       telemetryConfig: r.telemetry_config || {},
+      defaultProxyProfileId: r.default_proxy_profile_id || null,
+      defaultProxyProfileName: r.default_proxy_profile_name || null,
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
       createdById: r.created_by_id,

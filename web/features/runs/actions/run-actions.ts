@@ -9,6 +9,7 @@ import type { CreateRunInput } from "../types"
 import { ZyteScrapyCloudClient } from "@/lib/zyte/client"
 import { getRunById } from "../queries/get-runs"
 import { notifyRunEvent } from "@/lib/notifications/dispatcher"
+import { resolveProxyConfigForRun } from "@/features/proxies/queries/get-proxies"
 
 export async function createRunAction(input: CreateRunInput) {
   try {
@@ -25,7 +26,11 @@ export async function createRunAction(input: CreateRunInput) {
       cpuLimit: input.cpuLimit,
       memoryLimit: input.memoryLimit,
       timeoutSeconds: input.timeoutSeconds,
+      proxyProfileId: input.proxyProfileId || undefined,
       proxyUrl: input.proxyUrl || undefined,
+      proxyUrls: input.proxyUrls && input.proxyUrls.length > 0 ? input.proxyUrls : undefined,
+      proxyRotationStrategy: input.proxyRotationStrategy || undefined,
+      skipDefaultProxy: input.skipDefaultProxy || undefined,
     })
 
     // 1. Fetch project info to check provider (Docker vs Zyte Cloud)
@@ -51,10 +56,6 @@ export async function createRunAction(input: CreateRunInput) {
     if (validated.cpuLimit) resourceLimits.cpu = validated.cpuLimit
     if (validated.memoryLimit) resourceLimits.memory = validated.memoryLimit
 
-    const proxyConfig = validated.proxyUrl
-      ? { enabled: true, url: validated.proxyUrl }
-      : null
-
     let targetStorageId = validated.storageId || project.default_storage_id || null
     let outputFormat = validated.outputFormat || "JSONL"
 
@@ -72,23 +73,60 @@ export async function createRunAction(input: CreateRunInput) {
     const safeScheduleId = (validated.scheduleId && uuidRegex.test(validated.scheduleId)) ? validated.scheduleId : null
     const safeStorageId = (targetStorageId && uuidRegex.test(targetStorageId)) ? targetStorageId : null
 
-    // 1b. Load default spider arguments configured on the spider
+    // 1b. Load default spider arguments, telemetry, and default proxy profile configured on the spider
     let defaultSpiderArgs: Record<string, any> = {}
     let spiderTelemetryConfig: Record<string, any> = {}
+    let spiderDefaultProxyProfileId: string | null = null
     try {
-      const crawlerRows = (await db.sql<{ spider_args?: Record<string, any>; telemetry_config?: Record<string, any> }>`
-        SELECT spider_args, telemetry_config
+      const crawlerRows = (await db.sql<{
+        spider_args?: Record<string, any>
+        telemetry_config?: Record<string, any>
+        default_proxy_profile_id?: string | null
+      }>`
+        SELECT spider_args, telemetry_config, default_proxy_profile_id
         FROM crawlers
         WHERE project_id = ${validated.projectId}::uuid
           AND spider_name = ${validated.spiderName}
         LIMIT 1
       `) as any[]
-      if (crawlerRows.length > 0 && crawlerRows[0].spider_args) {
-        defaultSpiderArgs = crawlerRows[0].spider_args
+      if (crawlerRows.length > 0) {
+        if (crawlerRows[0].spider_args) defaultSpiderArgs = crawlerRows[0].spider_args
         if (crawlerRows[0].telemetry_config) spiderTelemetryConfig = crawlerRows[0].telemetry_config
+        if (crawlerRows[0].default_proxy_profile_id) {
+          spiderDefaultProxyProfileId = crawlerRows[0].default_proxy_profile_id
+        }
       }
     } catch {
       // Ignore if table/col issue
+    }
+
+    // Resolve proxy config: explicit run selection > spider's default proxy profile (unless skipped)
+    const hasExplicitProxy = Boolean(
+      validated.proxyProfileId ||
+        validated.proxyUrl ||
+        (validated.proxyUrls && validated.proxyUrls.length > 0)
+    )
+    let resolvedProxyProfileId: string | null = null
+    let proxyConfig: any = null
+    if (hasExplicitProxy) {
+      const resolved = await resolveProxyConfigForRun({
+        proxyProfileId: validated.proxyProfileId,
+        proxyUrl: validated.proxyUrl,
+        proxyUrls: validated.proxyUrls,
+        rotationStrategy: validated.proxyRotationStrategy,
+      })
+      resolvedProxyProfileId = resolved.proxyProfileId
+      proxyConfig = resolved.proxyConfig
+    } else if (!validated.skipDefaultProxy && spiderDefaultProxyProfileId) {
+      try {
+        const resolved = await resolveProxyConfigForRun({
+          proxyProfileId: spiderDefaultProxyProfileId,
+        })
+        resolvedProxyProfileId = resolved.proxyProfileId
+        proxyConfig = resolved.proxyConfig
+      } catch {
+        // Spider's default profile may have been disabled or deleted; fall back to direct
+      }
     }
     const finalSpiderArgs = {
       ...defaultSpiderArgs,
@@ -170,6 +208,7 @@ export async function createRunAction(input: CreateRunInput) {
           retry_count,
           max_retries,
           resource_limits,
+          proxy_profile_id,
           proxy_config,
           spider_args,
           timeout_seconds,
@@ -194,6 +233,7 @@ export async function createRunAction(input: CreateRunInput) {
           0,
           3,
           ${JSON.stringify(resourceLimits)}::jsonb,
+          ${resolvedProxyProfileId}::uuid,
           ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
           ${JSON.stringify(finalSpiderArgs)}::jsonb,
           ${validated.timeoutSeconds ?? null},
@@ -276,6 +316,7 @@ export async function createRunAction(input: CreateRunInput) {
         retry_count,
         max_retries,
         resource_limits,
+        proxy_profile_id,
         proxy_config,
         spider_args,
         timeout_seconds,
@@ -297,6 +338,7 @@ export async function createRunAction(input: CreateRunInput) {
         0,
         3,
         ${JSON.stringify(resourceLimits)}::jsonb,
+        ${resolvedProxyProfileId}::uuid,
         ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
         ${JSON.stringify(finalSpiderArgs)}::jsonb,
         ${validated.timeoutSeconds ?? null},
@@ -411,6 +453,7 @@ export async function rerunAction(runId: string) {
           provider,
           spider_name,
           resource_limits,
+          proxy_profile_id,
           proxy_config,
           spider_args,
           timeout_seconds,

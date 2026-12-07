@@ -1,0 +1,315 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import {
+  Shield,
+  Plus,
+  Pencil,
+  Trash2,
+  Bug,
+  Globe,
+  Shuffle,
+  RefreshCw,
+  Pin,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
+import { cn, maskProxyUrl } from "@/lib/utils"
+import { cardPanel } from "@/lib/ui-classes"
+import { toast } from "sonner"
+import {
+  deleteProxyProfileAction,
+  toggleProxyProfileAction,
+} from "../actions/proxy-actions"
+import { ProxyProfileDialog } from "./proxy-profile-dialog"
+import type { ProxyProfile, ProxyRotationStrategy } from "../types"
+
+interface ProxyProfilesViewProps {
+  initialProfiles: ProxyProfile[]
+  canManage: boolean
+}
+
+const STRATEGY_META: Record<
+  ProxyRotationStrategy,
+  { label: string; icon: typeof RefreshCw }
+> = {
+  round_robin: { label: "Round Robin", icon: RefreshCw },
+  random: { label: "Random", icon: Shuffle },
+  sticky: { label: "Sticky", icon: Pin },
+}
+
+export function ProxyProfilesView({
+  initialProfiles,
+  canManage,
+}: ProxyProfilesViewProps) {
+  const router = useRouter()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingProfile, setEditingProfile] = useState<ProxyProfile | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  const totalProxies = initialProfiles.reduce(
+    (sum, p) => sum + (p.activeProxies ?? p.proxies.filter((e) => e.enabled !== false).length),
+    0
+  )
+  const totalAssignedSpiders = initialProfiles.reduce(
+    (sum, p) => sum + (p.assignedSpidersCount || 0),
+    0
+  )
+
+  const handleCreate = () => {
+    setEditingProfile(null)
+    setDialogOpen(true)
+  }
+
+  const handleEdit = (profile: ProxyProfile) => {
+    setEditingProfile(profile)
+    setDialogOpen(true)
+  }
+
+  const handleToggle = async (profile: ProxyProfile, enabled: boolean) => {
+    setBusyId(profile.id)
+    const res = await toggleProxyProfileAction(profile.id, enabled)
+    setBusyId(null)
+    if (res.success) {
+      toast.success(enabled ? `Enabled "${profile.name}"` : `Disabled "${profile.name}"`)
+      router.refresh()
+    } else {
+      toast.error(res.error || "Failed to update profile")
+    }
+  }
+
+  const handleDelete = async (profile: ProxyProfile) => {
+    if (!confirm(`Delete proxy profile "${profile.name}"? Any schedules using it will fall back to no proxy.`)) {
+      return
+    }
+    setBusyId(profile.id)
+    const res = await deleteProxyProfileAction(profile.id)
+    setBusyId(null)
+    if (res.success) {
+      toast.success(`Deleted "${profile.name}"`)
+      router.refresh()
+    } else {
+      toast.error(res.error || "Failed to delete profile")
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className={cn(cardPanel, "p-4 flex items-center justify-between")}>
+          <div>
+            <p className="text-xs text-muted-foreground">Proxy Profiles</p>
+            <p className="text-2xl font-bold mt-0.5">{initialProfiles.length}</p>
+          </div>
+          <div className="size-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <Shield className="size-4" />
+          </div>
+        </div>
+
+        <div className={cn(cardPanel, "p-4 flex items-center justify-between")}>
+          <div>
+            <p className="text-xs text-muted-foreground">Active Pool Endpoints</p>
+            <p className="text-2xl font-bold mt-0.5">{totalProxies}</p>
+          </div>
+          <div className="size-9 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <Globe className="size-4" />
+          </div>
+        </div>
+
+        <div className={cn(cardPanel, "p-4 flex items-center justify-between")}>
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground">Spiders Using Defaults</p>
+            <p className="text-2xl font-bold mt-0.5">{totalAssignedSpiders}</p>
+          </div>
+          <div className="size-9 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+            <Bug className="size-4" />
+          </div>
+        </div>
+      </div>
+
+      {/* Action Bar */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-semibold">Saved Profiles</h2>
+          <p className="text-xs text-muted-foreground">
+            Assign a default proxy profile per spider in Spider Settings, or pick one per run and schedule.
+          </p>
+        </div>
+        {canManage && (
+          <Button size="sm" onClick={handleCreate} className="gap-1.5 cursor-pointer">
+            <Plus className="size-3.5" />
+            <span>New Proxy Profile</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Profiles List */}
+      {initialProfiles.length === 0 ? (
+        <div className={cn(cardPanel, "p-10 text-center space-y-3")}>
+          <div className="mx-auto size-11 rounded-full bg-muted flex items-center justify-center">
+            <Shield className="size-5 text-muted-foreground" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">No proxy profiles yet</p>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+              Create a proxy profile with one or more proxy URLs. You can attach profiles to spider runs and schedules without changing your Scrapy code.
+            </p>
+          </div>
+          {canManage && (
+            <Button size="sm" onClick={handleCreate} className="gap-1.5 cursor-pointer">
+              <Plus className="size-3.5" />
+              <span>Create First Profile</span>
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {initialProfiles.map((profile) => {
+            const strat = STRATEGY_META[profile.rotationStrategy] || STRATEGY_META.round_robin
+            const StratIcon = strat.icon
+            const activeCount = profile.activeProxies ?? profile.proxies.length
+            const previewProxies = profile.proxies.slice(0, 3)
+            const remaining = Math.max(0, profile.proxies.length - previewProxies.length)
+
+            return (
+              <div
+                key={profile.id}
+                className={cn(
+                  cardPanel,
+                  "p-4 flex flex-col justify-between gap-3 transition-opacity",
+                  !profile.enabled && "opacity-65"
+                )}
+              >
+                <div className="space-y-3">
+                  {/* Top row */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-semibold truncate">{profile.name}</h3>
+                        {(profile.assignedSpidersCount || 0) > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          >
+                            <Bug className="size-2.5" />
+                            Default for {profile.assignedSpidersCount}{" "}
+                            {profile.assignedSpidersCount === 1 ? "spider" : "spiders"}
+                          </Badge>
+                        )}
+                        <Badge variant="outline" className="text-[10px] gap-1 font-mono">
+                          <StratIcon className="size-2.5" />
+                          {strat.label}
+                        </Badge>
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          {activeCount} {activeCount === 1 ? "proxy" : "proxies"}
+                        </Badge>
+                      </div>
+                      {profile.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {profile.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {canManage && (
+                      <Switch
+                        checked={profile.enabled}
+                        disabled={busyId === profile.id}
+                        onCheckedChange={(checked) => handleToggle(profile, checked)}
+                        size="sm"
+                      />
+                    )}
+                  </div>
+
+                  {/* Masked Proxy Preview */}
+                  <div className="rounded-md border border-border bg-muted/30 p-2.5 space-y-1 font-mono text-[11px]">
+                    {previewProxies.map((entry, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-2">
+                        <span className="truncate text-foreground/90">
+                          {maskProxyUrl(entry.url)}
+                        </span>
+                        {entry.label && (
+                          <span className="text-[10px] text-muted-foreground shrink-0 font-sans">
+                            {entry.label}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                    {remaining > 0 && (
+                      <div className="text-[10px] text-muted-foreground pt-0.5 font-sans">
+                        +{remaining} more {remaining === 1 ? "proxy" : "proxies"} in pool
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Extra rules */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                    {profile.rotateOnStatus.length > 0 && (
+                      <span>
+                        Rotate on:{" "}
+                        <span className="font-mono text-foreground">
+                          {profile.rotateOnStatus.join(", ")}
+                        </span>
+                      </span>
+                    )}
+                    {profile.bypassDomains.length > 0 && (
+                      <span>
+                        Bypass:{" "}
+                        <span className="font-mono text-foreground">
+                          {profile.bypassDomains.join(", ")}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Footer Actions */}
+                {canManage && (
+                  <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                    <span className="text-[11px] text-muted-foreground">
+                      Set as default per spider in Spider Settings
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => handleEdit(profile)}
+                        className="gap-1 text-xs cursor-pointer"
+                      >
+                        <Pencil className="size-3" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={busyId === profile.id}
+                        onClick={() => handleDelete(profile)}
+                        className="gap-1 text-xs text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="size-3" />
+                        <span>Delete</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <ProxyProfileDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        profileToEdit={editingProfile}
+        onSuccess={() => router.refresh()}
+      />
+    </div>
+  )
+}

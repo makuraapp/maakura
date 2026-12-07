@@ -102,6 +102,10 @@ export async function createScheduleAction(
       }
     }
 
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const safeProxyProfileId =
+      data.proxyProfileId && uuidRegex.test(data.proxyProfileId) ? data.proxyProfileId : null
+
     const id = crypto.randomUUID()
     const rows = (await db.sql`
       INSERT INTO crawl_schedules (
@@ -116,6 +120,7 @@ export async function createScheduleAction(
         timeout_seconds,
         misfire_policy,
         enabled,
+        proxy_profile_id,
         next_run_at,
         created_at,
         updated_at
@@ -132,6 +137,7 @@ export async function createScheduleAction(
         ${timeoutSeconds},
         ${data.misfirePolicy || "RUN_ONCE"},
         ${data.enabled ?? true},
+        ${safeProxyProfileId}::uuid,
         ${nextRunAt.toISOString()}::timestamptz,
         NOW(),
         NOW()
@@ -181,6 +187,11 @@ export async function updateScheduleAction(
       data.misfirePolicy !== undefined ? data.misfirePolicy : current.misfirePolicy
     const spiderArgs =
       data.spiderArgs !== undefined ? data.spiderArgs : current.spiderArgs
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const rawProxyProfileId =
+      data.proxyProfileId !== undefined ? data.proxyProfileId : current.proxyProfileId
+    const safeProxyProfileId =
+      rawProxyProfileId && uuidRegex.test(rawProxyProfileId) ? rawProxyProfileId : null
 
     if (project && project.provider === "zyte" && project.zyteProjectId) {
       try {
@@ -235,6 +246,7 @@ export async function updateScheduleAction(
         timeout_seconds = ${timeoutSeconds},
         misfire_policy = ${misfirePolicy},
         enabled = ${enabled},
+        proxy_profile_id = ${safeProxyProfileId}::uuid,
         next_run_at = ${nextRunAt.toISOString()}::timestamptz,
         updated_at = NOW()
       WHERE id = ${scheduleId}::uuid
@@ -388,6 +400,7 @@ export async function runScheduleNowAction(scheduleId: string, projectId: string
       spiderArgs: schedule.spiderArgs,
       maxRetries: schedule.maxRetries,
       timeoutSeconds: schedule.timeoutSeconds,
+      proxyProfileId: schedule.proxyProfileId || undefined,
     })
 
     if (!runResult.success) {

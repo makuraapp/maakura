@@ -77,6 +77,7 @@ class Repository:
         spider_name: str,
         resource_limits: Optional[Dict[str, Any]] = None,
         proxy_config: Optional[Dict[str, Any]] = None,
+        proxy_profile_id: Optional[uuid.UUID] = None,
         spider_args: Optional[Dict[str, Any]] = None,
         timeout_seconds: Optional[int] = None,
         schedule_id: Optional[uuid.UUID] = None,
@@ -92,6 +93,7 @@ class Repository:
             status=RunStatus.QUEUED,
             resource_limits=resource_limits or {},
             proxy_config=proxy_config,
+            proxy_profile_id=proxy_profile_id,
             spider_args=spider_args or {},
             timeout_seconds=timeout_seconds,
             schedule_id=schedule_id,
@@ -103,6 +105,53 @@ class Repository:
         self.session.add(run)
         self.session.flush()
         return run
+
+    def get_crawler_default_proxy_profile_id(
+        self, project_id: uuid.UUID, spider_name: str
+    ) -> Optional[uuid.UUID]:
+        """Returns the default_proxy_profile_id configured on a spider (crawler), if any."""
+        stmt = select(Crawler.default_proxy_profile_id).where(
+            Crawler.project_id == project_id,
+            Crawler.spider_name == spider_name,
+        )
+        return self.session.scalars(stmt).first()
+
+    def resolve_proxy_config_for_profile(
+        self, proxy_profile_id: Optional[uuid.UUID]
+    ) -> Optional[Dict[str, Any]]:
+        """Loads an enabled ProxyProfile by ID and builds the runtime proxy_config dict."""
+        if not proxy_profile_id:
+            return None
+        from src.database.models import ProxyProfile
+
+        profile = self.session.get(ProxyProfile, proxy_profile_id)
+        if not profile or not profile.enabled:
+            return None
+
+        raw_proxies = profile.proxies or []
+        urls: List[str] = []
+        for entry in raw_proxies:
+            if isinstance(entry, str) and entry.strip():
+                urls.append(entry.strip())
+            elif isinstance(entry, dict):
+                if entry.get("enabled", True) and entry.get("url"):
+                    u = str(entry["url"]).strip()
+                    if u:
+                        urls.append(u)
+
+        if not urls:
+            return None
+
+        return {
+            "enabled": True,
+            "profileId": str(profile.id),
+            "profileName": profile.name,
+            "url": urls[0],
+            "proxies": urls,
+            "rotationStrategy": profile.rotation_strategy or "round_robin",
+            "bypassDomains": list(profile.bypass_domains or []),
+            "rotateOnStatus": list(profile.rotate_on_status or [403, 429, 503]),
+        }
 
     def get_run(self, run_id: uuid.UUID) -> Optional[CrawlRun]:
         stmt = (

@@ -15,6 +15,8 @@ export async function getSchedulesByProject(projectId: string): Promise<CrawlSch
       s.timeout_seconds AS "timeoutSeconds",
       s.misfire_policy AS "misfirePolicy",
       s.enabled,
+      s.proxy_profile_id AS "proxyProfileId",
+      pp.name AS "proxyProfileName",
       s.last_run_at AS "lastRunAt",
       s.next_run_at AS "nextRunAt",
       s.created_at AS "createdAt",
@@ -32,6 +34,7 @@ export async function getSchedulesByProject(projectId: string): Promise<CrawlSch
         LIMIT 1
       ) AS "lastRunStatus"
     FROM crawl_schedules s
+    LEFT JOIN proxy_profiles pp ON pp.id = s.proxy_profile_id
     WHERE s.project_id = ${projectId}::uuid
     ORDER BY s.created_at ASC
   `) as any[]
@@ -48,6 +51,8 @@ export async function getSchedulesByProject(projectId: string): Promise<CrawlSch
     timeoutSeconds: r.timeoutSeconds !== null ? Number(r.timeoutSeconds) : null,
     misfirePolicy: r.misfirePolicy,
     enabled: Boolean(r.enabled),
+    proxyProfileId: r.proxyProfileId || null,
+    proxyProfileName: r.proxyProfileName || null,
     runsCount: Number(r.runsCount || 0),
     lastRunStatus: r.lastRunStatus || null,
     lastRunAt: r.lastRunAt ? new Date(r.lastRunAt).toISOString() : null,
@@ -118,6 +123,8 @@ export async function getScheduleById(scheduleId: string): Promise<CrawlSchedule
       s.timeout_seconds AS "timeoutSeconds",
       s.misfire_policy AS "misfirePolicy",
       s.enabled,
+      s.proxy_profile_id AS "proxyProfileId",
+      pp.name AS "proxyProfileName",
       s.last_run_at AS "lastRunAt",
       s.next_run_at AS "nextRunAt",
       s.created_at AS "createdAt",
@@ -128,6 +135,7 @@ export async function getScheduleById(scheduleId: string): Promise<CrawlSchedule
         WHERE r.schedule_id = s.id
       ) AS "runsCount"
     FROM crawl_schedules s
+    LEFT JOIN proxy_profiles pp ON pp.id = s.proxy_profile_id
     WHERE s.id = ${scheduleId}::uuid
     LIMIT 1
   `) as any[]
@@ -147,6 +155,8 @@ export async function getScheduleById(scheduleId: string): Promise<CrawlSchedule
     timeoutSeconds: r.timeoutSeconds !== null ? Number(r.timeoutSeconds) : null,
     misfirePolicy: r.misfirePolicy,
     enabled: Boolean(r.enabled),
+    proxyProfileId: r.proxyProfileId || null,
+    proxyProfileName: r.proxyProfileName || null,
     runsCount: Number(r.runsCount || 0),
     lastRunAt: r.lastRunAt ? new Date(r.lastRunAt).toISOString() : null,
     nextRunAt: new Date(r.nextRunAt).toISOString(),
@@ -172,6 +182,8 @@ export async function getSchedulesBySpider(
       s.timeout_seconds AS "timeoutSeconds",
       s.misfire_policy AS "misfirePolicy",
       s.enabled,
+      s.proxy_profile_id AS "proxyProfileId",
+      pp.name AS "proxyProfileName",
       s.last_run_at AS "lastRunAt",
       s.next_run_at AS "nextRunAt",
       s.created_at AS "createdAt",
@@ -182,6 +194,7 @@ export async function getSchedulesBySpider(
         WHERE r.schedule_id = s.id
       ) AS "runsCount"
     FROM crawl_schedules s
+    LEFT JOIN proxy_profiles pp ON pp.id = s.proxy_profile_id
     WHERE s.project_id = ${projectId}::uuid AND s.spider_name = ${spiderName}
     ORDER BY s.created_at ASC
   `) as any[]
@@ -198,6 +211,8 @@ export async function getSchedulesBySpider(
     timeoutSeconds: r.timeoutSeconds !== null ? Number(r.timeoutSeconds) : null,
     misfirePolicy: r.misfirePolicy,
     enabled: Boolean(r.enabled),
+    proxyProfileId: r.proxyProfileId || null,
+    proxyProfileName: r.proxyProfileName || null,
     runsCount: Number(r.runsCount || 0),
     lastRunAt: r.lastRunAt ? new Date(r.lastRunAt).toISOString() : null,
     nextRunAt: new Date(r.nextRunAt).toISOString(),

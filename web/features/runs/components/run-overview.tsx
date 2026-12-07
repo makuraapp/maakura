@@ -955,8 +955,18 @@ export function RunOverview({
             {run.proxyConfig?.enabled && (
               <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
                 <span className="text-muted-foreground font-sans">Proxy</span>
-                <span className="text-foreground text-[11px] truncate max-w-[150px]">
-                  {run.proxyConfig.url ? maskProxyUrl(run.proxyConfig.url) : "Enabled"}
+                <span className="text-foreground text-[11px] truncate max-w-[170px]">
+                  {run.proxyConfig.profileName
+                    ? `${run.proxyConfig.profileName}${
+                        run.proxyConfig.proxies && run.proxyConfig.proxies.length > 1
+                          ? ` (${run.proxyConfig.proxies.length})`
+                          : ""
+                      }`
+                    : run.proxyConfig.proxies && run.proxyConfig.proxies.length > 1
+                      ? `Pool (${run.proxyConfig.proxies.length} proxies)`
+                      : run.proxyConfig.url
+                        ? maskProxyUrl(run.proxyConfig.url)
+                        : "Enabled"}
                 </span>
               </div>
             )}

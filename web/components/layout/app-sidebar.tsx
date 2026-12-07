@@ -53,6 +53,12 @@ const MAIN_NAV_ITEMS = [
 		exact: false,
 	},
 	{
+		title: "Proxies",
+		href: "/proxies",
+		icon: Shield,
+		exact: false,
+	},
+	{
 		title: "Team & Users",
 		href: "/users",
 		icon: Users,

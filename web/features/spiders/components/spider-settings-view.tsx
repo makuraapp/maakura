@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import {
   Save,
@@ -12,6 +12,7 @@ import {
   Activity,
   ShieldCheck,
   Clock,
+  Shield,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -20,6 +21,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { updateSpiderAction, deleteSpiderAction } from "../actions/spider-actions"
 import { cn } from "@/lib/utils"
 import type { Spider, TelemetryMode } from "../types"
@@ -56,6 +64,32 @@ export function SpiderSettingsView({
   const [retentionDays, setRetentionDays] = useState<number | null>(
     spider.telemetryConfig?.retentionDays ?? null
   )
+  const [defaultProxyProfileId, setDefaultProxyProfileId] = useState<string>(
+    spider.defaultProxyProfileId || "__none__"
+  )
+  const [proxyProfiles, setProxyProfiles] = useState<
+    Array<{
+      id: string
+      name: string
+      rotationStrategy: string
+      activeProxies: number
+    }>
+  >([])
+
+  useEffect(() => {
+    let active = true
+    fetch("/api/proxies?enabledOnly=true")
+      .then((r) => r.json())
+      .then((res) => {
+        if (active && res?.success && Array.isArray(res.data)) {
+          setProxyProfiles(res.data)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const [argsList, setArgsList] = useState<Array<{ id: string; key: string; value: string }>>(() => {
     const initial = spider.spiderArgs || {}
@@ -92,6 +126,10 @@ export function SpiderSettingsView({
         path,
         defaultExportFormat,
         spiderArgs,
+        defaultProxyProfileId:
+          defaultProxyProfileId && defaultProxyProfileId !== "__none__"
+            ? defaultProxyProfileId
+            : null,
         telemetryConfig: {
           mode: telemetryMode,
           maxRequests,
@@ -487,6 +525,59 @@ export function SpiderSettingsView({
                 disabled={loading}
               />
             </div>
+          </div>
+        </div>
+
+        {/* Default Proxy Profile Section */}
+        <div className="pt-4 border-t border-border space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                <Shield className="size-4 text-primary" />
+                <span>Default Proxy Profile</span>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Automatically pre-selected when running this spider and inherited by its schedules (unless overridden on the run or schedule).
+              </p>
+            </div>
+            <a
+              href="/proxies"
+              className="text-xs text-primary hover:underline font-medium shrink-0"
+            >
+              Manage Profiles
+            </a>
+          </div>
+
+          <div className="max-w-md space-y-1.5">
+            <Label htmlFor="spider-default-proxy" className="text-xs">
+              Proxy Pool Profile
+            </Label>
+            <Select
+              value={defaultProxyProfileId}
+              onValueChange={(val: any) => setDefaultProxyProfileId(val || "__none__")}
+              disabled={loading}
+            >
+              <SelectTrigger id="spider-default-proxy" className="h-9 text-xs">
+                <SelectValue placeholder="No Proxy (Direct)">
+                  {(value: any) => {
+                    if (!value || value === "__none__") return "No Proxy (Direct)"
+                    const p = proxyProfiles.find((pr) => pr.id === value)
+                    if (!p) return spider.defaultProxyProfileName || "Selected Proxy Profile"
+                    return `${p.name} (${p.activeProxies} ${p.activeProxies === 1 ? "proxy" : "proxies"} · ${p.rotationStrategy})`
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__" className="text-xs">
+                  No Proxy (Direct)
+                </SelectItem>
+                {proxyProfiles.map((p) => (
+                  <SelectItem key={p.id} value={p.id} className="text-xs">
+                    {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

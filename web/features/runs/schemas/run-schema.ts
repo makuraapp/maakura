@@ -18,7 +18,11 @@ export const runSpiderSchema = z.object({
   cpuLimit: z.number().min(0.1).max(32).optional().nullable(),
   memoryLimit: z.string().optional().nullable(),
   timeoutSeconds: z.number().int().min(0).optional().nullable(),
+  proxyProfileId: z.string().uuid("Invalid proxy profile ID").optional().nullable(),
   proxyUrl: z.string().url("Invalid proxy URL").optional().or(z.literal("")),
+  proxyUrls: z.array(z.string().url("Invalid proxy URL")).optional(),
+  proxyRotationStrategy: z.enum(["round_robin", "random", "sticky"]).optional(),
+  skipDefaultProxy: z.boolean().optional(),
 })
 
 export type RunSpiderSchema = z.infer<typeof runSpiderSchema>

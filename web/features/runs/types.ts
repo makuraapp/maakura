@@ -42,9 +42,16 @@ export interface CrawlRun {
     memory?: string | null
     pids?: number | null
   }
+  proxyProfileId?: string | null
   proxyConfig: {
     enabled?: boolean
+    profileId?: string
+    profileName?: string
     url?: string
+    proxies?: string[]
+    rotationStrategy?: "round_robin" | "random" | "sticky"
+    bypassDomains?: string[]
+    rotateOnStatus?: number[]
   } | null
   spiderArgs: Record<string, any>
   qaStatus?: string | null
@@ -112,7 +119,11 @@ export interface CreateRunInput {
   cpuLimit?: number
   memoryLimit?: string
   timeoutSeconds?: number | null
+  proxyProfileId?: string | null
   proxyUrl?: string
+  proxyUrls?: string[]
+  proxyRotationStrategy?: "round_robin" | "random" | "sticky"
+  skipDefaultProxy?: boolean
   workflowId?: string
   skipWorkflow?: boolean
   resourceLimits?: {
@@ -122,7 +133,13 @@ export interface CreateRunInput {
   }
   proxyConfig?: {
     enabled?: boolean
+    profileId?: string
+    profileName?: string
     url?: string
+    proxies?: string[]
+    rotationStrategy?: "round_robin" | "random" | "sticky"
+    bypassDomains?: string[]
+    rotateOnStatus?: number[]
   } | null
 }
 

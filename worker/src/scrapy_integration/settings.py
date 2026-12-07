@@ -9,6 +9,7 @@ def build_scrapy_command(
     output_items_path: str = "/platform/output/items.jsonl",
     spider_args: Optional[Dict[str, Any]] = None,
     extra_settings: Optional[Dict[str, Any]] = None,
+    proxy_enabled: bool = False,
 ) -> List[str]:
     """
     Builds the 'scrapy crawl <spider_name>' command with injected platform feeds and settings.
@@ -49,6 +50,9 @@ def build_scrapy_command(
     # the same signals with its own dedup set -- every request was written twice.
     dmw = dict(settings_to_apply.get("DOWNLOADER_MIDDLEWARES") or {})
     dmw["platform_telemetry.PlatformTelemetryMiddleware"] = 585
+    if proxy_enabled:
+        # Priority 350 runs before RetryMiddleware (550) and HttpProxyMiddleware (750)
+        dmw["platform_proxy.PlatformProxyMiddleware"] = 350
     settings_to_apply["DOWNLOADER_MIDDLEWARES"] = dmw
 
     for k, v in settings_to_apply.items():
@@ -126,11 +130,27 @@ def build_environment_variables(
         env["SCRAPY_PROJECT"] = project_name
 
     if proxy_config and proxy_config.get("enabled", False):
-        proxy_url = proxy_config.get("url")
-        if proxy_url:
-            env["HTTP_PROXY"] = proxy_url
-            env["HTTPS_PROXY"] = proxy_url
-            env["http_proxy"] = proxy_url
-            env["https_proxy"] = proxy_url
+        proxies_list = proxy_config.get("proxies") or []
+        first_url = proxy_config.get("url")
+        if not first_url and isinstance(proxies_list, list) and proxies_list:
+            first = proxies_list[0]
+            first_url = first.get("url") if isinstance(first, dict) else first
+
+        # Set standard HTTP_PROXY/HTTPS_PROXY env vars for single-proxy compatibility
+        # (also helps non-Scrapy HTTP clients like requests/urllib inside spiders)
+        if first_url:
+            env["HTTP_PROXY"] = str(first_url)
+            env["HTTPS_PROXY"] = str(first_url)
+            env["http_proxy"] = str(first_url)
+            env["https_proxy"] = str(first_url)
+
+        bypass = proxy_config.get("bypassDomains") or proxy_config.get("bypass_domains") or []
+        if isinstance(bypass, list) and bypass:
+            no_proxy_val = ",".join(str(d).strip() for d in bypass if str(d).strip())
+            if no_proxy_val:
+                env["NO_PROXY"] = no_proxy_val
+                env["no_proxy"] = no_proxy_val
+
+        env["PLATFORM_PROXY_CONFIG_FILE"] = "/platform/output/platform_proxy_config.json"
 
     return env

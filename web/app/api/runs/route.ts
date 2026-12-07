@@ -4,6 +4,7 @@ import { runSpiderSchema } from "@/features/runs/schemas/run-schema"
 import { db } from "@/lib/prisma"
 import { requireApiPermission } from "@/lib/api-auth"
 import { Permissions } from "@/lib/rbac"
+import { resolveProxyConfigForRun } from "@/features/proxies/queries/get-proxies"
 
 export async function GET(req: NextRequest) {
   try {
@@ -48,9 +49,12 @@ export async function POST(req: NextRequest) {
     if (validated.cpuLimit) resourceLimits.cpu = validated.cpuLimit
     if (validated.memoryLimit) resourceLimits.memory = validated.memoryLimit
 
-    const proxyConfig = validated.proxyUrl
-      ? { enabled: true, url: validated.proxyUrl }
-      : null
+    const { proxyProfileId, proxyConfig } = await resolveProxyConfigForRun({
+      proxyProfileId: validated.proxyProfileId,
+      proxyUrl: validated.proxyUrl,
+      proxyUrls: validated.proxyUrls,
+      rotationStrategy: validated.proxyRotationStrategy,
+    })
 
     const id = crypto.randomUUID()
     const inserted = await db.sql<{
@@ -72,6 +76,7 @@ export async function POST(req: NextRequest) {
         retry_count,
         max_retries,
         resource_limits,
+        proxy_profile_id,
         proxy_config,
         spider_args,
         timeout_seconds,
@@ -90,6 +95,7 @@ export async function POST(req: NextRequest) {
         0,
         3,
         ${JSON.stringify(resourceLimits)}::jsonb,
+        ${proxyProfileId}::uuid,
         ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
         ${JSON.stringify(validated.spiderArgs)}::jsonb,
         ${validated.timeoutSeconds ?? null},

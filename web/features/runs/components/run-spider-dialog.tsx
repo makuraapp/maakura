@@ -106,8 +106,24 @@ export function RunSpiderDialog({
   const [rawArgsJson, setRawArgsJson] = useState("")
 
   // Proxy state
-  const [useProxy, setUseProxy] = useState(Boolean(initialProxyUrl))
-  const [proxyUrl, setProxyUrl] = useState(initialProxyUrl || "")
+  const [proxyProfiles, setProxyProfiles] = useState<
+    Array<{
+      id: string
+      name: string
+      rotationStrategy: "round_robin" | "random" | "sticky"
+      isDefault: boolean
+      activeProxies: number
+      sampleProxy: string | null
+    }>
+  >([])
+  const [proxyMode, setProxyMode] = useState<"none" | "profile" | "custom">(
+    initialProxyUrl ? "custom" : "none"
+  )
+  const [selectedProxyProfileId, setSelectedProxyProfileId] = useState<string>("")
+  const [proxyPoolText, setProxyPoolText] = useState(initialProxyUrl || "")
+  const [customRotationStrategy, setCustomRotationStrategy] = useState<
+    "round_robin" | "random" | "sticky"
+  >("round_robin")
 
   // Project data
   const [isZyte, setIsZyte] = useState(provider === "zyte")
@@ -179,6 +195,19 @@ export function RunSpiderDialog({
     selectedDep && imageStatuses[selectedDep.id]?.exists === false
   )
 
+  // Auto-select the spider's default proxy profile when the selected spider changes (unless initialProxyUrl was passed)
+  useEffect(() => {
+    if (!open || initialProxyUrl) return
+    const defId = selectedCrawler?.defaultProxyProfileId
+    if (defId) {
+      setProxyMode("profile")
+      setSelectedProxyProfileId(defId)
+    } else {
+      setProxyMode("none")
+      setSelectedProxyProfileId("")
+    }
+  }, [open, spiderName, selectedCrawler?.defaultProxyProfileId, initialProxyUrl])
+
   // Auto-select latest deployment when spider changes or when image check completes
   useEffect(() => {
     if (filteredDeployments.length === 0) return
@@ -246,13 +275,17 @@ export function RunSpiderDialog({
 
     async function loadMeta() {
       try {
-        const promises: Promise<any>[] = [fetch(`/api/projects/${projectId}`)]
+        const promises: Promise<any>[] = [
+          fetch(`/api/projects/${projectId}`),
+          fetch(`/api/proxies?enabledOnly=true`),
+        ]
         if (!passedDeployments) promises.push(fetch(`/api/projects/${projectId}/deployments`))
         if (!passedStorages) promises.push(fetch(`/api/projects/${projectId}/storages`))
         if (!passedCrawlers) promises.push(fetch(`/api/projects/${projectId}/spiders`))
 
         const results = await Promise.all(promises)
         const projRes = results[0]
+        const proxyRes = results[1]
 
         if (projRes.ok) {
           const p = await projRes.json()
@@ -262,7 +295,13 @@ export function RunSpiderDialog({
           }
         }
 
-        let idx = 1
+        if (proxyRes && proxyRes.ok) {
+          const pr = await proxyRes.json()
+          const pList = (pr.data || []) as any[]
+          setProxyProfiles(pList)
+        }
+
+        let idx = 2
         if (!passedDeployments && results[idx]) {
           const d = await results[idx].json()
           const list = (d.data?.deployments || d.deployments || d.data || []) as any[]
@@ -362,6 +401,21 @@ export function RunSpiderDialog({
     const timeoutSec = timeoutMinutes ? parseInt(timeoutMinutes, 10) * 60 : undefined
     const isZyteDeployment = isZyte || !deploymentId || deploymentId.startsWith("zyte") || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deploymentId)
 
+    let customProxyUrls: string[] | undefined = undefined
+    if (proxyMode === "custom") {
+      customProxyUrls = proxyPoolText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+      if (customProxyUrls.length === 0) {
+        setError("Enter at least one proxy URL or switch proxy mode to None.")
+        return
+      }
+    } else if (proxyMode === "profile" && !selectedProxyProfileId) {
+      setError("Please select a proxy profile or switch proxy mode to None.")
+      return
+    }
+
     setLoading(true)
     setError(null)
 
@@ -375,7 +429,10 @@ export function RunSpiderDialog({
         cpuLimit: cpu,
         memoryLimit: memoryLimit.trim() || undefined,
         timeoutSeconds: timeoutSec,
-        proxyUrl: useProxy && proxyUrl.trim() ? proxyUrl.trim() : undefined,
+        proxyProfileId: proxyMode === "profile" ? selectedProxyProfileId : undefined,
+        proxyUrls: proxyMode === "custom" ? customProxyUrls : undefined,
+        proxyRotationStrategy: proxyMode === "custom" ? customRotationStrategy : undefined,
+        skipDefaultProxy: proxyMode === "none" ? true : undefined,
       })
 
       if (res.success && res.data?.id) {
@@ -662,12 +719,131 @@ export function RunSpiderDialog({
               </div>
             )}
 
+            {/* Proxy Profile / Pool Selector */}
+            {!isZyte && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Shield className="size-3.5 text-muted-foreground" />
+                    <span>Proxy Configuration</span>
+                  </label>
+                  <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-md text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setProxyMode("none")}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        proxyMode === "none" ? "bg-card font-semibold shadow-xs" : "text-muted-foreground"
+                      }`}
+                    >
+                      None
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProxyMode("profile")
+                        if (!selectedProxyProfileId && proxyProfiles.length > 0) {
+                          const spiderDef = selectedCrawler?.defaultProxyProfileId
+                          const def =
+                            (spiderDef && proxyProfiles.find((p) => p.id === spiderDef)) ||
+                            proxyProfiles[0]
+                          setSelectedProxyProfileId(def.id)
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        proxyMode === "profile" ? "bg-card font-semibold shadow-xs" : "text-muted-foreground"
+                      }`}
+                    >
+                      Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProxyMode("custom")}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        proxyMode === "custom" ? "bg-card font-semibold shadow-xs" : "text-muted-foreground"
+                      }`}
+                    >
+                      Custom Pool
+                    </button>
+                  </div>
+                </div>
+
+                {proxyMode === "profile" && (
+                  proxyProfiles.length > 0 ? (
+                    <Select
+                      value={selectedProxyProfileId}
+                      onValueChange={(val: any) => setSelectedProxyProfileId(val || "")}
+                    >
+                      <SelectTrigger className="text-xs">
+                        <SelectValue placeholder="Select proxy profile...">
+                          {(value: any) => {
+                            const p = proxyProfiles.find((pr) => pr.id === value)
+                            if (!p) return selectedCrawler?.defaultProxyProfileName || "Select proxy profile..."
+                            const isSpiderDefault = selectedCrawler?.defaultProxyProfileId === p.id
+                            return `${p.name} (${p.activeProxies} ${p.activeProxies === 1 ? "proxy" : "proxies"} · ${p.rotationStrategy})${isSpiderDefault ? " — Spider Default" : ""}`
+                          }}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {proxyProfiles.map((p) => {
+                          const isSpiderDefault = selectedCrawler?.defaultProxyProfileId === p.id
+                          return (
+                            <SelectItem key={p.id} value={p.id} className="text-xs">
+                              {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
+                              {isSpiderDefault ? " — Spider Default" : ""}
+                            </SelectItem>
+                          )
+                        })}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground rounded-md border border-dashed border-border p-2.5">
+                      No proxy profiles configured yet. Create one in{" "}
+                      <a href="/proxies" className="text-primary underline font-medium">
+                        Proxies
+                      </a>{" "}
+                      or use Custom Pool.
+                    </p>
+                  )
+                )}
+
+                {proxyMode === "custom" && (
+                  <div className="space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
+                    <textarea
+                      value={proxyPoolText}
+                      onChange={(e) => setProxyPoolText(e.target.value)}
+                      rows={3}
+                      placeholder={"http://user:pass@proxy1.example.com:8080\nhttp://user:pass@proxy2.example.com:8080"}
+                      className="w-full p-2 text-xs font-mono rounded-md border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-muted-foreground">
+                        One proxy URL per line
+                      </span>
+                      <Select
+                        value={customRotationStrategy}
+                        onValueChange={(v: any) => v && setCustomRotationStrategy(v)}
+                      >
+                        <SelectTrigger className="h-7 w-36 text-[11px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="round_robin" className="text-xs">Round Robin</SelectItem>
+                          <SelectItem value="random" className="text-xs">Random</SelectItem>
+                          <SelectItem value="sticky" className="text-xs">Sticky</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Advanced Settings in a Collapsible Container to reduce clutter */}
             <details className="group rounded-md border border-border/70 bg-muted/20 p-3 text-xs transition-colors">
               <summary className="font-semibold text-foreground cursor-pointer flex items-center justify-between list-none select-none">
                 <span className="flex items-center gap-1.5">
                   <Sliders className="size-3.5 text-primary" />
-                  <span>Advanced Settings (Arguments, Limits & Proxy)</span>
+                  <span>Advanced Settings (Arguments & Limits)</span>
                 </span>
                 <span className="text-muted-foreground text-xs group-open:rotate-180 transition-transform">
                   ▼
@@ -795,32 +971,6 @@ export function RunSpiderDialog({
                   </div>
                 </div>
 
-                {/* Optional Proxy */}
-                <div className="space-y-2 pt-2 border-t border-border/40">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="dialog-use-proxy"
-                      className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer select-none"
-                    >
-                      <Shield className="size-3 text-muted-foreground" />
-                      <span>Custom Proxy (Optional)</span>
-                    </label>
-                    <Switch
-                      id="dialog-use-proxy"
-                      checked={useProxy}
-                      onCheckedChange={setUseProxy}
-                      size="sm"
-                    />
-                  </div>
-                  {useProxy && (
-                    <Input
-                      value={proxyUrl}
-                      onChange={(e) => setProxyUrl(e.target.value)}
-                      placeholder="http://user:pass@proxy.example.com:8080"
-                      className="font-mono text-xs h-8"
-                    />
-                  )}
-                </div>
               </div>
             </details>
           </div>

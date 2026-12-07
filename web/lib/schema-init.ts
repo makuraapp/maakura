@@ -419,6 +419,34 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_notification_history_entity ON notification_history (entity_id, event);
       `)
 
+      // 13c. Proxy Profiles Table (reusable proxy pools & rotation settings)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS proxy_profiles (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          name VARCHAR(255) NOT NULL UNIQUE,
+          description TEXT,
+          proxies JSONB NOT NULL DEFAULT '[]',
+          rotation_strategy VARCHAR(32) NOT NULL DEFAULT 'round_robin',
+          bypass_domains JSONB NOT NULL DEFAULT '[]',
+          rotate_on_status JSONB NOT NULL DEFAULT '[403, 429, 503]',
+          enabled BOOLEAN NOT NULL DEFAULT true,
+          is_default BOOLEAN NOT NULL DEFAULT false,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_proxy_profiles_enabled ON proxy_profiles (enabled);
+        CREATE INDEX IF NOT EXISTS idx_proxy_profiles_is_default ON proxy_profiles (is_default);
+
+        ALTER TABLE crawlers
+        ADD COLUMN IF NOT EXISTS default_proxy_profile_id UUID REFERENCES proxy_profiles(id) ON DELETE SET NULL;
+
+        ALTER TABLE crawl_schedules
+        ADD COLUMN IF NOT EXISTS proxy_profile_id UUID REFERENCES proxy_profiles(id) ON DELETE SET NULL;
+
+        ALTER TABLE crawl_runs
+        ADD COLUMN IF NOT EXISTS proxy_profile_id UUID REFERENCES proxy_profiles(id) ON DELETE SET NULL;
+      `)
+
       // 14. Workspaces Table (single default workspace for self-hosted)
       await client.query(`
         CREATE TABLE IF NOT EXISTS workspaces (

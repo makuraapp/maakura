@@ -10,6 +10,7 @@ import {
   Plus,
   Trash2,
   Bug,
+  Shield,
 } from "lucide-react"
 import {
   Dialog,
@@ -46,7 +47,12 @@ interface ScheduleDialogProps {
   onOpenChange: (open: boolean) => void
   projectId: string
   spiderName?: string
-  crawlers?: Array<{ spiderName: string; name: string }>
+  crawlers?: Array<{
+    spiderName: string
+    name: string
+    defaultProxyProfileId?: string | null
+    defaultProxyProfileName?: string | null
+  }>
   scheduleToEdit?: CrawlSchedule | null
   onSuccess?: () => void
 }
@@ -133,6 +139,20 @@ export function ScheduleDialog({
 
   // Selected target spider for this schedule
   const [selectedSpider, setSelectedSpider] = useState(effectiveSpider)
+
+  // Proxy profile selection
+  const [proxyProfiles, setProxyProfiles] = useState<
+    Array<{
+      id: string
+      name: string
+      rotationStrategy: string
+      isDefault: boolean
+      activeProxies: number
+    }>
+  >([])
+  const [proxyProfileId, setProxyProfileId] = useState<string>(
+    scheduleToEdit?.proxyProfileId || "__none__"
+  )
 
   // Spider arguments (KV & JSON modes)
   const [argsMode, setArgsMode] = useState<"kv" | "json">("kv")
@@ -241,6 +261,7 @@ export function ScheduleDialog({
       setTimeoutSeconds(scheduleToEdit.timeoutSeconds ?? "")
       setMisfirePolicy(scheduleToEdit.misfirePolicy)
       setEnabled(scheduleToEdit.enabled)
+      setProxyProfileId(scheduleToEdit.proxyProfileId || "__none__")
 
       if (scheduleToEdit.spiderArgs && Object.keys(scheduleToEdit.spiderArgs).length > 0) {
         const pairs = Object.entries(scheduleToEdit.spiderArgs).map(([k, v]) => ({
@@ -266,8 +287,33 @@ export function ScheduleDialog({
       setEnabled(true)
       setArgPairs([])
       setSelectedSpider(effectiveSpider)
+      setProxyProfileId("__none__")
     }
   }, [open, scheduleToEdit, effectiveSpider])
+
+  // Load enabled proxy profiles when dialog opens
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    fetch("/api/proxies?enabledOnly=true")
+      .then((r) => r.json())
+      .then((res) => {
+        if (!active || !res?.success || !Array.isArray(res.data)) return
+        setProxyProfiles(res.data)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [open])
+
+  const selectedCrawlerObj = crawlers.find(
+    (c) => c.spiderName === (selectedSpider || effectiveSpider)
+  )
+  const spiderDefaultProfileName =
+    selectedCrawlerObj?.defaultProxyProfileName ||
+    proxyProfiles.find((p) => p.id === selectedCrawlerObj?.defaultProxyProfileId)?.name ||
+    null
 
   const addArgPair = () => setArgPairs([...argPairs, { key: "", value: "" }])
   const removeArgPair = (index: number) => setArgPairs(argPairs.filter((_, i) => i !== index))
@@ -375,6 +421,7 @@ export function ScheduleDialog({
         timeoutSeconds: timeoutSeconds ? Number(timeoutSeconds) : null,
         misfirePolicy,
         enabled,
+        proxyProfileId: proxyProfileId && proxyProfileId !== "__none__" ? proxyProfileId : null,
         nextRunAt: nextRunAnchor,
       }
 
@@ -768,6 +815,50 @@ export function ScheduleDialog({
               </div>
             </div>
           </details>
+
+          {/* 6b. Proxy Profile Selector */}
+          <div className="space-y-1.5">
+            <Label htmlFor="schedule-proxy-profile" className="text-xs font-semibold flex items-center gap-1.5">
+              <Shield className="size-3.5 text-muted-foreground" />
+              <span>Proxy Profile</span>
+            </Label>
+            <Select
+              value={proxyProfileId}
+              onValueChange={(val: any) => setProxyProfileId(val || "__none__")}
+            >
+              <SelectTrigger id="schedule-proxy-profile" className="h-9 text-xs">
+                <SelectValue placeholder="Use Spider Default">
+                  {(value: any) => {
+                    if (!value || value === "__none__") {
+                      return spiderDefaultProfileName
+                        ? `Use Spider Default (${spiderDefaultProfileName})`
+                        : "Use Spider Default (No Proxy)"
+                    }
+                    const p = proxyProfiles.find((pr) => pr.id === value)
+                    if (!p) return scheduleToEdit?.proxyProfileName || "Selected Proxy Profile"
+                    const isSpiderDefault = selectedCrawlerObj?.defaultProxyProfileId === p.id
+                    return `${p.name} (${p.activeProxies} ${p.activeProxies === 1 ? "proxy" : "proxies"})${isSpiderDefault ? " — Spider Default" : ""}`
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__" className="text-xs">
+                  {spiderDefaultProfileName
+                    ? `Use Spider Default (${spiderDefaultProfileName})`
+                    : "Use Spider Default (No Proxy)"}
+                </SelectItem>
+                {proxyProfiles.map((p) => {
+                  const isSpiderDefault = selectedCrawlerObj?.defaultProxyProfileId === p.id
+                  return (
+                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                      {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
+                      {isSpiderDefault ? " — Spider Default" : ""}
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+          </div>
 
           {/* 7. Enable Spider Schedule Switch */}
           <div className="flex items-center justify-between pt-1">

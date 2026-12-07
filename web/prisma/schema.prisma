@@ -80,13 +80,15 @@ model Crawler {
   spiderName  String       @map("spider_name") @db.VarChar(255)
   path        String       @db.VarChar(512)
   enabled     Boolean      @default(true)
-  spiderArgs  Json         @default("{}") @map("spider_args")
-  telemetryConfig Json     @default("{}") @map("telemetry_config")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  spiderArgs            Json          @default("{}") @map("spider_args")
+  telemetryConfig       Json          @default("{}") @map("telemetry_config")
+  defaultProxyProfileId String?       @map("default_proxy_profile_id") @db.Uuid
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  deployments Deployment[]
+  project               Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  defaultProxyProfile   ProxyProfile? @relation(fields: [defaultProxyProfileId], references: [id], onDelete: SetNull)
+  deployments           Deployment[]
 
   @@unique([projectId, path], map: "uq_crawlers_project_path")
   @@unique([projectId, spiderName], map: "uq_crawlers_project_spider")
@@ -124,12 +126,14 @@ model CrawlSchedule {
   timeoutSeconds Int?       @map("timeout_seconds")
   misfirePolicy  String     @default("RUN_ONCE") @map("misfire_policy") @db.VarChar(64)
   enabled        Boolean    @default(true)
+  proxyProfileId String?    @map("proxy_profile_id") @db.Uuid
   lastRunAt      DateTime?  @map("last_run_at") @db.Timestamptz(6)
   nextRunAt      DateTime   @default(now()) @map("next_run_at") @db.Timestamptz(6)
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  project        Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  proxyProfile   ProxyProfile? @relation(fields: [proxyProfileId], references: [id], onDelete: SetNull)
   runs           CrawlRun[]
 
   @@index([projectId])
@@ -186,6 +190,7 @@ model CrawlRun {
   maxRetries      Int            @default(0) @map("max_retries")
   timeoutSeconds  Int?           @map("timeout_seconds")
   resourceLimits  Json           @default("{}") @map("resource_limits")
+  proxyProfileId  String?        @map("proxy_profile_id") @db.Uuid
   proxyConfig     Json?          @map("proxy_config")
   spiderArgs      Json           @default("{}") @map("spider_args")
   outputFormat    String?        @map("output_format") @db.VarChar(64)
@@ -199,6 +204,7 @@ model CrawlRun {
   deployment      Deployment?    @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
   storage         Storage?       @relation(fields: [storageId], references: [id], onDelete: SetNull)
   schedule        CrawlSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  proxyProfile    ProxyProfile?  @relation(fields: [proxyProfileId], references: [id], onDelete: SetNull)
   items           CrawlItem[]
   stats           CrawlStat?
   logs            CrawlLog[]
@@ -244,6 +250,28 @@ model CrawlLog {
 
   @@index([runId])
   @@map("crawl_logs")
+}
+
+model ProxyProfile {
+  id               String          @id @default(uuid()) @db.Uuid
+  name             String          @unique @db.VarChar(255)
+  description      String?         @db.Text
+  proxies          Json            @default("[]")
+  rotationStrategy String          @default("round_robin") @map("rotation_strategy") @db.VarChar(32)
+  bypassDomains    Json            @default("[]") @map("bypass_domains")
+  rotateOnStatus   Json            @default("[403, 429, 503]") @map("rotate_on_status")
+  enabled          Boolean         @default(true)
+  isDefault        Boolean         @default(false) @map("is_default")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  crawlers         Crawler[]
+  schedules        CrawlSchedule[]
+  runs             CrawlRun[]
+
+  @@index([enabled])
+  @@index([isDefault])
+  @@map("proxy_profiles")
 }
 
 model ProjectNotification {
