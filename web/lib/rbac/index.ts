@@ -2,6 +2,7 @@
  * Server-side authorization functions.
  * Imports from ./permissions.ts (client-safe) and adds DB-dependent helpers.
  */
+import { cache } from "react"
 import { auth } from "@/auth"
 import { db } from "@/lib/prisma"
 import { redirect } from "next/navigation"
@@ -38,27 +39,50 @@ export interface ProjectContext {
   permissions: Permission[]
 }
 
+const globalForRbac = globalThis as unknown as {
+  __maakuraDefaultWorkspace?: {
+    value: { id: string; name: string; slug: string; ownerId: string } | null
+    expiresAt: number
+  }
+}
+
 export async function getDefaultWorkspace(): Promise<{ id: string; name: string; slug: string; ownerId: string } | null> {
+  const now = Date.now()
+  const cached = globalForRbac.__maakuraDefaultWorkspace
+  if (cached && cached.expiresAt > now) {
+    return cached.value
+  }
+
   const rows = await db.sql<{ id: string; name: string; slug: string; owner_id: string }>`
     SELECT id, name, slug, owner_id FROM workspaces LIMIT 1
   `
-  if (!rows[0]) return null
-  return { id: rows[0].id, name: rows[0].name, slug: rows[0].slug, ownerId: rows[0].owner_id }
+  const value = rows[0]
+    ? { id: rows[0].id, name: rows[0].name, slug: rows[0].slug, ownerId: rows[0].owner_id }
+    : null
+
+  if (value) {
+    globalForRbac.__maakuraDefaultWorkspace = { value, expiresAt: now + 60_000 }
+  }
+  return value
 }
 
-export async function getWorkspaceMember(workspaceId: string, userId: string): Promise<{ role: string } | null> {
-  const rows = await db.sql<{ role: string }>`
-    SELECT role FROM workspace_members WHERE workspace_id = ${workspaceId}::uuid AND user_id = ${userId}::uuid LIMIT 1
-  `
-  return rows[0] || null
-}
+export const getWorkspaceMember = cache(
+  async (workspaceId: string, userId: string): Promise<{ role: string } | null> => {
+    const rows = await db.sql<{ role: string }>`
+      SELECT role FROM workspace_members WHERE workspace_id = ${workspaceId}::uuid AND user_id = ${userId}::uuid LIMIT 1
+    `
+    return rows[0] || null
+  }
+)
 
-export async function getProjectMember(projectId: string, userId: string): Promise<{ role: string } | null> {
-  const rows = await db.sql<{ role: string }>`
-    SELECT role FROM project_members WHERE project_id = ${projectId}::uuid AND user_id = ${userId}::uuid LIMIT 1
-  `
-  return rows[0] || null
-}
+export const getProjectMember = cache(
+  async (projectId: string, userId: string): Promise<{ role: string } | null> => {
+    const rows = await db.sql<{ role: string }>`
+      SELECT role FROM project_members WHERE project_id = ${projectId}::uuid AND user_id = ${userId}::uuid LIMIT 1
+    `
+    return rows[0] || null
+  }
+)
 
 export async function requireAuth() {
   const session = await auth()

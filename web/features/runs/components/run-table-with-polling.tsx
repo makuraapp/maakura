@@ -27,7 +27,7 @@ interface RunTableWithPollingProps {
 
 export function RunTableWithPolling({
   runs,
-  pollIntervalMs = 3000,
+  pollIntervalMs = 5000,
   ...props
 }: RunTableWithPollingProps) {
   const router = useRouter()
@@ -36,6 +36,7 @@ export function RunTableWithPolling({
   useEffect(() => {
     if (!hasActiveRuns) return
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
       router.refresh()
     }, pollIntervalMs)
     return () => clearInterval(timer)

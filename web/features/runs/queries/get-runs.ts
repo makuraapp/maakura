@@ -5,6 +5,50 @@ import { ZyteScrapyCloudClient } from "@/lib/zyte/client"
 import { notifyRunEvent } from "@/lib/notifications/dispatcher"
 import type { NotificationEvent } from "@/lib/notifications/types"
 
+const zyteSyncTimestamps = new Map<string, number>()
+
+export interface RunsSummary {
+  totalCrawls: number
+  activeRunsCount: number
+  succeededCount: number
+  failedCount: number
+  totalItems: number
+}
+
+export async function getRunsSummary(): Promise<RunsSummary> {
+  try {
+    const rows = await db.sql<{
+      total_crawls: string | number
+      active_runs: string | number
+      succeeded_runs: string | number
+      failed_runs: string | number
+      total_items: string | number
+    }>`
+      SELECT
+        COUNT(*) as total_crawls,
+        COUNT(*) FILTER (WHERE status IN ('QUEUED', 'STARTING', 'RUNNING')) as active_runs,
+        COUNT(*) FILTER (WHERE status = 'SUCCEEDED') as succeeded_runs,
+        COUNT(*) FILTER (WHERE status IN ('FAILED', 'TIMEOUT', 'LOST', 'STARTUP_FAILED')) as failed_runs,
+        CASE
+          WHEN COALESCE(SUM(item_count), 0) > 0 THEN SUM(item_count)
+          ELSE (SELECT COUNT(*) FROM crawl_items)
+        END as total_items
+      FROM crawl_runs
+    `
+    const row = rows[0]
+    return {
+      totalCrawls: Number(row?.total_crawls || 0),
+      activeRunsCount: Number(row?.active_runs || 0),
+      succeededCount: Number(row?.succeeded_runs || 0),
+      failedCount: Number(row?.failed_runs || 0),
+      totalItems: Number(row?.total_items || 0),
+    }
+  } catch (error) {
+    console.error("Error in getRunsSummary:", error)
+    return { totalCrawls: 0, activeRunsCount: 0, succeededCount: 0, failedCount: 0, totalItems: 0 }
+  }
+}
+
 /**
  * Sync Zyte Scrapy Cloud run statuses into the local database.
  * Called by cron job and optionally when viewing runs for a Zyte project.
@@ -193,6 +237,49 @@ export async function getRuns(filters: RunFilters = {}): Promise<{ runs: CrawlRu
       items_count: string | number
       total_count: string | number
     }>`
+      WITH paged_runs AS (
+        SELECT
+          r.id,
+          r.project_id,
+          r.deployment_id,
+          r.storage_id,
+          r.schedule_id,
+          r.trigger_type,
+          r.provider,
+          r.external_job_id,
+          r.spider_name,
+          r.status,
+          r.container_id,
+          r.worker_id,
+          r.started_at,
+          r.finished_at,
+          r.exit_code,
+          r.error,
+          r.retry_count,
+          r.max_retries,
+          r.timeout_seconds,
+          r.output_format,
+          r.output_location,
+          r.output_size_bytes,
+          r.item_count,
+          r.resource_limits,
+          r.proxy_config,
+          r.spider_args,
+          r.qa_status,
+          r.created_at,
+          r.updated_at,
+          COUNT(*) OVER() as total_count
+        FROM crawl_runs r
+        WHERE (
+          (${filters.projectId || null}::uuid IS NULL OR r.project_id = ${filters.projectId || null}::uuid)
+          AND (${filters.deploymentId || null}::uuid IS NULL OR r.deployment_id = ${filters.deploymentId || null}::uuid)
+          AND (${filters.status || null}::text IS NULL OR r.status = ${filters.status || null}::text)
+          AND (${filters.spiderName || null}::text IS NULL OR r.spider_name = ${filters.spiderName || null}::text)
+        )
+        ORDER BY r.created_at DESC
+        LIMIT ${limit}
+        OFFSET ${offset}
+      )
       SELECT
         r.id,
         r.project_id,
@@ -228,23 +315,16 @@ export async function getRuns(filters: RunFilters = {}): Promise<{ runs: CrawlRu
         EXISTS(SELECT 1 FROM exports e WHERE e.run_id = r.id AND e.status = 'READY') as has_export,
         r.created_at,
         r.updated_at,
-        COUNT(i.id) as items_count,
-        COUNT(*) OVER() as total_count
-      FROM crawl_runs r
+        CASE
+          WHEN r.item_count > 0 THEN r.item_count
+          ELSE (SELECT COUNT(*) FROM crawl_items i WHERE i.run_id = r.id)
+        END as items_count,
+        r.total_count
+      FROM paged_runs r
       JOIN projects p ON p.id = r.project_id
       LEFT JOIN deployments d ON d.id = r.deployment_id
       LEFT JOIN storages s ON s.id = r.storage_id
-      LEFT JOIN crawl_items i ON i.run_id = r.id
-      WHERE (
-        (${filters.projectId || null}::uuid IS NULL OR r.project_id = ${filters.projectId || null}::uuid)
-        AND (${filters.deploymentId || null}::uuid IS NULL OR r.deployment_id = ${filters.deploymentId || null}::uuid)
-        AND (${filters.status || null}::text IS NULL OR r.status = ${filters.status || null}::text)
-        AND (${filters.spiderName || null}::text IS NULL OR r.spider_name = ${filters.spiderName || null}::text)
-      )
-      GROUP BY r.id, p.name, d.image, s.name, s.type
       ORDER BY r.created_at DESC
-      LIMIT ${limit}
-      OFFSET ${offset}
     `
 
     const total = rows.length > 0 ? Number(rows[0].total_count) : 0
@@ -290,12 +370,15 @@ export async function getRuns(filters: RunFilters = {}): Promise<{ runs: CrawlRu
       }
     })
 
-    // If viewing a Zyte project, sync latest run metadata into database
+    // Trigger background Zyte sync (non-blocking, throttled) so page renders never stall on external API calls
     if (filters.projectId) {
-      try {
-        await syncZyteRunsForProject(filters.projectId)
-      } catch (syncErr) {
-        console.warn("Error syncing Zyte runs:", syncErr)
+      const now = Date.now()
+      const lastSync = zyteSyncTimestamps.get(filters.projectId) || 0
+      if (now - lastSync > 60_000) {
+        zyteSyncTimestamps.set(filters.projectId, now)
+        void syncZyteRunsForProject(filters.projectId).catch((syncErr) => {
+          console.warn("Error syncing Zyte runs:", syncErr)
+        })
       }
     }
 
@@ -385,14 +468,15 @@ export async function getRunById(runId: string): Promise<CrawlRun | null> {
         EXISTS(SELECT 1 FROM exports e WHERE e.run_id = r.id AND e.status = 'READY') as has_export,
         r.created_at,
         r.updated_at,
-        COUNT(i.id) as items_count
+        CASE
+          WHEN r.item_count > 0 THEN r.item_count
+          ELSE (SELECT COUNT(*) FROM crawl_items i WHERE i.run_id = r.id)
+        END as items_count
       FROM crawl_runs r
       JOIN projects p ON p.id = r.project_id
       LEFT JOIN deployments d ON d.id = r.deployment_id
       LEFT JOIN storages s ON s.id = r.storage_id
-      LEFT JOIN crawl_items i ON i.run_id = r.id
       WHERE r.id = ${runId}::uuid
-      GROUP BY r.id, p.name, d.image, s.name, s.type, s.config
       LIMIT 1
     `
 
@@ -694,6 +778,7 @@ export async function getRunRequests(
         FROM crawl_requests
         WHERE run_id = ${runId}::uuid
         ORDER BY id ASC
+        LIMIT ${Math.max(limit + offset, 2000)}
       `
 
       if (rows && rows.length > 0) {

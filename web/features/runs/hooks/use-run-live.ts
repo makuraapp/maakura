@@ -21,9 +21,9 @@ export function useRunLive(initialRun: CrawlRun) {
       if (!data || isTerminalStatus(data.status)) {
         return false
       }
-      return 1000
+      return 2000
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   })
 
   const currentRun = runQuery.data || initialRun
@@ -33,7 +33,7 @@ export function useRunLive(initialRun: CrawlRun) {
   const logsQuery = useQuery({
     queryKey: ["run-logs", initialRun.id],
     queryFn: async (): Promise<CrawlLog[]> => {
-      const res = await fetch(`/api/runs/${encodedId}/logs?limit=5000`, { cache: "no-store" })
+      const res = await fetch(`/api/runs/${encodedId}/logs?limit=1000`, { cache: "no-store" })
       if (!res.ok) throw new Error("Failed to fetch logs")
       const json = await res.json()
       return json.data || []
@@ -41,9 +41,9 @@ export function useRunLive(initialRun: CrawlRun) {
     refetchInterval: () => {
       const runData = runQuery.data || initialRun
       if (isTerminalStatus(runData.status)) return false
-      return 1000
+      return 2500
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   })
 
   // 3. Stats Polling
@@ -58,16 +58,16 @@ export function useRunLive(initialRun: CrawlRun) {
     refetchInterval: () => {
       const runData = runQuery.data || initialRun
       if (isTerminalStatus(runData.status)) return false
-      return 1500
+      return 3000
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   })
 
   // 4. Items Polling
   const itemsQuery = useQuery({
     queryKey: ["run-items", initialRun.id],
     queryFn: async (): Promise<{ items: CrawlItem[]; total: number }> => {
-      const res = await fetch(`/api/runs/${encodedId}/items?limit=500`, { cache: "no-store" })
+      const res = await fetch(`/api/runs/${encodedId}/items?limit=200`, { cache: "no-store" })
       if (!res.ok) return { items: [], total: 0 }
       const json = await res.json()
       
@@ -86,9 +86,9 @@ export function useRunLive(initialRun: CrawlRun) {
     refetchInterval: () => {
       const runData = runQuery.data || initialRun
       if (isTerminalStatus(runData.status)) return false
-      return 1000
+      return 3000
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   })
 
   const itemsData = itemsQuery.data?.items || []
@@ -103,7 +103,7 @@ export function useRunLive(initialRun: CrawlRun) {
   const requestsQuery = useQuery({
     queryKey: ["run-requests", initialRun.id],
     queryFn: async (): Promise<{ requests: CrawlRequest[]; total: number; summary: any }> => {
-      const res = await fetch(`/api/runs/${encodedId}/requests?limit=1000`, { cache: "no-store" })
+      const res = await fetch(`/api/runs/${encodedId}/requests?limit=500`, { cache: "no-store" })
       if (!res.ok) return { requests: [], total: 0, summary: null }
       const json = await res.json()
       return {
@@ -115,9 +115,9 @@ export function useRunLive(initialRun: CrawlRun) {
     refetchInterval: () => {
       const runData = runQuery.data || initialRun
       if (isTerminalStatus(runData.status)) return false
-      return 1000
+      return 3000
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
   })
 
   const requestsData = requestsQuery.data?.requests || []

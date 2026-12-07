@@ -2,15 +2,22 @@ import pg from "pg"
 import bcrypt from "bcryptjs"
 import { randomUUID } from "crypto"
 
-let schemaInitialized = false
-let schemaInitPromise: Promise<void> | null = null
-let workspaceSeeded = false
+const globalForSchema = globalThis as unknown as {
+  __maakuraSchemaInitialized?: boolean
+  __maakuraSchemaInitPromise?: Promise<void> | null
+  __maakuraWorkspaceSeeded?: boolean
+  __maakuraWorkspacePromise?: Promise<void> | null
+}
+
+export function isDbReady(): boolean {
+  return Boolean(globalForSchema.__maakuraSchemaInitialized && globalForSchema.__maakuraWorkspaceSeeded)
+}
 
 export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
-  if (schemaInitialized) return
-  if (schemaInitPromise) return schemaInitPromise
+  if (globalForSchema.__maakuraSchemaInitialized) return
+  if (globalForSchema.__maakuraSchemaInitPromise) return globalForSchema.__maakuraSchemaInitPromise
 
-  schemaInitPromise = (async () => {
+  globalForSchema.__maakuraSchemaInitPromise = (async () => {
     const client = await pool.connect()
     try {
       // 0. Extensions
@@ -829,48 +836,54 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
       `)
 
-      // 28. Composite index on crawl_runs for fast latest-run lateral joins and project aggregation
+      // 28. Composite indexes for fast dashboard, runs, and items queries
       await client.query(`
         CREATE INDEX IF NOT EXISTS crawl_runs_project_id_created_at_idx ON crawl_runs (project_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS crawl_runs_created_at_desc_idx ON crawl_runs (created_at DESC);
+        CREATE INDEX IF NOT EXISTS crawl_runs_status_idx ON crawl_runs (status);
+        CREATE INDEX IF NOT EXISTS crawl_items_run_id_id_idx ON crawl_items (run_id, id);
+        CREATE INDEX IF NOT EXISTS exports_run_id_status_idx ON exports (run_id, status);
       `)
 
       // Seed RBAC data for pre-existing databases
       const { seedRbac } = await import("./rbac/seed")
       await seedRbac(pool)
 
-      schemaInitialized = true
+      globalForSchema.__maakuraSchemaInitialized = true
     } catch (err) {
       console.error("[SchemaInit] Error ensuring database schema:", err)
-      schemaInitPromise = null
+      globalForSchema.__maakuraSchemaInitPromise = null
       throw err
     } finally {
       client.release()
     }
   })()
 
-  return schemaInitPromise
+  return globalForSchema.__maakuraSchemaInitPromise
 }
 
 export async function ensureWorkspace(pool: pg.Pool): Promise<void> {
-  if (workspaceSeeded) return
+  if (globalForSchema.__maakuraWorkspaceSeeded) return
+  if (globalForSchema.__maakuraWorkspacePromise) return globalForSchema.__maakuraWorkspacePromise
 
-  try {
-    const client = await pool.connect()
+  globalForSchema.__maakuraWorkspacePromise = (async () => {
     try {
-      const ws = await client.query("SELECT id FROM workspaces LIMIT 1")
+      const ws = await pool.query("SELECT id FROM workspaces LIMIT 1")
       if (ws.rows.length > 0) {
-        workspaceSeeded = true
+        globalForSchema.__maakuraWorkspaceSeeded = true
         return
       }
 
       // No workspace — seed one
       const { seedRbac } = await import("./rbac/seed")
       await seedRbac(pool)
-      workspaceSeeded = true
+      globalForSchema.__maakuraWorkspaceSeeded = true
+    } catch (err) {
+      console.warn("[SchemaInit] ensureWorkspace warning:", err)
     } finally {
-      client.release()
+      globalForSchema.__maakuraWorkspacePromise = null
     }
-  } catch (err) {
-    console.warn("[SchemaInit] ensureWorkspace warning:", err)
-  }
+  })()
+
+  return globalForSchema.__maakuraWorkspacePromise
 }

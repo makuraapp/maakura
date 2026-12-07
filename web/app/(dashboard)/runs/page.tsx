@@ -4,7 +4,7 @@ import { getDefaultWorkspace, getWorkspaceMember, getWorkspacePermissions, hasPe
 import { Permissions } from "@/lib/rbac/permissions"
 import { PageHeader } from "@/components/layout/page-header"
 import { StatTile } from "@/components/shared/stat-tile"
-import { getRuns } from "@/features/runs/queries/get-runs"
+import { getRuns, getRunsSummary } from "@/features/runs/queries/get-runs"
 import { getProjects } from "@/features/projects/queries/get-projects"
 import { RunTableWithPolling } from "@/features/runs/components/run-table-with-polling"
 import { Play, Activity, CheckCircle2, AlertTriangle, Database } from "lucide-react"
@@ -34,23 +34,16 @@ export default async function RunsPage() {
   const permissions = getWorkspacePermissions(workspaceRole)
   if (!hasPermission(permissions, Permissions.RUN_VIEW)) redirect("/")
 
-  const [{ runs }, projects] = await Promise.all([
-    getRuns({ limit: 1000 }),
+  const [{ runs }, summary, projects] = await Promise.all([
+    getRuns({ limit: 200 }),
+    getRunsSummary(),
     getProjects(),
   ])
 
-  const totalCrawls = runs.length
-  const activeRunsCount = runs.filter((r) =>
-    r.status === "QUEUED" || r.status === "STARTING" || r.status === "RUNNING"
-  ).length
-  const succeededCount = runs.filter((r) => r.status === "SUCCEEDED").length
-  const failedCount = runs.filter((r) =>
-    r.status === "FAILED" || r.status === "TIMEOUT" || r.status === "LOST" || r.status === "STARTUP_FAILED"
-  ).length
+  const { totalCrawls, activeRunsCount, succeededCount, failedCount, totalItems } = summary
   const totalFinished = succeededCount + failedCount
   const successRate = totalFinished > 0 ? Math.round((succeededCount / totalFinished) * 100) : 100
   const failRate = totalFinished > 0 ? Math.round((failedCount / totalFinished) * 100) : 0
-  const totalItems = runs.reduce((acc, r) => acc + (r.itemsCount ?? r.itemCount ?? 0), 0)
 
   const projectOptions = projects.map((p) => ({
     id: p.id,

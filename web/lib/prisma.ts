@@ -1,27 +1,37 @@
 import pg from "pg"
-import { ensureDatabaseSchema, ensureWorkspace } from "./schema-init"
+import { ensureDatabaseSchema, ensureWorkspace, isDbReady } from "./schema-init"
 
-// Create connection pool using DATABASE_URL
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL || "postgresql://platform:platform@192.168.1.66:5432/platform?schema=public&sslmode=disable",
-})
+const globalForDb = globalThis as unknown as {
+  __maakuraPgPool?: pg.Pool
+}
+
+// Reuse a single connection pool across Next.js route chunks & HMR reloads
+const pool =
+  globalForDb.__maakuraPgPool ??
+  new pg.Pool({
+    connectionString:
+      process.env.DATABASE_URL ||
+      "postgresql://platform:platform@192.168.1.66:5432/platform?schema=public&sslmode=disable",
+    max: Number(process.env.PG_POOL_MAX || 20),
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  })
+
+globalForDb.__maakuraPgPool = pool
 
 export async function query<T = any>(text: string, params: any[] = []): Promise<T[]> {
-  try {
-    await ensureDatabaseSchema(pool)
-  } catch (err) {
-    console.warn("[DB] Schema ensure warning:", err)
+  if (!isDbReady()) {
+    try {
+      await ensureDatabaseSchema(pool)
+    } catch (err) {
+      console.warn("[DB] Schema ensure warning:", err)
+    }
+
+    await ensureWorkspace(pool)
   }
 
-  await ensureWorkspace(pool)
-
-  const client = await pool.connect()
-  try {
-    const res = await client.query(text, params)
-    return res.rows
-  } finally {
-    client.release()
-  }
+  const res = await pool.query(text, params)
+  return res.rows
 }
 
 export async function sql<T = any>(

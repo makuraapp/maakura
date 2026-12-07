@@ -53,14 +53,29 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
     const summaryPromise = db.sql<SummaryRow>`
       SELECT
         (SELECT COUNT(*) FROM projects) as total_projects,
-        (SELECT COUNT(*) FROM crawl_runs WHERE status IN ('QUEUED', 'STARTING', 'RUNNING')) as active_runs,
-        (SELECT COUNT(*) FROM crawl_runs WHERE status = 'QUEUED') as queued_runs,
-        (SELECT COUNT(*) FROM crawl_runs WHERE status = 'SUCCEEDED') as succeeded_runs,
-        (SELECT COUNT(*) FROM crawl_runs WHERE status IN ('FAILED', 'TIMEOUT', 'LOST')) as failed_runs,
-        (SELECT COUNT(*) FROM crawl_items) as total_items
+        COUNT(*) FILTER (WHERE status IN ('QUEUED', 'STARTING', 'RUNNING')) as active_runs,
+        COUNT(*) FILTER (WHERE status = 'QUEUED') as queued_runs,
+        COUNT(*) FILTER (WHERE status = 'SUCCEEDED') as succeeded_runs,
+        COUNT(*) FILTER (WHERE status IN ('FAILED', 'TIMEOUT', 'LOST')) as failed_runs,
+        CASE
+          WHEN COALESCE(SUM(item_count), 0) > 0 THEN SUM(item_count)
+          ELSE (SELECT COUNT(*) FROM crawl_items)
+        END as total_items
+      FROM crawl_runs
     `
 
     const recentPromise = db.sql<RecentRunRow>`
+      WITH recent_runs AS (
+        SELECT
+          id, project_id, deployment_id, spider_name, status, trigger_type,
+          qa_status, container_id, worker_id, started_at, finished_at,
+          exit_code, error, retry_count, max_retries, timeout_seconds,
+          item_count, resource_limits, proxy_config, spider_args,
+          created_at, updated_at
+        FROM crawl_runs
+        ORDER BY created_at DESC
+        LIMIT 10
+      )
       SELECT
         r.id,
         r.project_id,
@@ -85,14 +100,14 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
         r.spider_args,
         r.created_at,
         r.updated_at,
-        COUNT(i.id) as items_count
-      FROM crawl_runs r
+        CASE
+          WHEN r.item_count > 0 THEN r.item_count
+          ELSE (SELECT COUNT(*) FROM crawl_items i WHERE i.run_id = r.id)
+        END as items_count
+      FROM recent_runs r
       JOIN projects p ON p.id = r.project_id
-      JOIN deployments d ON d.id = r.deployment_id
-      LEFT JOIN crawl_items i ON i.run_id = r.id
-      GROUP BY r.id, p.name, d.image
+      LEFT JOIN deployments d ON d.id = r.deployment_id
       ORDER BY r.created_at DESC
-      LIMIT 10
     `
 
     const [summaryRows, recentRows] = await Promise.all([summaryPromise, recentPromise])
