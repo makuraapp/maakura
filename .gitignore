@@ -28,3 +28,4 @@ worker/data/runs/
 .env.*.local
 !.env.example
 !worker/.env.example
+package.json
