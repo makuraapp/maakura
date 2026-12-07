@@ -1,11 +1,30 @@
-.agents/
-worker/data/runs/
-data/
+# Dependencies
 node_modules/
-.vite/
+.venv/
+venv/
 
+# Build & framework caches
+.next/
+dist/
+build/
+.vite/
+.pytest_cache/
 __pycache__/
 *.pyc
+*.pyo
 *.egg
-.env
+*.egg-info/
 
+# Local runtime & data
+data/
+worker/data/runs/
+.agents/
+*.log
+.DS_Store
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+!worker/.env.example
