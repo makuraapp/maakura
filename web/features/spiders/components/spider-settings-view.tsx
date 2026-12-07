@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Clock,
   Shield,
+  Server,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -67,6 +68,9 @@ export function SpiderSettingsView({
   const [defaultProxyProfileId, setDefaultProxyProfileId] = useState<string>(
     spider.defaultProxyProfileId || "__none__"
   )
+  const [defaultComputeTargetId, setDefaultComputeTargetId] = useState<string>(
+    spider.defaultComputeTargetId || "__local__"
+  )
   const [proxyProfiles, setProxyProfiles] = useState<
     Array<{
       id: string
@@ -75,17 +79,29 @@ export function SpiderSettingsView({
       activeProxies: number
     }>
   >([])
+  const [computeTargets, setComputeTargets] = useState<
+    Array<{
+      id: string
+      name: string
+      type: string
+      region: string
+    }>
+  >([])
 
   useEffect(() => {
     let active = true
-    fetch("/api/proxies?enabledOnly=true")
-      .then((r) => r.json())
-      .then((res) => {
-        if (active && res?.success && Array.isArray(res.data)) {
-          setProxyProfiles(res.data)
-        }
-      })
-      .catch(() => {})
+    Promise.all([
+      fetch("/api/proxies?enabledOnly=true").then((r) => r.json()).catch(() => null),
+      fetch("/api/compute?enabledOnly=true").then((r) => r.json()).catch(() => null),
+    ]).then(([proxyRes, computeRes]) => {
+      if (!active) return
+      if (proxyRes?.success && Array.isArray(proxyRes.data)) {
+        setProxyProfiles(proxyRes.data)
+      }
+      if (computeRes?.success && Array.isArray(computeRes.data)) {
+        setComputeTargets(computeRes.data)
+      }
+    })
     return () => {
       active = false
     }
@@ -129,6 +145,10 @@ export function SpiderSettingsView({
         defaultProxyProfileId:
           defaultProxyProfileId && defaultProxyProfileId !== "__none__"
             ? defaultProxyProfileId
+            : null,
+        defaultComputeTargetId:
+          defaultComputeTargetId && defaultComputeTargetId !== "__local__"
+            ? defaultComputeTargetId
             : null,
         telemetryConfig: {
           mode: telemetryMode,
@@ -576,6 +596,63 @@ export function SpiderSettingsView({
                     {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Default Compute Target Section */}
+        <div className="pt-4 border-t border-border space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                <Server className="size-4 text-primary" />
+                <span>Default Compute Target</span>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Choose where this spider&apos;s containers execute by default — Local Docker, AWS ECS Fargate, or Google Cloud Run Jobs.
+              </p>
+            </div>
+            <a
+              href="/compute"
+              className="text-xs text-primary hover:underline font-medium shrink-0"
+            >
+              Manage Compute
+            </a>
+          </div>
+
+          <div className="max-w-md space-y-1.5">
+            <Label htmlFor="spider-default-compute" className="text-xs">
+              Execution Runner
+            </Label>
+            <Select
+              value={defaultComputeTargetId}
+              onValueChange={(val: any) => setDefaultComputeTargetId(val || "__local__")}
+              disabled={loading}
+            >
+              <SelectTrigger id="spider-default-compute" className="h-9 text-xs">
+                <SelectValue placeholder="Local Docker (Default)">
+                  {(value: any) => {
+                    if (!value || value === "__local__") return "Local Docker (Default)"
+                    const ct = computeTargets.find((t) => t.id === value)
+                    if (!ct) return spider.defaultComputeTargetName || "Selected Compute Target"
+                    const providerLabel = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
+                    return `${ct.name} (${providerLabel}${ct.region ? ` · ${ct.region}` : ""})`
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__local__" className="text-xs">
+                  Local Docker (Default)
+                </SelectItem>
+                {computeTargets.map((ct) => {
+                  const providerLabel = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
+                  return (
+                    <SelectItem key={ct.id} value={ct.id} className="text-xs">
+                      {ct.name} ({providerLabel}{ct.region ? ` · ${ct.region}` : ""})
+                    </SelectItem>
+                  )
+                })}
               </SelectContent>
             </Select>
           </div>

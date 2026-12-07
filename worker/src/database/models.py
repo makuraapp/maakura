@@ -183,6 +183,9 @@ class CrawlSchedule(Base):
     proxy_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("proxy_profiles.id", ondelete="SET NULL"), nullable=True
     )
+    compute_target_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("compute_targets.id", ondelete="SET NULL"), nullable=True
+    )
     last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -272,6 +275,9 @@ class Crawler(Base):
     default_proxy_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("proxy_profiles.id", ondelete="SET NULL"), nullable=True
     )
+    default_compute_target_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("compute_targets.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )
@@ -303,6 +309,26 @@ class ProxyProfile(Base):
     )
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class ComputeTarget(Base):
+    __tablename__ = "compute_targets"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    type: Mapped[str] = mapped_column(String(32), nullable=False)  # aws_ecs | gcp_cloud_run
+    config: Mapped[Dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), default=dict, nullable=False
+    )
+    credentials: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )
@@ -451,6 +477,9 @@ class CrawlRun(Base):
     )
     proxy_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("proxy_profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    compute_target_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("compute_targets.id", ondelete="SET NULL"), nullable=True
     )
     proxy_config: Mapped[Optional[Dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=True

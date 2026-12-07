@@ -18,6 +18,7 @@ import {
 	Eye,
 	Wrench,
 	Zap,
+	Server,
 } from "lucide-react";
 import { McpIcon } from "@/components/icons/mcp-icon";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,12 @@ const MAIN_NAV_ITEMS = [
 		title: "Proxies",
 		href: "/proxies",
 		icon: Shield,
+		exact: false,
+	},
+	{
+		title: "Compute",
+		href: "/compute",
+		icon: Server,
 		exact: false,
 	},
 	{

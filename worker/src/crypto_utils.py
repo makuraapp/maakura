@@ -6,14 +6,18 @@ import os
 from typing import Any, Dict, Optional
 
 
-def _get_encryption_key() -> bytes:
-    secret = (
+def _get_encryption_keys() -> list[bytes]:
+    env_secret = (
         os.environ.get("ENCRYPTION_KEY")
         or os.environ.get("NEXTAUTH_SECRET")
         or os.environ.get("SECRET_KEY")
-        or "scrapy-platform-default-secure-secret-key-32b"
     )
-    return hashlib.sha256(secret.encode("utf-8")).digest()
+    secrets = []
+    if env_secret:
+        secrets.append(env_secret)
+    secrets.append("maakura-default-secure-secret-key-32b")
+    secrets.append("scrapy-platform-default-secure-secret-key-32b")
+    return [hashlib.sha256(s.encode("utf-8")).digest() for s in secrets]
 
 
 def decrypt_credentials(encrypted_str: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -27,19 +31,26 @@ def decrypt_credentials(encrypted_str: Optional[str]) -> Optional[Dict[str, Any]
             return None
 
         _, iv_hex, tag_hex, cipher_hex = parts
-        key = _get_encryption_key()
-
         iv = bytes.fromhex(iv_hex)
         tag = bytes.fromhex(tag_hex)
         ciphertext = bytes.fromhex(cipher_hex)
 
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-            aesgcm = AESGCM(key)
-            decrypted_bytes = aesgcm.decrypt(iv, ciphertext + tag, None)
-            plaintext = decrypted_bytes.decode("utf-8")
         except ImportError:
-            # Fallback if cryptography library is not yet installed in runtime
+            return None
+
+        plaintext = None
+        for key in _get_encryption_keys():
+            try:
+                aesgcm = AESGCM(key)
+                decrypted_bytes = aesgcm.decrypt(iv, ciphertext + tag, None)
+                plaintext = decrypted_bytes.decode("utf-8")
+                break
+            except Exception:
+                continue
+
+        if plaintext is None:
             return None
 
         try:

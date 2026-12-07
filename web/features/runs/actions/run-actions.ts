@@ -27,6 +27,8 @@ export async function createRunAction(input: CreateRunInput) {
       memoryLimit: input.memoryLimit,
       timeoutSeconds: input.timeoutSeconds,
       proxyProfileId: input.proxyProfileId || undefined,
+      computeTargetId: input.computeTargetId || undefined,
+      skipDefaultCompute: input.skipDefaultCompute || undefined,
       proxyUrl: input.proxyUrl || undefined,
       proxyUrls: input.proxyUrls && input.proxyUrls.length > 0 ? input.proxyUrls : undefined,
       proxyRotationStrategy: input.proxyRotationStrategy || undefined,
@@ -73,17 +75,19 @@ export async function createRunAction(input: CreateRunInput) {
     const safeScheduleId = (validated.scheduleId && uuidRegex.test(validated.scheduleId)) ? validated.scheduleId : null
     const safeStorageId = (targetStorageId && uuidRegex.test(targetStorageId)) ? targetStorageId : null
 
-    // 1b. Load default spider arguments, telemetry, and default proxy profile configured on the spider
+    // 1b. Load default spider arguments, telemetry, proxy profile, and compute target configured on the spider
     let defaultSpiderArgs: Record<string, any> = {}
     let spiderTelemetryConfig: Record<string, any> = {}
     let spiderDefaultProxyProfileId: string | null = null
+    let spiderDefaultComputeTargetId: string | null = null
     try {
       const crawlerRows = (await db.sql<{
         spider_args?: Record<string, any>
         telemetry_config?: Record<string, any>
         default_proxy_profile_id?: string | null
+        default_compute_target_id?: string | null
       }>`
-        SELECT spider_args, telemetry_config, default_proxy_profile_id
+        SELECT spider_args, telemetry_config, default_proxy_profile_id, default_compute_target_id
         FROM crawlers
         WHERE project_id = ${validated.projectId}::uuid
           AND spider_name = ${validated.spiderName}
@@ -95,9 +99,29 @@ export async function createRunAction(input: CreateRunInput) {
         if (crawlerRows[0].default_proxy_profile_id) {
           spiderDefaultProxyProfileId = crawlerRows[0].default_proxy_profile_id
         }
+        if (crawlerRows[0].default_compute_target_id) {
+          spiderDefaultComputeTargetId = crawlerRows[0].default_compute_target_id
+        }
       }
     } catch {
       // Ignore if table/col issue
+    }
+
+    // Resolve compute target: explicit > spider default (unless skipDefaultCompute)
+    let resolvedComputeTargetId: string | null = null
+    let resolvedProvider = "docker"
+    const candidateComputeId =
+      validated.computeTargetId || (!validated.skipDefaultCompute ? spiderDefaultComputeTargetId : null)
+    if (candidateComputeId && uuidRegex.test(candidateComputeId)) {
+      const ctRows = (await db.sql<{ id: string; type: string; enabled: boolean }>`
+        SELECT id, type, enabled FROM compute_targets WHERE id = ${candidateComputeId}::uuid LIMIT 1
+      `) as any[]
+      if (ctRows.length > 0 && ctRows[0].enabled) {
+        resolvedComputeTargetId = ctRows[0].id
+        resolvedProvider = ctRows[0].type
+      } else if (validated.computeTargetId) {
+        return { success: false, error: "Selected compute target is not available or disabled." }
+      }
     }
 
     // Resolve proxy config: explicit run selection > spider's default proxy profile (unless skipped)
@@ -281,22 +305,25 @@ export async function createRunAction(input: CreateRunInput) {
       targetDeploymentId = depRows[0].id
     }
 
-    // 3b. Validate that Docker image exists locally or in registry before queueing run
-    const chosenDep = (await db.sql<{ id: string; image: string; image_digest: string | null; git_commit: string | null; version: string | null }>`
-      SELECT id, image, image_digest, git_commit, version
-      FROM deployments
-      WHERE id = ${targetDeploymentId}::uuid
-      LIMIT 1
-    `) as any[]
+    // 3b. Validate that Docker image exists locally or in registry before queueing local Docker run
+    // (Skip local daemon check for remote cloud targets like AWS ECS / GCP Cloud Run)
+    if (!resolvedComputeTargetId) {
+      const chosenDep = (await db.sql<{ id: string; image: string; image_digest: string | null; git_commit: string | null; version: string | null }>`
+        SELECT id, image, image_digest, git_commit, version
+        FROM deployments
+        WHERE id = ${targetDeploymentId}::uuid
+        LIMIT 1
+      `) as any[]
 
-    if (chosenDep.length > 0) {
-      const { DockerImageService } = await import("@/lib/services/docker-image-service")
-      const imageStatus = await DockerImageService.checkImage(chosenDep[0].image, chosenDep[0].image_digest)
-      if (imageStatus.exists === false) {
-        const depLabel = chosenDep[0].version || chosenDep[0].git_commit?.slice(0, 7) || chosenDep[0].id.slice(0, 8)
-        return {
-          success: false,
-          error: `Docker image "${chosenDep[0].image}" (deployment ${depLabel}) was not found in local Docker daemon or connected registry. Please build or deploy the crawler first.`,
+      if (chosenDep.length > 0) {
+        const { DockerImageService } = await import("@/lib/services/docker-image-service")
+        const imageStatus = await DockerImageService.checkImage(chosenDep[0].image, chosenDep[0].image_digest)
+        if (imageStatus.exists === false) {
+          const depLabel = chosenDep[0].version || chosenDep[0].git_commit?.slice(0, 7) || chosenDep[0].id.slice(0, 8)
+          return {
+            success: false,
+            error: `Docker image "${chosenDep[0].image}" (deployment ${depLabel}) was not found in local Docker daemon or connected registry. Please build or deploy the crawler first.`,
+          }
         }
       }
     }
@@ -317,6 +344,7 @@ export async function createRunAction(input: CreateRunInput) {
         max_retries,
         resource_limits,
         proxy_profile_id,
+        compute_target_id,
         proxy_config,
         spider_args,
         timeout_seconds,
@@ -332,13 +360,14 @@ export async function createRunAction(input: CreateRunInput) {
         ${safeStorageId}::uuid,
         ${safeScheduleId}::uuid,
         ${validated.triggerType || "MANUAL"},
-        'docker',
+        ${resolvedProvider},
         ${validated.spiderName},
         'QUEUED',
         0,
         3,
         ${JSON.stringify(resourceLimits)}::jsonb,
         ${resolvedProxyProfileId}::uuid,
+        ${resolvedComputeTargetId}::uuid,
         ${proxyConfig ? JSON.stringify(proxyConfig) : null}::jsonb,
         ${JSON.stringify(finalSpiderArgs)}::jsonb,
         ${validated.timeoutSeconds ?? null},

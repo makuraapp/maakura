@@ -157,6 +157,14 @@ class CronScheduler:
                         effective_proxy_profile_id
                     )
 
+                    effective_compute_target_id = getattr(
+                        schedule, "compute_target_id", None
+                    ) or repo.get_crawler_default_compute_target_id(
+                        schedule.project_id, schedule.spider_name
+                    )
+                    compute_target = repo.get_compute_target(effective_compute_target_id)
+                    run_provider = compute_target.type if compute_target else "docker"
+
                     run = repo.create_run(
                         project_id=schedule.project_id,
                         deployment_id=deployment.id,
@@ -164,6 +172,8 @@ class CronScheduler:
                         spider_args=schedule.spider_args or {},
                         proxy_config=proxy_config,
                         proxy_profile_id=effective_proxy_profile_id,
+                        compute_target_id=compute_target.id if compute_target else None,
+                        provider=run_provider,
                         max_retries=schedule.max_retries,
                         timeout_seconds=schedule.timeout_seconds,
                         schedule_id=schedule.id,

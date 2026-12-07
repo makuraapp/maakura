@@ -11,6 +11,7 @@ import {
   Trash2,
   Bug,
   Shield,
+  Server,
 } from "lucide-react"
 import {
   Dialog,
@@ -52,6 +53,8 @@ interface ScheduleDialogProps {
     name: string
     defaultProxyProfileId?: string | null
     defaultProxyProfileName?: string | null
+    defaultComputeTargetId?: string | null
+    defaultComputeTargetName?: string | null
   }>
   scheduleToEdit?: CrawlSchedule | null
   onSuccess?: () => void
@@ -152,6 +155,12 @@ export function ScheduleDialog({
   >([])
   const [proxyProfileId, setProxyProfileId] = useState<string>(
     scheduleToEdit?.proxyProfileId || "__none__"
+  )
+  const [computeTargets, setComputeTargets] = useState<
+    Array<{ id: string; name: string; type: string; region: string }>
+  >([])
+  const [computeTargetId, setComputeTargetId] = useState<string>(
+    scheduleToEdit?.computeTargetId || "__none__"
   )
 
   // Spider arguments (KV & JSON modes)
@@ -262,6 +271,7 @@ export function ScheduleDialog({
       setMisfirePolicy(scheduleToEdit.misfirePolicy)
       setEnabled(scheduleToEdit.enabled)
       setProxyProfileId(scheduleToEdit.proxyProfileId || "__none__")
+      setComputeTargetId(scheduleToEdit.computeTargetId || "__none__")
 
       if (scheduleToEdit.spiderArgs && Object.keys(scheduleToEdit.spiderArgs).length > 0) {
         const pairs = Object.entries(scheduleToEdit.spiderArgs).map(([k, v]) => ({
@@ -288,20 +298,26 @@ export function ScheduleDialog({
       setArgPairs([])
       setSelectedSpider(effectiveSpider)
       setProxyProfileId("__none__")
+      setComputeTargetId("__none__")
     }
   }, [open, scheduleToEdit, effectiveSpider])
 
-  // Load enabled proxy profiles when dialog opens
+  // Load enabled proxy profiles & compute targets when dialog opens
   useEffect(() => {
     if (!open) return
     let active = true
-    fetch("/api/proxies?enabledOnly=true")
-      .then((r) => r.json())
-      .then((res) => {
-        if (!active || !res?.success || !Array.isArray(res.data)) return
-        setProxyProfiles(res.data)
-      })
-      .catch(() => {})
+    Promise.all([
+      fetch("/api/proxies?enabledOnly=true").then((r) => r.json()).catch(() => null),
+      fetch("/api/compute?enabledOnly=true").then((r) => r.json()).catch(() => null),
+    ]).then(([proxyRes, computeRes]) => {
+      if (!active) return
+      if (proxyRes?.success && Array.isArray(proxyRes.data)) {
+        setProxyProfiles(proxyRes.data)
+      }
+      if (computeRes?.success && Array.isArray(computeRes.data)) {
+        setComputeTargets(computeRes.data)
+      }
+    })
     return () => {
       active = false
     }
@@ -313,6 +329,10 @@ export function ScheduleDialog({
   const spiderDefaultProfileName =
     selectedCrawlerObj?.defaultProxyProfileName ||
     proxyProfiles.find((p) => p.id === selectedCrawlerObj?.defaultProxyProfileId)?.name ||
+    null
+  const spiderDefaultComputeName =
+    selectedCrawlerObj?.defaultComputeTargetName ||
+    computeTargets.find((t) => t.id === selectedCrawlerObj?.defaultComputeTargetId)?.name ||
     null
 
   const addArgPair = () => setArgPairs([...argPairs, { key: "", value: "" }])
@@ -422,6 +442,7 @@ export function ScheduleDialog({
         misfirePolicy,
         enabled,
         proxyProfileId: proxyProfileId && proxyProfileId !== "__none__" ? proxyProfileId : null,
+        computeTargetId: computeTargetId && computeTargetId !== "__none__" ? computeTargetId : null,
         nextRunAt: nextRunAnchor,
       }
 
@@ -859,6 +880,51 @@ export function ScheduleDialog({
               </SelectContent>
             </Select>
           </div>
+
+          {/* 6c. Compute Target Selector */}
+          {computeTargets.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="schedule-compute-target" className="text-xs font-semibold flex items-center gap-1.5">
+                <Server className="size-3.5 text-muted-foreground" />
+                <span>Compute Target</span>
+              </Label>
+              <Select
+                value={computeTargetId}
+                onValueChange={(val: any) => setComputeTargetId(val || "__none__")}
+              >
+                <SelectTrigger id="schedule-compute-target" className="h-9 text-xs">
+                  <SelectValue placeholder="Use Spider Default">
+                    {(value: any) => {
+                      if (!value || value === "__none__") {
+                        return spiderDefaultComputeName
+                          ? `Use Spider Default (${spiderDefaultComputeName})`
+                          : "Use Spider Default (Local Docker)"
+                      }
+                      const ct = computeTargets.find((t) => t.id === value)
+                      if (!ct) return scheduleToEdit?.computeTargetName || "Selected Compute Target"
+                      const label = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
+                      return `${ct.name} (${label}${ct.region ? ` · ${ct.region}` : ""})`
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__" className="text-xs">
+                    {spiderDefaultComputeName
+                      ? `Use Spider Default (${spiderDefaultComputeName})`
+                      : "Use Spider Default (Local Docker)"}
+                  </SelectItem>
+                  {computeTargets.map((ct) => {
+                    const label = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
+                    return (
+                      <SelectItem key={ct.id} value={ct.id} className="text-xs">
+                        {ct.name} ({label}{ct.region ? ` · ${ct.region}` : ""})
+                      </SelectItem>
+                    )
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* 7. Enable Spider Schedule Switch */}
           <div className="flex items-center justify-between pt-1">

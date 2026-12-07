@@ -67,6 +67,7 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
 | **Spider Registry** | Register and version-control Scrapy spider deployments |
 | **Crawl Scheduling** | Cron-based scheduling with configurable triggers and proxy inheritance |
 | **Proxy Profiles & Pools** | UI-managed proxy pools, rotation strategies, per-spider default profiles, and transparent Scrapy middleware injection |
+| **Remote Cloud Containers** | Run spiders on AWS ECS Fargate or Google Cloud Run Jobs alongside local Docker with HTTPS item/log streaming |
 | **Real-time Monitoring** | Live logs, request telemetry, progress tracking, and crawl statistics |
 | **Data Export** | CSV, JSON, and JSONL exports with shareable public links |
 | **Team Collaboration** | Role-based access control (Owner, Admin, Developer, Operator, Viewer) |
@@ -92,6 +93,16 @@ Maakura lets you configure and rotate proxies entirely from the UI — **no prox
    - **Scheduled runs** default to **"Use Spider Default"** and can optionally override with a specific profile per schedule.
 4. **Zero-Code Scrapy Execution:**
    - The worker mounts `PlatformProxyMiddleware` into the crawler container automatically (alongside `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`), handling pool rotation and status-code retries transparently.
+
+---
+
+## Remote Cloud Containers (AWS ECS & Google Cloud Run)
+
+In addition to local Docker containers, Maakura can execute crawlers remotely on **AWS ECS Fargate / Fargate Spot** and **Google Cloud Run Jobs**:
+
+1. **Add Compute Targets (`/compute`):** Configure AWS ECS (cluster, task definition, VPC subnets, IAM credentials) or Google Cloud Run Jobs (GCP project, region, job name, Service Account JSON). Credentials are encrypted with AES-256-GCM.
+2. **Assign Per-Spider or Per-Run:** Set a default compute target in **Spider Settings**, or override per run in the **Run Spider** / **Schedule** dialogs.
+3. **Zero-Code Streaming & Proxies:** Remote containers automatically inject `PlatformProxyMiddleware` (when a proxy profile is active) and stream scraped items and logs back to `/api/runs/<id>/ingest` using a signed per-run HMAC token.
 
 ---
 

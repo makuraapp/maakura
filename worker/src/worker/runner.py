@@ -164,7 +164,8 @@ class RunExecutionTask:
             log.info("run_started", status=RunStatus.RUNNING.value)
             notify_run_event(run_id, "run_started")
 
-        # 3. Execute in backend
+        # 3. Execute in backend (local Docker or remote AWS ECS / GCP Cloud Run)
+        active_backend: ExecutionBackend = self.backend
         result: Optional[ExecutionResult] = None
         try:
             with self.session_factory() as session:
@@ -172,13 +173,32 @@ class RunExecutionTask:
                 run_obj = repo.get_run(run_id)
                 dep_obj = run_obj.deployment
 
-                result = self.backend.execute_run(
-                    run=run_obj,
-                    deployment=dep_obj,
-                    log_callback=handle_log_stream,
-                    item_callback=handle_item_stream,
-                    request_callback=handle_request_stream,
-                )
+                compute_target_id = getattr(run_obj, "compute_target_id", None)
+                if compute_target_id:
+                    target = repo.get_compute_target(compute_target_id)
+                    if not target:
+                        result = ExecutionResult(
+                            exit_code=-1,
+                            is_startup_failure=True,
+                            error="Assigned compute target was not found or is disabled.",
+                        )
+                    elif target.type == "aws_ecs":
+                        from src.execution.aws_ecs_backend import AwsEcsExecutionBackend
+                        active_backend = AwsEcsExecutionBackend(target)
+                    elif target.type == "gcp_cloud_run":
+                        from src.execution.gcp_cloud_run_backend import GcpCloudRunExecutionBackend
+                        active_backend = GcpCloudRunExecutionBackend(target)
+
+                if result is None:
+                    result = active_backend.execute_run(
+                        run=run_obj,
+                        deployment=dep_obj,
+                        log_callback=handle_log_stream,
+                        item_callback=handle_item_stream,
+                        request_callback=handle_request_stream,
+                    )
+                    if run_obj.container_id:
+                        session.commit()
                 log.info(
                     "container_exited",
                     exit_code=result.exit_code,
@@ -255,7 +275,12 @@ class RunExecutionTask:
                 final_output = storage_instance.finalize()
 
                 # Update CrawlRun with output metadata and final item_count
-                total_items = max(len(items), streamed_item_count + len(trailing_items), final_output.item_count)
+                total_items = max(
+                    len(items),
+                    streamed_item_count + len(trailing_items),
+                    final_output.item_count,
+                    int(getattr(run_obj, "item_count", 0) or 0),
+                )
                 repo.update_run_output(
                     run_id=run_id,
                     item_count=total_items,
@@ -400,7 +425,7 @@ class RunExecutionTask:
         # 10. Clean up execution container (preserving image)
         log.info("container_cleanup_started")
         try:
-            self.backend.cleanup_run(run_id)
+            active_backend.cleanup_run(run_id)
             log.info("container_cleanup_completed")
         except Exception as e:
             log.warning("container_cleanup_failed", error=str(e))

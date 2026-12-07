@@ -105,6 +105,8 @@ export async function createScheduleAction(
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
     const safeProxyProfileId =
       data.proxyProfileId && uuidRegex.test(data.proxyProfileId) ? data.proxyProfileId : null
+    const safeComputeTargetId =
+      data.computeTargetId && uuidRegex.test(data.computeTargetId) ? data.computeTargetId : null
 
     const id = crypto.randomUUID()
     const rows = (await db.sql`
@@ -121,6 +123,7 @@ export async function createScheduleAction(
         misfire_policy,
         enabled,
         proxy_profile_id,
+        compute_target_id,
         next_run_at,
         created_at,
         updated_at
@@ -138,6 +141,7 @@ export async function createScheduleAction(
         ${data.misfirePolicy || "RUN_ONCE"},
         ${data.enabled ?? true},
         ${safeProxyProfileId}::uuid,
+        ${safeComputeTargetId}::uuid,
         ${nextRunAt.toISOString()}::timestamptz,
         NOW(),
         NOW()
@@ -192,6 +196,10 @@ export async function updateScheduleAction(
       data.proxyProfileId !== undefined ? data.proxyProfileId : current.proxyProfileId
     const safeProxyProfileId =
       rawProxyProfileId && uuidRegex.test(rawProxyProfileId) ? rawProxyProfileId : null
+    const rawComputeTargetId =
+      data.computeTargetId !== undefined ? data.computeTargetId : current.computeTargetId
+    const safeComputeTargetId =
+      rawComputeTargetId && uuidRegex.test(rawComputeTargetId) ? rawComputeTargetId : null
 
     if (project && project.provider === "zyte" && project.zyteProjectId) {
       try {
@@ -247,6 +255,7 @@ export async function updateScheduleAction(
         misfire_policy = ${misfirePolicy},
         enabled = ${enabled},
         proxy_profile_id = ${safeProxyProfileId}::uuid,
+        compute_target_id = ${safeComputeTargetId}::uuid,
         next_run_at = ${nextRunAt.toISOString()}::timestamptz,
         updated_at = NOW()
       WHERE id = ${scheduleId}::uuid
@@ -401,6 +410,7 @@ export async function runScheduleNowAction(scheduleId: string, projectId: string
       maxRetries: schedule.maxRetries,
       timeoutSeconds: schedule.timeoutSeconds,
       proxyProfileId: schedule.proxyProfileId || undefined,
+      computeTargetId: schedule.computeTargetId || undefined,
     })
 
     if (!runResult.success) {

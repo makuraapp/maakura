@@ -43,6 +43,7 @@ export interface CrawlRun {
     pids?: number | null
   }
   proxyProfileId?: string | null
+  computeTargetId?: string | null
   proxyConfig: {
     enabled?: boolean
     profileId?: string
@@ -120,6 +121,8 @@ export interface CreateRunInput {
   memoryLimit?: string
   timeoutSeconds?: number | null
   proxyProfileId?: string | null
+  computeTargetId?: string | null
+  skipDefaultCompute?: boolean
   proxyUrl?: string
   proxyUrls?: string[]
   proxyRotationStrategy?: "round_robin" | "random" | "sticky"

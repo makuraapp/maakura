@@ -24,6 +24,8 @@ export interface Spider {
   telemetryConfig?: SpiderTelemetryConfig | null
   defaultProxyProfileId?: string | null
   defaultProxyProfileName?: string | null
+  defaultComputeTargetId?: string | null
+  defaultComputeTargetName?: string | null
   createdAt: string
   updatedAt: string
   latestDeployment?: Deployment | null
@@ -47,6 +49,7 @@ export interface CreateSpiderInput {
   spiderArgs?: Record<string, any>
   telemetryConfig?: SpiderTelemetryConfig
   defaultProxyProfileId?: string | null
+  defaultComputeTargetId?: string | null
 }
 
 export interface UpdateSpiderInput {
@@ -59,4 +62,5 @@ export interface UpdateSpiderInput {
   spiderArgs?: Record<string, any>
   telemetryConfig?: SpiderTelemetryConfig
   defaultProxyProfileId?: string | null
+  defaultComputeTargetId?: string | null
 }

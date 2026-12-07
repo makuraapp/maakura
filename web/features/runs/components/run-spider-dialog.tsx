@@ -125,6 +125,12 @@ export function RunSpiderDialog({
     "round_robin" | "random" | "sticky"
   >("round_robin")
 
+  // Compute target state
+  const [computeTargets, setComputeTargets] = useState<
+    Array<{ id: string; name: string; type: string; region: string }>
+  >([])
+  const [computeTargetId, setComputeTargetId] = useState<string>("__local__")
+
   // Project data
   const [isZyte, setIsZyte] = useState(provider === "zyte")
   const [deployments, setDeployments] = useState<any[]>(passedDeployments || [])
@@ -208,6 +214,13 @@ export function RunSpiderDialog({
     }
   }, [open, spiderName, selectedCrawler?.defaultProxyProfileId, initialProxyUrl])
 
+  // Auto-select the spider's default compute target when the selected spider changes
+  useEffect(() => {
+    if (!open) return
+    const defComputeId = selectedCrawler?.defaultComputeTargetId
+    setComputeTargetId(defComputeId || "__local__")
+  }, [open, spiderName, selectedCrawler?.defaultComputeTargetId])
+
   // Auto-select latest deployment when spider changes or when image check completes
   useEffect(() => {
     if (filteredDeployments.length === 0) return
@@ -278,6 +291,7 @@ export function RunSpiderDialog({
         const promises: Promise<any>[] = [
           fetch(`/api/projects/${projectId}`),
           fetch(`/api/proxies?enabledOnly=true`),
+          fetch(`/api/compute?enabledOnly=true`),
         ]
         if (!passedDeployments) promises.push(fetch(`/api/projects/${projectId}/deployments`))
         if (!passedStorages) promises.push(fetch(`/api/projects/${projectId}/storages`))
@@ -286,6 +300,7 @@ export function RunSpiderDialog({
         const results = await Promise.all(promises)
         const projRes = results[0]
         const proxyRes = results[1]
+        const computeRes = results[2]
 
         if (projRes.ok) {
           const p = await projRes.json()
@@ -301,7 +316,13 @@ export function RunSpiderDialog({
           setProxyProfiles(pList)
         }
 
-        let idx = 2
+        if (computeRes && computeRes.ok) {
+          const cr = await computeRes.json()
+          const cTargets = (cr.data || []) as any[]
+          setComputeTargets(cTargets)
+        }
+
+        let idx = 3
         if (!passedDeployments && results[idx]) {
           const d = await results[idx].json()
           const list = (d.data?.deployments || d.deployments || d.data || []) as any[]
@@ -433,6 +454,8 @@ export function RunSpiderDialog({
         proxyUrls: proxyMode === "custom" ? customProxyUrls : undefined,
         proxyRotationStrategy: proxyMode === "custom" ? customRotationStrategy : undefined,
         skipDefaultProxy: proxyMode === "none" ? true : undefined,
+        computeTargetId: computeTargetId && computeTargetId !== "__local__" ? computeTargetId : undefined,
+        skipDefaultCompute: computeTargetId === "__local__" ? true : undefined,
       })
 
       if (res.success && res.data?.id) {
@@ -714,6 +737,48 @@ export function RunSpiderDialog({
                         {s.name} ({s.type.toUpperCase()}) {s.isDefault ? "— Default" : ""}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* Compute Target Selector (Local Docker vs AWS ECS / GCP Cloud Run) */}
+            {!isZyte && computeTargets.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Layers className="size-3.5 text-muted-foreground" />
+                  <span>Compute Target</span>
+                </label>
+                <Select
+                  value={computeTargetId}
+                  onValueChange={(val: any) => setComputeTargetId(val || "__local__")}
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue placeholder="Local Docker">
+                      {(value: any) => {
+                        if (!value || value === "__local__") return "Local Docker"
+                        const ct = computeTargets.find((t) => t.id === value)
+                        if (!ct) return selectedCrawler?.defaultComputeTargetName || "Remote Compute"
+                        const label = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
+                        const isDef = selectedCrawler?.defaultComputeTargetId === ct.id
+                        return `${ct.name} (${label}${ct.region ? ` · ${ct.region}` : ""})${isDef ? " — Spider Default" : ""}`
+                      }}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__local__" className="text-xs">
+                      Local Docker
+                    </SelectItem>
+                    {computeTargets.map((ct) => {
+                      const label = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
+                      const isDef = selectedCrawler?.defaultComputeTargetId === ct.id
+                      return (
+                        <SelectItem key={ct.id} value={ct.id} className="text-xs">
+                          {ct.name} ({label}{ct.region ? ` · ${ct.region}` : ""})
+                          {isDef ? " — Spider Default" : ""}
+                        </SelectItem>
+                      )
+                    })}
                   </SelectContent>
                 </Select>
               </div>

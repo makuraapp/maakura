@@ -78,6 +78,8 @@ class Repository:
         resource_limits: Optional[Dict[str, Any]] = None,
         proxy_config: Optional[Dict[str, Any]] = None,
         proxy_profile_id: Optional[uuid.UUID] = None,
+        compute_target_id: Optional[uuid.UUID] = None,
+        provider: str = "docker",
         spider_args: Optional[Dict[str, Any]] = None,
         timeout_seconds: Optional[int] = None,
         schedule_id: Optional[uuid.UUID] = None,
@@ -90,10 +92,12 @@ class Repository:
             project_id=project_id,
             deployment_id=deployment_id,
             spider_name=spider_name,
+            provider=provider,
             status=RunStatus.QUEUED,
             resource_limits=resource_limits or {},
             proxy_config=proxy_config,
             proxy_profile_id=proxy_profile_id,
+            compute_target_id=compute_target_id,
             spider_args=spider_args or {},
             timeout_seconds=timeout_seconds,
             schedule_id=schedule_id,
@@ -105,6 +109,27 @@ class Repository:
         self.session.add(run)
         self.session.flush()
         return run
+
+    def get_crawler_default_compute_target_id(
+        self, project_id: uuid.UUID, spider_name: str
+    ) -> Optional[uuid.UUID]:
+        """Returns the default_compute_target_id configured on a spider (crawler), if any."""
+        stmt = select(Crawler.default_compute_target_id).where(
+            Crawler.project_id == project_id,
+            Crawler.spider_name == spider_name,
+        )
+        return self.session.scalars(stmt).first()
+
+    def get_compute_target(self, target_id: Optional[uuid.UUID]):
+        """Loads an enabled ComputeTarget by ID."""
+        if not target_id:
+            return None
+        from src.database.models import ComputeTarget
+
+        target = self.session.get(ComputeTarget, target_id)
+        if not target or not target.enabled:
+            return None
+        return target
 
     def get_crawler_default_proxy_profile_id(
         self, project_id: uuid.UUID, spider_name: str

@@ -13,7 +13,8 @@ export default auth((req) => {
     pathname.startsWith("/api/integrations/deployments") ||
     pathname.startsWith("/api/integrations/github/webhook") ||
     pathname.startsWith("/api/cron") ||
-    pathname.startsWith("/api/exports/shared")
+    pathname.startsWith("/api/exports/shared") ||
+    /^\/api\/runs\/[^/]+\/ingest$/.test(pathname)
 
   // API routes: require session, return 401 if missing
   if (pathname.startsWith("/api")) {

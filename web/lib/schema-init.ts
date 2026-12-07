@@ -447,6 +447,32 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
         ADD COLUMN IF NOT EXISTS proxy_profile_id UUID REFERENCES proxy_profiles(id) ON DELETE SET NULL;
       `)
 
+      // 13d. Compute Targets Table (AWS ECS Fargate, Google Cloud Run Jobs)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS compute_targets (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          name VARCHAR(255) NOT NULL UNIQUE,
+          description TEXT,
+          type VARCHAR(32) NOT NULL,
+          config JSONB NOT NULL DEFAULT '{}',
+          credentials TEXT,
+          enabled BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_compute_targets_type ON compute_targets (type);
+        CREATE INDEX IF NOT EXISTS idx_compute_targets_enabled ON compute_targets (enabled);
+
+        ALTER TABLE crawlers
+        ADD COLUMN IF NOT EXISTS default_compute_target_id UUID REFERENCES compute_targets(id) ON DELETE SET NULL;
+
+        ALTER TABLE crawl_schedules
+        ADD COLUMN IF NOT EXISTS compute_target_id UUID REFERENCES compute_targets(id) ON DELETE SET NULL;
+
+        ALTER TABLE crawl_runs
+        ADD COLUMN IF NOT EXISTS compute_target_id UUID REFERENCES compute_targets(id) ON DELETE SET NULL;
+      `)
+
       // 14. Workspaces Table (single default workspace for self-hosted)
       await client.query(`
         CREATE TABLE IF NOT EXISTS workspaces (

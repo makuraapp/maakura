@@ -14,6 +14,8 @@ export interface CrawlSchedule {
   enabled: boolean
   proxyProfileId?: string | null
   proxyProfileName?: string | null
+  computeTargetId?: string | null
+  computeTargetName?: string | null
   lastRunAt?: string | null
   nextRunAt: string
   createdAt: string
@@ -33,6 +35,7 @@ export interface ScheduleInput {
   misfirePolicy?: MisfirePolicy
   enabled?: boolean
   proxyProfileId?: string | null
+  computeTargetId?: string | null
   /** Optional absolute first-run anchor (ISO). If set, the first execution starts at this time. */
   nextRunAt?: string
 }
