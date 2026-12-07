@@ -27,7 +27,7 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
 │                        Web Control Plane                         │
 │              Next.js 16 · React 19 · TypeScript                 │
 │    ┌──────────┬──────────┬──────────┬──────────┬──────────┐     │
-│    │Dashboard │ Projects │  Spiders │   Runs   │ Exports  │     │
+│    │Dashboard │ Projects │  Spiders │   Runs   │ Proxies  │     │
 │    └──────────┴──────────┴──────────┴──────────┴──────────┘     │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ Prisma ORM
@@ -65,14 +65,33 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
 |---------|-------------|
 | **Project Management** | Organize crawlers into projects with team access controls |
 | **Spider Registry** | Register and version-control Scrapy spider deployments |
-| **Crawl Scheduling** | Cron-based scheduling with configurable triggers |
-| **Real-time Monitoring** | Live logs, progress tracking, and crawl statistics |
+| **Crawl Scheduling** | Cron-based scheduling with configurable triggers and proxy inheritance |
+| **Proxy Profiles & Pools** | UI-managed proxy pools, rotation strategies, per-spider default profiles, and transparent Scrapy middleware injection |
+| **Real-time Monitoring** | Live logs, request telemetry, progress tracking, and crawl statistics |
 | **Data Export** | CSV, JSON, and JSONL exports with shareable public links |
 | **Team Collaboration** | Role-based access control (Owner, Admin, Developer, Operator, Viewer) |
 | **QA System** | Automated quality checks on extracted data |
 | **Docker Isolation** | Each crawl runs in a resource-limited, isolated container |
 | **Crash Recovery** | Automatic reconciliation of orphaned containers and interrupted runs |
 | **API Integration** | Connect external services and webhooks |
+
+---
+
+## Proxy Management
+
+Maakura lets you configure and rotate proxies entirely from the UI — **no proxy code required in your Scrapy spiders**:
+
+1. **Create Proxy Profiles (`/proxies`):**
+   - Add a single gateway URL or a multi-proxy pool (individual entries or bulk paste) supporting `http`, `https`, `socks4`, and `socks5` with authentication.
+   - Test proxy reachability and latency directly from the dialog.
+   - Configure **rotation strategy** (`Round Robin`, `Random`, or `Sticky`), **auto-rotate HTTP status codes** (default `403, 429, 503`), and **bypass domains (`NO_PROXY`)**.
+2. **Assign Per-Spider Defaults (Spider Settings):**
+   - Each spider can have its own default proxy profile (e.g., Spider 1 → Residential US Pool, Spider 2 → Datacenter EU Pool, Spider 3 → Direct).
+3. **Run & Schedule Precedence:**
+   - **Manual runs** pre-select the spider's default profile and let you switch to another profile, an ad-hoc custom pool, or **None (Direct)** for that run.
+   - **Scheduled runs** default to **"Use Spider Default"** and can optionally override with a specific profile per schedule.
+4. **Zero-Code Scrapy Execution:**
+   - The worker mounts `PlatformProxyMiddleware` into the crawler container automatically (alongside `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`), handling pool rotation and status-code retries transparently.
 
 ---
 
@@ -97,7 +116,7 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
 - [Docker](https://www.docker.com/) & Docker Compose
 - [PostgreSQL](https://www.postgresql.org/) 16+
 
-### Local Development (this machine, no Docker)
+### Local Development (without Docker)
 
 From the repository root, `npm run dev` starts the whole stack:
 
@@ -105,15 +124,15 @@ From the repository root, `npm run dev` starts the whole stack:
 npm run dev
 ```
 
-- `predev` starts a user-space PostgreSQL 18 instance at `127.0.0.1:5432` (data in `~/.local/pg/data`, no sudo/Docker required).
+- `predev` starts a user-space PostgreSQL instance at `127.0.0.1:5432` (data in `~/.local/pg/data`, no sudo/Docker required).
 - Web control plane: [http://localhost:3000](http://localhost:3000)
 - Python worker: runs directly from `worker/.venv` against the same database.
 - Cloudflare tunnel: a quick tunnel URL is printed in the log (set `TUNNEL_TOKEN` to use a named tunnel instead).
 - First login: there are no seeded users — complete the **Super Admin** setup at `/login`.
-- Configuration lives in `web/.env` (gitignored) and `worker/.env`. Keep `ENCRYPTION_KEY` identical in both.
+- Configuration lives in `web/.env` and `worker/.env` (both gitignored). Keep `ENCRYPTION_KEY` identical in both.
 - `npm run db:init` re-runs schema initialization for both services.
 
-One-time setup on a fresh machine: install web deps (`cd web && npm install`), worker deps (`cd worker && .venv/bin/pip install -r requirements.txt`), and the local Postgres binaries (`apt-get download postgresql-18 postgresql-client-18 libpq5`, then `dpkg-deb -x` each `.deb` into `~/.local/pg`).
+One-time setup on a fresh machine: install web deps (`cd web && npm install`), worker deps (`cd worker && .venv/bin/pip install -r requirements.txt`), and PostgreSQL binaries (or use Docker Compose below).
 
 ### Quick Start (Docker)
 
@@ -121,7 +140,7 @@ The fastest way to get running:
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/maakura.git
+git clone https://github.com/aakashdhakal/maakura.git
 cd maakura
 
 # Copy environment variables
@@ -192,10 +211,10 @@ See [`.env.example`](.env.example) for the full list.
 ## Project Structure
 
 ```
-platform/
+maakura/
 ├── web/                          # Next.js Web Control Plane
 │   ├── app/                      # App Router routes
-│   │   ├── (dashboard)/          # Dashboard pages
+│   │   ├── (dashboard)/          # Dashboard, projects, runs, proxies, settings
 │   │   ├── api/                  # API endpoints
 │   │   ├── login/                # Auth pages
 │   │   └── share/                # Public export links
@@ -203,8 +222,8 @@ platform/
 │   │   ├── crawlers/             # Spider definitions
 │   │   ├── deployments/          # Container images
 │   │   ├── exports/              # Data export & sharing
-│   │   ├── members/              # Team management
 │   │   ├── projects/             # Project organization
+│   │   ├── proxies/              # Proxy profiles & pools
 │   │   ├── runs/                 # Crawl execution
 │   │   ├── schedules/            # Cron scheduling
 │   │   └── ...
@@ -219,7 +238,7 @@ platform/
 │   │   ├── execution/            # Run lifecycle
 │   │   ├── queue/                # Job queue (SKIP LOCKED)
 │   │   ├── registry/             # Image registry client
-│   │   ├── scrapy_integration/   # Scrapy feed injection
+│   │   ├── scrapy_integration/   # Feed, telemetry & proxy middleware injection
 │   │   ├── storage/              # File storage
 │   │   └── worker/               # Scheduler & reconciler
 │   ├── sample_spider/            # Reference Scrapy project
