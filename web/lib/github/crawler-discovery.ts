@@ -51,23 +51,65 @@ interface ParsedSpider {
   docstring?: string
 }
 
+const IGNORED_PATH_SEGMENTS = new Set([
+  "node_modules",
+  ".git",
+  ".venv",
+  "venv",
+  "env",
+  "site-packages",
+  "__pycache__",
+  "build",
+  "dist",
+  ".tox",
+  ".pytest_cache",
+  "migrations",
+  "tests",
+  "test",
+])
+
+function isIgnoredRepoPath(filePath: string): boolean {
+  const parts = filePath.split("/")
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (IGNORED_PATH_SEGMENTS.has(parts[i].toLowerCase())) {
+      return true
+    }
+  }
+  const base = parts[parts.length - 1].toLowerCase()
+  return base.startsWith("test_") || base.endsWith("_test.py")
+}
+
+function stripPythonComments(code: string): string {
+  return code
+    .split(/\r?\n/)
+    .map((line) => (line.trimStart().startsWith("#") ? "" : line))
+    .join("\n")
+}
+
 function extractSpidersFromCode(fileContent: string, filePath: string): ParsedSpider[] {
   const spiders: ParsedSpider[] = []
 
-  // Skip files that are clearly items, pipelines, middlewares, or settings
+  // Skip files that are clearly items, pipelines, middlewares, settings, or setup scripts
+  const baseName = filePath.split("/").pop()?.toLowerCase() || ""
   if (
-    filePath.endsWith("items.py") ||
-    filePath.endsWith("pipelines.py") ||
-    filePath.endsWith("middlewares.py") ||
-    filePath.endsWith("settings.py") ||
-    filePath.endsWith("__init__.py") ||
-    filePath.endsWith("models.py")
+    baseName === "items.py" ||
+    baseName === "pipelines.py" ||
+    baseName === "middlewares.py" ||
+    baseName === "settings.py" ||
+    baseName === "__init__.py" ||
+    baseName === "models.py" ||
+    baseName === "setup.py" ||
+    baseName === "conftest.py"
   ) {
     return []
   }
 
-  // Find all Python class definitions
-  const classMatches = Array.from(fileContent.matchAll(/class\s+([A-Za-z0-9_]+)\s*(?:\(([^)]*)\))?\s*:/g))
+  const cleanedContent = stripPythonComments(fileContent)
+
+  // Find all top-level Python class definitions (anchored to start of line)
+  const classMatches = Array.from(
+    cleanedContent.matchAll(/^class\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*:/gm)
+  )
 
   if (classMatches.length > 0) {
     for (let i = 0; i < classMatches.length; i++) {
@@ -75,7 +117,7 @@ function extractSpidersFromCode(fileContent: string, filePath: string): ParsedSp
       const className = match[1]
       const baseClasses = match[2] || ""
 
-      // Skip Item, Pipeline, Middleware, or Extension classes
+      // Skip Item, Pipeline, Middleware, Extension, or Model classes
       if (
         /Item|Pipeline|Middleware|Extension|Model/i.test(className) &&
         !/Spider/i.test(className)
@@ -83,35 +125,38 @@ function extractSpidersFromCode(fileContent: string, filePath: string): ParsedSp
         continue
       }
 
-      // Slice the class block until the next class or EOF
+      // Slice the class block until the next top-level class or EOF
       const startIdx = match.index!
-      const endIdx = i < classMatches.length - 1 ? classMatches[i + 1].index! : fileContent.length
-      const classBlock = fileContent.slice(startIdx, endIdx)
+      const endIdx = i < classMatches.length - 1 ? classMatches[i + 1].index! : cleanedContent.length
+      const classBlock = cleanedContent.slice(startIdx, endIdx)
+
+      // Slice class attributes before the first method definition so local `name = ...`
+      // inside `def parse()` doesn't get mistaken for the spider's `name` attribute.
+      const firstDefMatch = classBlock.match(/\n[ \t]+(?:async\s+)?def\s+/)
+      const classHeaderBlock = firstDefMatch ? classBlock.slice(0, firstDefMatch.index!) : classBlock
 
       const isSpider =
         /Spider/i.test(baseClasses) ||
         /Spider/i.test(className) ||
-        /name\s*(?::\s*str\s*)?=\s*['"]/.test(classBlock) ||
-        /start_urls\s*=/.test(classBlock) ||
-        /allowed_domains\s*=/.test(classBlock) ||
-        /def\s+parse\s*\(/.test(classBlock)
+        /^[ \t]+name\s*(?::\s*str\s*)?=\s*['"]/m.test(classHeaderBlock) ||
+        /^[ \t]+start_urls\s*=/m.test(classHeaderBlock) ||
+        /^[ \t]+allowed_domains\s*=/m.test(classHeaderBlock) ||
+        /^[ \t]+rules\s*=/m.test(classHeaderBlock) ||
+        /\b(?:async\s+)?def\s+(?:parse|start_requests|start)\s*\(/.test(classBlock)
 
       if (!isSpider) continue
 
-      // Extract spider name
-      let spiderName = ""
-      const nameMatch = classBlock.match(/name\s*(?::\s*str\s*)?=\s*['"]([^'"]+)['"]/)
-      if (nameMatch && nameMatch[1]) {
-        spiderName = nameMatch[1].trim()
-      } else {
-        // Derive from class name (e.g. QuotesSpider -> quotes)
-        spiderName = className
-          .replace(/_spider$/i, "")
-          .replace(/Spider$/i, "")
-          .toLowerCase()
+      // In Scrapy, only concrete spiders with an explicit `name = "..."` are runnable.
+      // Abstract / base spider classes (e.g. BaseSpider) without `name` must be skipped.
+      const nameMatch =
+        classHeaderBlock.match(/^[ \t]+name\s*(?::\s*str\s*)?=\s*['"]([^'"]+)['"]/m) ||
+        classBlock.match(/^[ \t]{1,8}name\s*(?::\s*str\s*)?=\s*['"]([^'"]+)['"]/m)
+
+      if (!nameMatch || !nameMatch[1]?.trim()) {
+        continue
       }
 
-      if (!spiderName) continue
+      const spiderName = nameMatch[1].trim()
 
       // Extract allowed_domains
       let allowedDomains: string[] = []
@@ -146,36 +191,6 @@ function extractSpidersFromCode(fileContent: string, filePath: string): ParsedSp
         allowedDomains,
         startUrls,
         docstring,
-      })
-    }
-  }
-
-  // If no classes matched, but file is a standalone spider script with name = "..."
-  if (spiders.length === 0) {
-    const nameMatch = fileContent.match(/name\s*(?::\s*str\s*)?=\s*['"]([^'"]+)['"]/)
-    const hasSpiderSignals =
-      /scrapy\./.test(fileContent) ||
-      /allowed_domains/.test(fileContent) ||
-      /start_urls/.test(fileContent) ||
-      /def\s+parse\s*\(/.test(fileContent)
-
-    if (nameMatch && nameMatch[1] && hasSpiderSignals) {
-      let allowedDomains: string[] = []
-      const domainsMatch = fileContent.match(/allowed_domains\s*(?::\s*[^=]+)?=\s*(\[[^\]]*\]|\([^)]*\))/)
-      if (domainsMatch && domainsMatch[1]) {
-        allowedDomains = parsePythonStringList(domainsMatch[1])
-      }
-
-      let startUrls: string[] = []
-      const urlsMatch = fileContent.match(/start_urls\s*(?::\s*[^=]+)?=\s*(\[[^\]]*\]|\([^)]*\))/)
-      if (urlsMatch && urlsMatch[1]) {
-        startUrls = parsePythonStringList(urlsMatch[1])
-      }
-
-      spiders.push({
-        spiderName: nameMatch[1].trim(),
-        allowedDomains,
-        startUrls,
       })
     }
   }
@@ -241,10 +256,11 @@ export async function inspectAndDiscoverCrawlers(
   // -------------------------------------------------------------------------
   // Fetch Full Repository Tree in One Fast Recursive Call
   // -------------------------------------------------------------------------
+  const encodedBranch = encodeURIComponent(targetBranch)
   let treeFiles: { path: string; type: string }[] = []
   try {
     const treeRes = await fetch(
-      `https://api.github.com/repos/${repo.owner}/${repo.name}/git/trees/${targetBranch}?recursive=1`,
+      `https://api.github.com/repos/${repo.owner}/${repo.name}/git/trees/${encodedBranch}?recursive=1`,
       {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -257,7 +273,7 @@ export async function inspectAndDiscoverCrawlers(
     if (treeRes.ok) {
       const treeData = await treeRes.json()
       if (Array.isArray(treeData.tree)) {
-        treeFiles = treeData.tree
+        treeFiles = treeData.tree.filter((f: { path: string; type: string }) => !isIgnoredRepoPath(f.path))
       }
     }
   } catch (err) {
@@ -265,6 +281,20 @@ export async function inspectAndDiscoverCrawlers(
   }
 
   const fileSet = new Set(treeFiles.filter((f) => f.type === "blob").map((f) => f.path))
+
+  // Track per-directory Scrapy settings so monorepos with multiple scrapy.cfg files
+  // associate each spider with its nearest enclosing project settings module.
+  const dirSettingsMap = new Map<string, string>()
+
+  const resolveSettingsModuleForPath = (filePath: string): string | undefined => {
+    const parts = filePath.split("/")
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const prefix = parts.slice(0, i).join("/")
+      const found = dirSettingsMap.get(prefix)
+      if (found) return found
+    }
+    return settingsModule
+  }
 
   // -------------------------------------------------------------------------
   // Step 1: Scan scrapy.cfg across repository
@@ -274,7 +304,7 @@ export async function inspectAndDiscoverCrawlers(
     isScrapyProject = true
     try {
       const cfgRes = await fetch(
-        `https://api.github.com/repos/${repo.owner}/${repo.name}/contents/${cfgFile.path}?ref=${targetBranch}`,
+        `https://api.github.com/repos/${repo.owner}/${repo.name}/contents/${cfgFile.path}?ref=${encodedBranch}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -285,9 +315,14 @@ export async function inspectAndDiscoverCrawlers(
       )
       if (cfgRes.ok) {
         const cfgText = await cfgRes.text()
+        const cfgDir = cfgFile.path.includes("/") ? cfgFile.path.slice(0, cfgFile.path.lastIndexOf("/")) : ""
         const settingsMatch = cfgText.match(/default\s*=\s*([a-zA-Z0-9_.]+)/)
-        if (settingsMatch && settingsMatch[1] && !settingsModule) {
-          settingsModule = settingsMatch[1].trim()
+        if (settingsMatch && settingsMatch[1]) {
+          const mod = settingsMatch[1].trim()
+          dirSettingsMap.set(cfgDir, mod)
+          if (!settingsModule) {
+            settingsModule = mod
+          }
         }
 
         const projMatch = cfgText.match(/project\s*=\s*([a-zA-Z0-9_-]+)/)
@@ -308,10 +343,9 @@ export async function inspectAndDiscoverCrawlers(
   const explicitSpiderModulePaths = new Set<string>()
 
   for (const sf of settingsFiles) {
-    isScrapyProject = true
     try {
       const sfRes = await fetch(
-        `https://api.github.com/repos/${repo.owner}/${repo.name}/contents/${sf.path}?ref=${targetBranch}`,
+        `https://api.github.com/repos/${repo.owner}/${repo.name}/contents/${sf.path}?ref=${encodedBranch}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -322,6 +356,13 @@ export async function inspectAndDiscoverCrawlers(
       )
       if (sfRes.ok) {
         const sfContent = await sfRes.text()
+        const looksLikeScrapySettings =
+          /\b(?:SPIDER_MODULES|NEWSPIDER_MODULE|BOT_NAME|ITEM_PIPELINES|DOWNLOADER_MIDDLEWARES|ROBOTSTXT_OBEY)\b/.test(
+            sfContent
+          )
+        if (!looksLikeScrapySettings) continue
+
+        isScrapyProject = true
 
         // Extract BOT_NAME
         const botNameMatch = sfContent.match(/BOT_NAME\s*=\s*['"]([^'"]+)['"]/)
@@ -329,14 +370,18 @@ export async function inspectAndDiscoverCrawlers(
           projectName = botNameMatch[1].trim()
         }
 
-        // Infer settings module if not already found from scrapy.cfg
+        // Infer settings module for this directory if not already found from scrapy.cfg
+        const modParts = sf.path.replace(/\.py$/, "").split("/")
+        const inferredMod =
+          modParts.length > 2 && modParts[0] === modParts[1]
+            ? modParts.slice(1).join(".")
+            : modParts.join(".")
+        const sfParentDir = modParts.length > 1 ? modParts.slice(0, -1).join("/") : ""
+        if (!dirSettingsMap.has(sfParentDir)) {
+          dirSettingsMap.set(sfParentDir, inferredMod)
+        }
         if (!settingsModule) {
-          const modParts = sf.path.replace(/\.py$/, "").split("/")
-          if (modParts.length > 2 && modParts[0] === modParts[1]) {
-            settingsModule = modParts.slice(1).join(".")
-          } else {
-            settingsModule = modParts.join(".")
-          }
+          settingsModule = inferredMod
         }
 
         // Extract SPIDER_MODULES = [ ... ]
@@ -388,8 +433,8 @@ export async function inspectAndDiscoverCrawlers(
       !f.path.endsWith("pipelines.py") &&
       !f.path.endsWith("middlewares.py") &&
       !f.path.endsWith("models.py") &&
-      !f.path.includes("tests/") &&
-      !f.path.includes("test_")
+      !f.path.endsWith("setup.py") &&
+      !f.path.endsWith("conftest.py")
   )
 
   for (const f of allPythonFiles) {
@@ -416,54 +461,72 @@ export async function inspectAndDiscoverCrawlers(
   }
 
   // -------------------------------------------------------------------------
-  // Step 4: Parse each candidate spider file accurately
+  // Step 4: Parse each candidate spider file in parallel batches
   // -------------------------------------------------------------------------
-  for (const filePath of candidatePaths) {
-    try {
-      const fileRes = await fetch(
-        `https://api.github.com/repos/${repo.owner}/${repo.name}/contents/${filePath}?ref=${targetBranch}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github.raw+json",
-            "User-Agent": "Scrapy-Platform-App",
-          },
+  const candidateArray = Array.from(candidatePaths)
+  const seenSpiders = new Set<string>()
+  const BATCH_SIZE = 8
+
+  for (let i = 0; i < candidateArray.length; i += BATCH_SIZE) {
+    const batch = candidateArray.slice(i, i + BATCH_SIZE)
+    const results = await Promise.all(
+      batch.map(async (filePath) => {
+        try {
+          const fileRes = await fetch(
+            `https://api.github.com/repos/${repo.owner}/${repo.name}/contents/${filePath}?ref=${encodedBranch}`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/vnd.github.raw+json",
+                "User-Agent": "Scrapy-Platform-App",
+              },
+            }
+          )
+          if (!fileRes.ok) return null
+          const fileContent = await fileRes.text()
+          return { filePath, extractedSpiders: extractSpidersFromCode(fileContent, filePath) }
+        } catch (e) {
+          console.warn(`Failed to inspect file ${filePath}:`, e)
+          return null
         }
-      )
+      })
+    )
 
-      if (fileRes.ok) {
-        const fileContent = await fileRes.text()
-        const extractedSpiders = extractSpidersFromCode(fileContent, filePath)
+    for (const item of results) {
+      if (!item) continue
+      const { filePath, extractedSpiders } = item
+      const resolvedSettingsMod = resolveSettingsModuleForPath(filePath)
 
-        for (const spider of extractedSpiders) {
-          isScrapyProject = true
+      for (const spider of extractedSpiders) {
+        const dedupeKey = `${spider.spiderName}::${filePath}`
+        if (seenSpiders.has(dedupeKey)) continue
+        seenSpiders.add(dedupeKey)
 
-          const assignment = assignedByPath.get(filePath) || assignedByName.get(spider.spiderName)
-          const displayName = formatDisplayName(spider.spiderName)
+        isScrapyProject = true
 
-          let description = spider.docstring
-          if (!description && spider.allowedDomains.length > 0) {
-            description = `Target: ${spider.allowedDomains.join(", ")}`
-          } else if (!description && spider.startUrls.length > 0) {
-            description = `Start URL: ${spider.startUrls[0]}`
-          }
+        const assignment = assignedByPath.get(filePath) || assignedByName.get(spider.spiderName)
+        const displayName = formatDisplayName(spider.spiderName)
 
-          discoveredList.push({
-            name: displayName,
-            spiderName: spider.spiderName,
-            className: spider.className,
-            path: filePath,
-            description: description || undefined,
-            allowedDomains: spider.allowedDomains.length > 0 ? spider.allowedDomains : undefined,
-            startUrls: spider.startUrls.length > 0 ? spider.startUrls : undefined,
-            settingsModule: settingsModule || undefined,
-            assignedProjectId: assignment ? assignment.project_id : null,
-            assignedProjectName: assignment ? assignment.project_name : null,
-          })
+        let description = spider.docstring
+        if (!description && spider.allowedDomains.length > 0) {
+          description = `Target: ${spider.allowedDomains.join(", ")}`
+        } else if (!description && spider.startUrls.length > 0) {
+          description = `Start URL: ${spider.startUrls[0]}`
         }
+
+        discoveredList.push({
+          name: displayName,
+          spiderName: spider.spiderName,
+          className: spider.className,
+          path: filePath,
+          description: description || undefined,
+          allowedDomains: spider.allowedDomains.length > 0 ? spider.allowedDomains : undefined,
+          startUrls: spider.startUrls.length > 0 ? spider.startUrls : undefined,
+          settingsModule: resolvedSettingsMod || undefined,
+          assignedProjectId: assignment ? assignment.project_id : null,
+          assignedProjectName: assignment ? assignment.project_name : null,
+        })
       }
-    } catch (e) {
-      console.warn(`Failed to inspect file ${filePath}:`, e)
     }
   }
 

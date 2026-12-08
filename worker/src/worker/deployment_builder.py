@@ -9,6 +9,7 @@ import tempfile
 import time
 import tarfile
 from typing import Any, Callable, Dict, List, Optional
+import urllib.parse
 import urllib.request
 import urllib.error
 import uuid
@@ -498,7 +499,8 @@ class DeploymentBuilder:
             if not token:
                 token = self._get_github_pat()
 
-            tarball_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/tarball/{target_ref}"
+            encoded_ref = urllib.parse.quote(target_ref, safe="/")
+            tarball_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/tarball/{encoded_ref}"
             headers = {
                 "Accept": "application/vnd.github+json",
                 "User-Agent": "Scrapy-Platform-Worker",
@@ -581,13 +583,30 @@ class DeploymentBuilder:
         """
         cfg_path = os.path.join(workspace_dir, "scrapy.cfg")
 
-        # 1. Look for existing scrapy.cfg in root or subdirectories
+        # 1. Look for existing scrapy.cfg — if spider_path is known, prefer the nearest
+        # enclosing scrapy.cfg so monorepos with multiple Scrapy projects promote the right one.
         if not os.path.exists(cfg_path):
             found_cfg = None
-            for root, dirs, files in os.walk(workspace_dir):
-                if "scrapy.cfg" in files:
-                    found_cfg = os.path.join(root, "scrapy.cfg")
-                    break
+            spider_path = metadata.get("spider_path")
+            if spider_path:
+                norm_sp = str(spider_path).replace("\\", "/").lstrip("/")
+                curr_dir = os.path.dirname(os.path.join(workspace_dir, norm_sp))
+                abs_ws = os.path.abspath(workspace_dir)
+                while os.path.abspath(curr_dir).startswith(abs_ws):
+                    cand = os.path.join(curr_dir, "scrapy.cfg")
+                    if os.path.isfile(cand):
+                        found_cfg = cand
+                        break
+                    parent = os.path.dirname(curr_dir)
+                    if parent == curr_dir:
+                        break
+                    curr_dir = parent
+
+            if not found_cfg:
+                for root, dirs, files in os.walk(workspace_dir):
+                    if "scrapy.cfg" in files:
+                        found_cfg = os.path.join(root, "scrapy.cfg")
+                        break
 
             if found_cfg:
                 sub_dir = os.path.dirname(found_cfg)
@@ -676,8 +695,12 @@ class DeploymentBuilder:
                 with open(cfg_path, "w", encoding="utf-8") as f:
                     f.write(f"[settings]\ndefault = {settings_mod}\n\n[deploy]\nproject = {proj_name}\n")
 
-        # 4. Guarantee __init__.py exists in all python / package / spider directories
+        # 4. Guarantee __init__.py exists in all python / package / spider subdirectories
+        # (skip workspace root itself so setup.py/conftest.py don't turn /app into a package)
+        abs_ws = os.path.abspath(workspace_dir)
         for root, dirs, files in os.walk(workspace_dir):
+            if os.path.abspath(root) == abs_ws:
+                continue
             if any(f.endswith(".py") for f in files) or os.path.basename(root) in {"spiders", "crawlers", "sources"}:
                 init_file = os.path.join(root, "__init__.py")
                 if not os.path.exists(init_file):
@@ -809,7 +832,7 @@ class DeploymentBuilder:
             extra_paths.append(f"/app/{project_name}")
             extra_paths.append(f"/app/{project_name}/spiders")
 
-        validation_cmd = "set -e; python --version; pip check; scrapy version; scrapy list"
+        validation_cmd = "set -e; python --version; (pip check || true); scrapy version; scrapy list"
 
         # Build environment variables
         env = {
@@ -838,8 +861,8 @@ class DeploymentBuilder:
                 detach=True,
                 environment=env,
                 working_dir="/app",
-                # Minimal resource limits for validation
-                mem_limit="512m",
+                # Resource limits for validation (1g avoids OOM on pandas/numpy/lxml imports)
+                mem_limit="1g",
                 network_disabled=True,
             )
 

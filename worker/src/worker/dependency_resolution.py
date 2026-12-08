@@ -54,10 +54,10 @@ def detect_dependency_sources(workspace_dir: str) -> Dict[str, bool]:
 
 
 def _parse_requirements_txt(workspace_dir: str) -> Optional[str]:
-    """Read requirements.txt if it exists."""
+    """Read requirements.txt if it exists (stripping any UTF-8 BOM)."""
     path = os.path.join(workspace_dir, "requirements.txt")
     if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             return f.read()
     return None
 
@@ -247,6 +247,33 @@ def _strip_playwright_from_requirements(workspace_dir: str, build_logs: List[str
     return False
 
 
+def _detect_playwright_browser(
+    workspace_dir: str,
+    spider_name: Optional[str] = None,
+    spider_path: Optional[str] = None,
+) -> str:
+    """Detect PLAYWRIGHT_BROWSER_TYPE ('firefox', 'webkit', or default 'chromium')."""
+    files_to_check: List[str] = []
+    if spider_name or spider_path:
+        spider_file = _find_spider_file(workspace_dir, spider_name=spider_name, spider_path=spider_path)
+        if spider_file:
+            files_to_check.extend(_collect_local_imported_files(workspace_dir, spider_file))
+    for root, _, files in os.walk(workspace_dir):
+        if "settings.py" in files:
+            files_to_check.append(os.path.join(root, "settings.py"))
+
+    pat = re.compile(r"""PLAYWRIGHT_BROWSER_TYPE['"]?\s*[:=]\s*['"](chromium|firefox|webkit)['"]""", re.IGNORECASE)
+    for fp in files_to_check:
+        try:
+            with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+                m = pat.search(f.read())
+                if m:
+                    return m.group(1).lower()
+        except Exception:
+            pass
+    return "chromium"
+
+
 def prune_unrelated_spiders(
     workspace_dir: str,
     spider_name: Optional[str],
@@ -255,9 +282,10 @@ def prune_unrelated_spiders(
 ) -> List[str]:
     """
     For a spider-specific build, remove unrelated sibling spider files from
-    `spiders/` directories in the temporary build workspace so Scrapy's
-    SpiderLoader does not import other spiders (which may require optional
-    packages like scrapy-playwright that this spider does not need).
+    `spiders/` directories (including nested subpackages under `spiders/`) in
+    the temporary build workspace so Scrapy's SpiderLoader does not import
+    other spiders (which may require optional packages like scrapy-playwright
+    that this spider does not need).
 
     Keeps the target spider file, any local modules it imports (via AST), and
     all `__init__.py` files.
@@ -272,22 +300,31 @@ def prune_unrelated_spiders(
         return []
 
     kept_abs = {os.path.abspath(p) for p in _collect_local_imported_files(workspace_dir, spider_file)}
-    # Also keep matching basenames in the mirrored top-level `spiders/` directory
-    kept_spider_basenames = {
-        os.path.basename(p)
-        for p in kept_abs
-        if os.path.basename(os.path.dirname(p)) == "spiders"
-    }
+    # Track relative paths under `spiders/` so mirrored top-level `spiders/` keeps the exact same files
+    kept_spider_relpaths: Set[str] = set()
+    for p in kept_abs:
+        norm_p = p.replace("\\", "/")
+        idx = norm_p.rfind("/spiders/")
+        if idx != -1:
+            kept_spider_relpaths.add(norm_p[idx + len("/spiders/"):])
 
     removed: List[str] = []
     for root, _, files in os.walk(workspace_dir):
-        if os.path.basename(root) != "spiders":
+        norm_root = root.replace("\\", "/")
+        spiders_idx = norm_root.rfind("/spiders")
+        if spiders_idx == -1:
             continue
+        after_spiders = norm_root[spiders_idx + len("/spiders"):]
+        if after_spiders and not after_spiders.startswith("/"):
+            continue
+        sub_prefix = after_spiders.lstrip("/")
+
         for fname in files:
             if not fname.endswith(".py") or fname == "__init__.py":
                 continue
             fpath = os.path.abspath(os.path.join(root, fname))
-            if fpath in kept_abs or fname in kept_spider_basenames:
+            rel_in_spiders = f"{sub_prefix}/{fname}" if sub_prefix else fname
+            if fpath in kept_abs or rel_in_spiders in kept_spider_relpaths:
                 continue
             try:
                 os.remove(fpath)
@@ -405,14 +442,15 @@ def ensure_scrapy_dependency(
             f"Appended platform baseline Scrapy ({BASELINE_SCRAPY}) "
             f"to existing requirements.txt"
         )
-
-    if not has_twisted:
-        additions.append(BASELINE_TWISTED)
-        build_logs.append(
-            f"[{__import__('datetime').datetime.now().isoformat()}] "
-            f"Appended platform baseline Twisted ({BASELINE_TWISTED}) "
-            f"to existing requirements.txt"
-        )
+        # Only pin baseline Twisted alongside our baseline Scrapy so we never
+        # conflict with a user's newer Scrapy version (e.g. scrapy>=2.12/2.20).
+        if not has_twisted:
+            additions.append(BASELINE_TWISTED)
+            build_logs.append(
+                f"[{__import__('datetime').datetime.now().isoformat()}] "
+                f"Appended platform baseline Twisted ({BASELINE_TWISTED}) "
+                f"to existing requirements.txt"
+            )
 
     # Auto-detect Playwright / scrapy-playwright usage for this spider
     if needs_playwright:
@@ -575,9 +613,12 @@ def generate_dockerfile_content(
         dockerfile += f"COPY {' '.join(copy_files)} ./\n"
     dockerfile += f"RUN {deps_install_cmd}\n"
     if has_playwright:
+        browser = _detect_playwright_browser(
+            workspace_dir, spider_name=spider_name, spider_path=spider_path
+        )
         dockerfile += (
             "ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright\n"
-            "RUN playwright install --with-deps chromium && chmod -R 777 /ms-playwright\n"
+            f"RUN playwright install --with-deps {browser} && chmod -R 777 /ms-playwright\n"
         )
     dockerfile += "COPY . .\n"
     dockerfile += f"ENV PYTHONUNBUFFERED=1\n"

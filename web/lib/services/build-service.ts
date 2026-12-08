@@ -92,11 +92,20 @@ export class BuildService {
 
     const commitShort = commit ? (commit.length > 7 ? commit.slice(0, 7) : commit) : "head"
 
-    // Determine Registry & Image Tag
+    // Determine Registry & Image Tag (sanitize spider_name to a valid Docker tag)
     const config = await SettingsService.getAll()
     const registry = config.containerRegistry || "docker.io"
-    const namespace = config.containerImageNamespace || info.repo_owner.toLowerCase()
-    const imageName = `${registry === "docker.io" ? "" : registry + "/"}${namespace}/platform-crawler:${info.spider_name}-${commitShort}`
+    const namespace = (config.containerImageNamespace || info.repo_owner)
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/^[._-]+|[._-]+$/g, "") || "platform"
+    const safeSpiderTag =
+      info.spider_name
+        .toLowerCase()
+        .replace(/[^a-z0-9_.-]+/g, "-")
+        .replace(/^[.-]+|[.-]+$/g, "")
+        .slice(0, 80) || "spider"
+    const imageName = `${registry === "docker.io" ? "" : registry + "/"}${namespace}/platform-crawler:${safeSpiderTag}-${commitShort}`
 
     // 2. Cancel any older unstarted QUEUED deployments for THIS crawler only
     //    (scoped to crawler_id so that deploying multiple crawlers at once
