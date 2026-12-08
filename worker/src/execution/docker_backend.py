@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 from pathlib import Path
@@ -118,32 +119,32 @@ class DockerExecutionBackend:
                 settings_module = f"{pkg}.settings"
 
         # Prepare platform_telemetry module in run_dir so Scrapy container can import it
+        telemetry_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "telemetry.py"
         try:
             telemetry_target = run_dir / "platform_telemetry.py"
-            telemetry_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "telemetry.py"
             if telemetry_src.exists():
                 shutil.copy2(telemetry_src, telemetry_target)
         except Exception as tel_err:
             logger.debug(f"Could not copy telemetry script to {run_dir}: {tel_err}")
 
         # Prepare platform_proxy module + config in run_dir when proxy is enabled
+        proxy_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "proxy.py"
         proxy_enabled = bool(
             isinstance(run.proxy_config, dict) and run.proxy_config.get("enabled", False)
         )
         if proxy_enabled:
             try:
-                import json as _json
-
-                proxy_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "proxy.py"
                 if proxy_src.exists():
                     shutil.copy2(proxy_src, run_dir / "platform_proxy.py")
                 with open(run_dir / "platform_proxy_config.json", "w", encoding="utf-8") as pfh:
-                    _json.dump(run.proxy_config, pfh)
+                    json.dump(run.proxy_config, pfh)
             except Exception as proxy_err:
                 logger.warning(f"Could not prepare proxy middleware for run {run_id}: {proxy_err}")
 
         # Collect extra PYTHONPATH entries based on settings_module, project_name, crawler path
-        extra_paths: List[str] = ["/app/spiders", "/platform/output"]
+        # Include /tmp/platform_runtime so injected runtime modules work even in Docker-in-Docker
+        # where host bind mounts cannot see files inside the worker container's named volume.
+        extra_paths: List[str] = ["/tmp/platform_runtime", "/app/spiders", "/platform/output"]
         if settings_module:
             parts = settings_module.split(".")
             # e.g. "quotes_crawler.settings" -> add "/app/quotes_crawler", "/app/quotes_crawler/spiders"
@@ -198,6 +199,8 @@ class DockerExecutionBackend:
             "PLATFORM_TELEMETRY_MAX_REQUESTS": max_req_str,
             "PLATFORM_REDACT_HEADERS": redact_headers,
         }
+        if proxy_enabled:
+            extra_env["PLATFORM_PROXY_CONFIG_FILE"] = "/tmp/platform_runtime/platform_proxy_config.json"
 
         command = build_scrapy_command(
             spider_name=run.spider_name,
@@ -230,6 +233,16 @@ class DockerExecutionBackend:
         except Exception as e:
             logger.error(f"Failed to create container for run {run_id}: {e}")
             return ExecutionResult(exit_code=-1, error=f"Container creation failed: {e}")
+
+        # 3b. Inject platform_telemetry (+ platform_proxy when enabled) directly into
+        # the container's /tmp/platform_runtime via Docker API so it works in
+        # Docker-in-Docker setups where host bind mounts cannot resolve worker volumes.
+        self._inject_runtime_files(
+            container=container,
+            telemetry_src=telemetry_src,
+            proxy_src=proxy_src if proxy_enabled else None,
+            proxy_config=run.proxy_config if proxy_enabled else None,
+        )
 
         # 4. Start container
         try:
@@ -491,6 +504,52 @@ class DockerExecutionBackend:
             items_count=len(items),
             stats=stats,
         )
+
+    def _inject_runtime_files(
+        self,
+        container: docker.models.containers.Container,
+        telemetry_src: Path,
+        proxy_src: Optional[Path] = None,
+        proxy_config: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """
+        Copies platform runtime modules (platform_telemetry.py, and optionally
+        platform_proxy.py + platform_proxy_config.json) directly into the
+        container's /tmp/platform_runtime via container.put_archive.
+
+        This avoids bind-mount path mismatches in Docker-in-Docker setups where
+        the worker container's /app/data/runs/<id> lives on a named volume that
+        the host Docker daemon cannot bind-mount into sibling spider containers.
+        """
+        try:
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w") as tar:
+                dir_info = tarfile.TarInfo(name="platform_runtime")
+                dir_info.type = tarfile.DIRTYPE
+                dir_info.mode = 0o755
+                tar.addfile(dir_info)
+
+                def _add_bytes(rel_name: str, payload: bytes) -> None:
+                    info = tarfile.TarInfo(name=f"platform_runtime/{rel_name}")
+                    info.size = len(payload)
+                    info.mode = 0o644
+                    tar.addfile(info, io.BytesIO(payload))
+
+                if telemetry_src.is_file():
+                    _add_bytes("platform_telemetry.py", telemetry_src.read_bytes())
+
+                if proxy_src and proxy_src.is_file():
+                    _add_bytes("platform_proxy.py", proxy_src.read_bytes())
+                if proxy_config is not None:
+                    _add_bytes(
+                        "platform_proxy_config.json",
+                        json.dumps(proxy_config).encode("utf-8"),
+                    )
+
+            buf.seek(0)
+            container.put_archive("/tmp", buf.getvalue())
+        except Exception as e:
+            logger.warning(f"Could not inject runtime files into container {container.name}: {e}")
 
     def _collect_container_output(
         self, container: docker.models.containers.Container, run_dir: Path

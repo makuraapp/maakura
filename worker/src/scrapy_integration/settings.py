@@ -151,6 +151,6 @@ def build_environment_variables(
                 env["NO_PROXY"] = no_proxy_val
                 env["no_proxy"] = no_proxy_val
 
-        env["PLATFORM_PROXY_CONFIG_FILE"] = "/platform/output/platform_proxy_config.json"
+        env.setdefault("PLATFORM_PROXY_CONFIG_FILE", "/platform/output/platform_proxy_config.json")
 
     return env

@@ -129,14 +129,24 @@ class DeploymentBuilder:
 
             deployment_id = deployment.id
             project_id = deployment.project_id
+            crawler_id = deployment.crawler_id
             git_commit = deployment.git_commit
             git_branch = deployment.git_branch
             image_tag = deployment.image
-            if deployment.crawler and deployment.crawler.spider_name:
-                metadata.setdefault("spider_name", deployment.crawler.spider_name)
+            spider_name: Optional[str] = None
+            spider_path: Optional[str] = None
+            if deployment.crawler:
+                if deployment.crawler.spider_name:
+                    spider_name = deployment.crawler.spider_name
+                    metadata.setdefault("spider_name", spider_name)
+                if deployment.crawler.path:
+                    spider_path = deployment.crawler.path
+                    metadata.setdefault("spider_path", spider_path)
 
-            # Cancel any older queued deployments for this project
-            cancelled_count = repo.cancel_superseded_queued_deployments(project_id, deployment_id)
+            # Cancel any older queued deployments for this spider (or project if unscoped)
+            cancelled_count = repo.cancel_superseded_queued_deployments(
+                project_id, deployment_id, crawler_id=crawler_id
+            )
             session.commit()
 
         log = logger.bind(
@@ -169,19 +179,41 @@ class DeploymentBuilder:
             # Obtain source files
             self._prepare_source_workspace(workspace_dir, project_id, git_commit, git_branch, metadata, build_logs)
 
-            # Ensure requirements.txt exists and has pinned Scrapy runtime
-            ensure_scrapy_dependency(workspace_dir, build_logs)
+            # Ensure requirements.txt exists and has only what this spider needs
+            ensure_scrapy_dependency(
+                workspace_dir,
+                build_logs,
+                spider_name=spider_name,
+                spider_path=spider_path,
+            )
 
-            # Ensure Dockerfile exists
+            # Ensure Dockerfile exists (tailored to this spider's runtime needs)
             dockerfile_path = os.path.join(workspace_dir, "Dockerfile")
-            has_playwright = _has_playwright_spec(workspace_dir)
+            has_playwright = _has_playwright_spec(
+                workspace_dir,
+                spider_name=spider_name,
+                spider_path=spider_path,
+            )
+            metadata["browser_enabled"] = has_playwright
             if has_playwright:
-                build_logs.append(f"[{utc_now().isoformat()}] Detected Playwright / scrapy-playwright: enabling browser installation pipeline...")
+                build_logs.append(
+                    f"[{utc_now().isoformat()}] Detected Playwright / browser usage for spider '{spider_name or 'project'}': enabling Chromium installation pipeline..."
+                )
+            elif spider_name:
+                build_logs.append(
+                    f"[{utc_now().isoformat()}] Spider '{spider_name}' does not require a browser: building lightweight Scrapy image (skipping Chromium)."
+                )
 
             if not os.path.exists(dockerfile_path):
                 build_logs.append(f"[{utc_now().isoformat()}] Generating Scrapy runtime Dockerfile...")
                 sources = detect_dependency_sources(workspace_dir)
-                content = generate_dockerfile_content(workspace_dir)
+                content = generate_dockerfile_content(
+                    workspace_dir,
+                    settings_module=metadata.get("settings_module"),
+                    project_name=metadata.get("project_name"),
+                    spider_name=spider_name,
+                    spider_path=spider_path,
+                )
                 with open(dockerfile_path, "w", encoding="utf-8") as df:
                     df.write(content)
                 build_logs.append(f"[{utc_now().isoformat()}] Dockerfile generated based on detected dependency sources: {', '.join(k for k, v in sources.items() if v)}")
@@ -260,21 +292,24 @@ class DeploymentBuilder:
             if not validation_ok:
                 raise RuntimeError(f"Deployment validation failed: {validation_error}")
 
-            # Tag the image for all discovered spiders in this project at this commit
-            try:
-                discovered = metadata.get("discovered_spiders") or []
-                if ":" in image_tag and discovered and self.docker_client:
-                    img = self.docker_client.images.get(image_tag)
-                    repo_part, tag_part = image_tag.rsplit(":", 1)
-                    commit_suffix = tag_part.split("-")[-1] if "-" in tag_part else tag_part
-                    for s_name in discovered:
-                        alt_tag = f"{s_name}-{commit_suffix}"
-                        if f"{repo_part}:{alt_tag}" != image_tag:
-                            img.tag(repo_part, tag=alt_tag)
-                    # Also tag generic commit tag (e.g. repo:71ffbfb)
-                    img.tag(repo_part, tag=commit_suffix)
-            except Exception as tag_err:
-                logger.warning("tag_discovered_spiders_warning", error=str(tag_err))
+            # Only cross-tag other discovered spiders for generic project-wide deployments.
+            # Spider-specific deployments have tailored images (e.g. lightweight vs browser)
+            # and must not overwrite other spiders' tags.
+            if not spider_name:
+                try:
+                    discovered = metadata.get("discovered_spiders") or []
+                    if ":" in image_tag and discovered and self.docker_client:
+                        img = self.docker_client.images.get(image_tag)
+                        repo_part, tag_part = image_tag.rsplit(":", 1)
+                        commit_suffix = tag_part.split("-")[-1] if "-" in tag_part else tag_part
+                        for s_name in discovered:
+                            alt_tag = f"{s_name}-{commit_suffix}"
+                            if f"{repo_part}:{alt_tag}" != image_tag:
+                                img.tag(repo_part, tag=alt_tag)
+                        # Also tag generic commit tag (e.g. repo:71ffbfb)
+                        img.tag(repo_part, tag=commit_suffix)
+                except Exception as tag_err:
+                    logger.warning("tag_discovered_spiders_warning", error=str(tag_err))
 
             build_logs.append(f"[{utc_now().isoformat()}] Validation successful. Deployment is READY.")
 

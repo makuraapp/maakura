@@ -605,18 +605,26 @@ class Repository:
         return deployment
 
     def cancel_superseded_queued_deployments(
-        self, project_id: uuid.UUID, newer_deployment_id: uuid.UUID
+        self,
+        project_id: uuid.UUID,
+        newer_deployment_id: uuid.UUID,
+        crawler_id: Optional[uuid.UUID] = None,
     ) -> int:
         """
-        Cancels any still-QUEUED older deployments for the same project.
+        Cancels any still-QUEUED older deployments for the same spider
+        (or for the same project if crawler_id is not set).
         """
+        conditions = [
+            Deployment.project_id == project_id,
+            Deployment.status == "QUEUED",
+            Deployment.id != newer_deployment_id,
+        ]
+        if crawler_id is not None:
+            conditions.append(Deployment.crawler_id == crawler_id)
+
         stmt = (
             select(Deployment)
-            .where(
-                Deployment.project_id == project_id,
-                Deployment.status == "QUEUED",
-                Deployment.id != newer_deployment_id,
-            )
+            .where(*conditions)
             .with_for_update(skip_locked=True)
         )
         queued_older = self.session.scalars(stmt).all()

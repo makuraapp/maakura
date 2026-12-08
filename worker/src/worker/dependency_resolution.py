@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import ast
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 
 BASELINE_SCRAPY = "scrapy==2.11.2"
@@ -13,6 +14,24 @@ BASELINE_PACKAGES: list[str] = [
     BASELINE_SCRAPY,
     BASELINE_TWISTED,
 ]
+
+_PLAYWRIGHT_CODE_PATTERNS = (
+    "scrapy_playwright",
+    "scrapy-playwright",
+    "from playwright",
+    "import playwright",
+    "playwright_page",
+    "playwright_include_page",
+    "playwright_context",
+    "playwright_page_methods",
+    "pagemethod",
+    '"playwright": true',
+    "'playwright': true",
+    '"playwright":true',
+    "'playwright':true",
+)
+
+_PLAYWRIGHT_PKG_NAMES = {"playwright", "scrapy-playwright", "scrapy_playwright"}
 
 
 def detect_dependency_sources(workspace_dir: str) -> Dict[str, bool]:
@@ -72,19 +91,201 @@ def _has_twisted_spec(content: str) -> bool:
     return False
 
 
-def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
+def _extract_pkg_name(line: str) -> Optional[str]:
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#") or stripped.startswith("-"):
+        return None
+    pkg_match = re.match(r"^([a-zA-Z0-9_\-\.]+)", stripped)
+    return pkg_match.group(1).lower() if pkg_match else None
+
+
+def _file_uses_playwright(file_path: str) -> bool:
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            content = f.read().lower()
+        return any(pat in content for pat in _PLAYWRIGHT_CODE_PATTERNS)
+    except Exception:
+        return False
+
+
+def _find_spider_file(
+    workspace_dir: str,
+    spider_name: Optional[str] = None,
+    spider_path: Optional[str] = None,
+) -> Optional[str]:
+    """Locate the target spider's .py file inside workspace_dir."""
+    if spider_path:
+        norm = spider_path.replace("\\", "/").lstrip("/")
+        direct = os.path.join(workspace_dir, norm)
+        if os.path.isfile(direct):
+            return direct
+        # If scrapy.cfg promotion lifted a subdirectory to root, try stripping leading segments
+        parts = norm.split("/")
+        for i in range(1, len(parts)):
+            candidate = os.path.join(workspace_dir, *parts[i:])
+            if os.path.isfile(candidate):
+                return candidate
+
+    if spider_name:
+        pattern = re.compile(
+            rf"""\bname\s*=\s*['"]{re.escape(spider_name)}['"]"""
+        )
+        fallback_match: Optional[str] = None
+        for root, _, files in os.walk(workspace_dir):
+            for fname in files:
+                if not fname.endswith(".py"):
+                    continue
+                fpath = os.path.join(root, fname)
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        if pattern.search(f.read()):
+                            if "spiders" in root.replace("\\", "/").split("/"):
+                                return fpath
+                            if fallback_match is None:
+                                fallback_match = fpath
+                except Exception:
+                    pass
+        if fallback_match:
+            return fallback_match
+
+    return None
+
+
+def _resolve_local_module(workspace_dir: str, current_file: str, module_name: str, level: int = 0) -> Optional[str]:
+    """Resolve a Python import to a local .py file inside workspace_dir, if it exists."""
+    base_dir = os.path.dirname(current_file)
+    if level > 0:
+        for _ in range(level - 1):
+            base_dir = os.path.dirname(base_dir)
+        search_roots = [base_dir]
+    else:
+        search_roots = [workspace_dir, base_dir]
+
+    rel_parts = [p for p in module_name.split(".") if p] if module_name else []
+    for root in search_roots:
+        if not rel_parts:
+            init_py = os.path.join(root, "__init__.py")
+            if os.path.isfile(init_py):
+                return init_py
+            continue
+        py_file = os.path.join(root, *rel_parts) + ".py"
+        if os.path.isfile(py_file):
+            return py_file
+        pkg_init = os.path.join(root, *rel_parts, "__init__.py")
+        if os.path.isfile(pkg_init):
+            return pkg_init
+    return None
+
+
+def _collect_local_imported_files(workspace_dir: str, entry_file: str) -> Set[str]:
+    """Recursively collect local .py files imported by entry_file within workspace_dir."""
+    visited: Set[str] = set()
+    stack = [os.path.abspath(entry_file)]
+    abs_workspace = os.path.abspath(workspace_dir)
+
+    while stack:
+        curr = stack.pop()
+        if curr in visited or not curr.startswith(abs_workspace):
+            continue
+        visited.add(curr)
+        try:
+            with open(curr, "r", encoding="utf-8", errors="ignore") as f:
+                tree = ast.parse(f.read(), filename=curr)
+        except Exception:
+            continue
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    resolved = _resolve_local_module(abs_workspace, curr, alias.name, level=0)
+                    if resolved and os.path.abspath(resolved) not in visited:
+                        stack.append(os.path.abspath(resolved))
+            elif isinstance(node, ast.ImportFrom):
+                resolved = _resolve_local_module(
+                    abs_workspace, curr, node.module or "", level=node.level or 0
+                )
+                if resolved and os.path.abspath(resolved) not in visited:
+                    stack.append(os.path.abspath(resolved))
+    return visited
+
+
+def _settings_uses_playwright(workspace_dir: str) -> bool:
+    """Return True if any Scrapy settings.py globally references scrapy_playwright/playwright."""
+    for root, _, files in os.walk(workspace_dir):
+        if "settings.py" in files:
+            if _file_uses_playwright(os.path.join(root, "settings.py")):
+                return True
+    return False
+
+
+def _strip_playwright_from_requirements(workspace_dir: str, build_logs: List[str]) -> bool:
+    """Remove unused playwright/scrapy-playwright entries from requirements.txt in the temp build workspace."""
+    req_path = os.path.join(workspace_dir, "requirements.txt")
+    if not os.path.isfile(req_path):
+        return False
+    try:
+        with open(req_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+        kept: List[str] = []
+        removed: List[str] = []
+        for line in lines:
+            pkg = _extract_pkg_name(line)
+            if pkg in _PLAYWRIGHT_PKG_NAMES:
+                removed.append(line.strip())
+            else:
+                kept.append(line)
+        if removed:
+            with open(req_path, "w", encoding="utf-8") as f:
+                f.writelines(kept)
+            build_logs.append(
+                f"[{__import__('datetime').datetime.now().isoformat()}] "
+                f"Spider does not require a browser: skipped unused browser packages ({', '.join(removed)})"
+            )
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def ensure_scrapy_dependency(
+    workspace_dir: str,
+    build_logs: List[str],
+    spider_name: Optional[str] = None,
+    spider_path: Optional[str] = None,
+) -> None:
     """
     Ensures the workspace has a requirements.txt with a pinned compatible Scrapy
     runtime. Respects user-pinned versions; does NOT overwrite existing pins.
-
-    Rules:
-    - If the user provides a Dockerfile, we do not modify requirements.
-    - If requirements.txt exists and pins scrapy, respect it.
-    - If requirements.txt exists but does NOT pin scrapy, append platform baseline.
-    - If requirements.txt exists but does NOT pin twisted, append platform baseline twisted.
-    - If no requirements.txt exists, create one with the platform baseline.
+    When spider_name/spider_path is provided, scopes browser/Playwright dependencies
+    to only what that spider actually requires.
     """
     sources = detect_dependency_sources(workspace_dir)
+    needs_playwright = _has_playwright_spec(
+        workspace_dir, spider_name=spider_name, spider_path=spider_path
+    )
+
+    # Check for a spider-specific requirements file (e.g. requirements-<spider_name>.txt)
+    if spider_name and not sources.get("Dockerfile"):
+        spider_req_candidates = [
+            os.path.join(workspace_dir, f"requirements-{spider_name}.txt"),
+            os.path.join(workspace_dir, f"requirements_{spider_name}.txt"),
+        ]
+        spider_file = _find_spider_file(workspace_dir, spider_name=spider_name, spider_path=spider_path)
+        if spider_file:
+            spider_req_candidates.append(
+                os.path.join(os.path.dirname(spider_file), f"{spider_name}.requirements.txt")
+            )
+        for cand in spider_req_candidates:
+            if os.path.isfile(cand):
+                with open(cand, "r", encoding="utf-8") as sf:
+                    spider_reqs = sf.read()
+                with open(os.path.join(workspace_dir, "requirements.txt"), "w", encoding="utf-8") as rf:
+                    rf.write(spider_reqs)
+                build_logs.append(
+                    f"[{__import__('datetime').datetime.now().isoformat()}] "
+                    f"Using spider-specific requirements file: {os.path.relpath(cand, workspace_dir)}"
+                )
+                break
 
     # If user provides their own Dockerfile, skip modifying requirements
     # (the user's Dockerfile handles dependency installation)
@@ -94,7 +295,7 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
         req_path = os.path.join(workspace_dir, "requirements.txt")
         if not os.path.exists(req_path):
             packages = list(BASELINE_PACKAGES)
-            if _has_playwright_spec(workspace_dir):
+            if needs_playwright:
                 packages.append("scrapy-playwright")
             with open(req_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(packages) + "\n")
@@ -108,7 +309,7 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
 
     if not os.path.exists(req_path):
         packages = list(BASELINE_PACKAGES)
-        if _has_playwright_spec(workspace_dir):
+        if needs_playwright:
             packages.append("scrapy-playwright")
             build_logs.append(
                 f"[{__import__('datetime').datetime.now().isoformat()}] "
@@ -124,11 +325,17 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
         )
         return
 
+    # If building a specific spider that does NOT need Playwright and settings.py
+    # doesn't globally import scrapy_playwright, strip playwright packages so the
+    # image stays small and fast to build.
+    if (spider_name or spider_path) and not needs_playwright:
+        if not _settings_uses_playwright(workspace_dir):
+            _strip_playwright_from_requirements(workspace_dir, build_logs)
+
     content = _parse_requirements_txt(workspace_dir)
     if content is None:
         return
 
-    lines = content.splitlines()
     has_scrapy = _has_scrapy_spec(content)
     has_twisted = _has_twisted_spec(content)
 
@@ -150,8 +357,8 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
             f"to existing requirements.txt"
         )
 
-    # Auto-detect Playwright / scrapy-playwright usage in project
-    if _has_playwright_spec(workspace_dir):
+    # Auto-detect Playwright / scrapy-playwright usage for this spider
+    if needs_playwright:
         req_content = _parse_requirements_txt(workspace_dir) or ""
         if "playwright" not in req_content.lower():
             additions.append("scrapy-playwright")
@@ -167,14 +374,29 @@ def ensure_scrapy_dependency(workspace_dir: str, build_logs: List[str]) -> None:
     return
 
 
-def _has_playwright_spec(workspace_dir: str) -> bool:
+def _has_playwright_spec(
+    workspace_dir: str,
+    spider_name: Optional[str] = None,
+    spider_path: Optional[str] = None,
+) -> bool:
     """
-    Detect if the workspace requires Playwright or scrapy-playwright.
-    Checks:
-    1. Dependency files (requirements.txt, pyproject.toml, Pipfile, setup.py, setup.cfg)
-    2. Scrapy settings files (settings.py)
-    3. Spider source code (*.py files)
+    Detect if the target spider (or workspace when no spider is specified)
+    requires Playwright / browser binaries.
+
+    When spider_name or spider_path is provided and the spider's source file
+    can be located, only that spider and its local imported modules are checked
+    so non-browser spiders in a multi-spider repo get a lightweight image.
     """
+    if spider_name or spider_path:
+        spider_file = _find_spider_file(
+            workspace_dir, spider_name=spider_name, spider_path=spider_path
+        )
+        if spider_file:
+            related_files = _collect_local_imported_files(workspace_dir, spider_file)
+            return any(_file_uses_playwright(fp) for fp in related_files)
+
+    # Fallback: workspace-wide detection (used when building a generic project image
+    # or when the specific spider file couldn't be resolved)
     # 1. Check requirements.txt
     req_path = os.path.join(workspace_dir, "requirements.txt")
     if os.path.exists(req_path):
@@ -214,14 +436,8 @@ def _has_playwright_spec(workspace_dir: str) -> bool:
         for root, _, files in os.walk(workspace_dir):
             for file in files:
                 if file.endswith(".py"):
-                    file_path = os.path.join(root, file)
-                    try:
-                        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                            content = f.read()
-                            if "scrapy_playwright" in content or "from playwright" in content or "import playwright" in content:
-                                return True
-                    except Exception:
-                        pass
+                    if _file_uses_playwright(os.path.join(root, file)):
+                        return True
     except Exception:
         pass
 
@@ -232,10 +448,14 @@ def generate_dockerfile_content(
     workspace_dir: str,
     settings_module: Optional[str] = None,
     project_name: Optional[str] = None,
+    spider_name: Optional[str] = None,
+    spider_path: Optional[str] = None,
 ) -> str:
-    """Generate a Dockerfile based on detected dependency sources."""
+    """Generate a Dockerfile tailored to what the target spider actually needs."""
     sources = detect_dependency_sources(workspace_dir)
-    has_playwright = _has_playwright_spec(workspace_dir)
+    has_playwright = _has_playwright_spec(
+        workspace_dir, spider_name=spider_name, spider_path=spider_path
+    )
 
     deps_install_cmd = "pip install --no-cache-dir -r requirements.txt"
 
