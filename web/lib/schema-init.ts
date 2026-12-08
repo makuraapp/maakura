@@ -452,6 +452,30 @@ export async function ensureDatabaseSchema(pool: pg.Pool): Promise<void> {
 
         ALTER TABLE crawl_runs
         ADD COLUMN IF NOT EXISTS proxy_profile_id UUID REFERENCES proxy_profiles(id) ON DELETE SET NULL;
+
+        -- Normalized proxies library (many-to-many with proxy_profiles, like videos & playlists)
+        CREATE TABLE IF NOT EXISTS proxies (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          url TEXT NOT NULL UNIQUE,
+          protocol VARCHAR(16) NOT NULL DEFAULT 'http',
+          country VARCHAR(32),
+          proxy_type VARCHAR(32),
+          label VARCHAR(255),
+          enabled BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_proxies_protocol ON proxies (protocol);
+        CREATE INDEX IF NOT EXISTS idx_proxies_country ON proxies (country);
+        CREATE INDEX IF NOT EXISTS idx_proxies_enabled ON proxies (enabled);
+
+        CREATE TABLE IF NOT EXISTS proxy_profile_members (
+          profile_id UUID NOT NULL REFERENCES proxy_profiles(id) ON DELETE CASCADE,
+          proxy_id UUID NOT NULL REFERENCES proxies(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (profile_id, proxy_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_proxy_profile_members_proxy ON proxy_profile_members (proxy_id);
       `)
 
       // 13d. Compute Targets Table (AWS ECS Fargate, Google Cloud Run Jobs)

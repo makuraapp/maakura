@@ -216,39 +216,27 @@ export function RequestDetailsSheet({
         </DialogHeader>
 
         {/* Tab Navigation */}
-        <div className="px-4 border-b border-border bg-muted/30 shrink-0">
+        <div className="px-4 py-2 border-b border-border bg-muted/20 shrink-0">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-            <TabsList className="bg-transparent h-10 p-0 gap-4 border-none">
-              <TabsTrigger
-                value="request"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none text-xs gap-1.5 px-1 py-2 font-medium"
-              >
+            <TabsList className="bg-muted/50 p-1 border border-border rounded-md h-9">
+              <TabsTrigger value="request" className="gap-1.5">
                 <Globe className="size-3.5" />
                 <span>Request</span>
                 {hasQueryParams && (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-muted text-muted-foreground">
+                  <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
                     {Object.keys(queryParams).length}
                   </span>
                 )}
               </TabsTrigger>
-              <TabsTrigger
-                value="response"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none text-xs gap-1.5 px-1 py-2 font-medium"
-              >
+              <TabsTrigger value="response" className="gap-1.5">
                 <Code className="size-3.5" />
                 <span>Response</span>
               </TabsTrigger>
-              <TabsTrigger
-                value="headers"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none text-xs gap-1.5 px-1 py-2 font-medium"
-              >
+              <TabsTrigger value="headers" className="gap-1.5">
                 <SlidersHorizontal className="size-3.5" />
                 <span>Headers</span>
               </TabsTrigger>
-              <TabsTrigger
-                value="curl"
-                className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none text-xs gap-1.5 px-1 py-2 font-medium"
-              >
+              <TabsTrigger value="curl" className="gap-1.5">
                 <Terminal className="size-3.5" />
                 <span>cURL</span>
               </TabsTrigger>

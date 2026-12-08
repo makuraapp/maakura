@@ -7,6 +7,7 @@ import { PlayCircle, Search, Filter, X, ChevronLeft, ChevronRight, MoreHorizonta
 import { StatusBadge } from "@/components/shared/status-badge";
 import { QaStatusBadge } from "@/features/qa/components/qa-status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
+import { TablePagination } from "@/components/shared/table-pagination";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -407,66 +408,19 @@ export function RunTable({
 				</div>
 			}
 
-			{filtered.length > 0 && !disablePagination && (
-				<div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-					<div className="flex items-center gap-2 text-xs text-muted-foreground">
-						<span>
-							Showing {start + 1}-{Math.min(start + pageSize, filtered.length)}{" "}
-							of {filtered.length}
-						</span>
-						{pageSizeOptions && pageSizeOptions.length > 0 && (
-							<div className="flex items-center gap-1.5">
-								<span className="hidden sm:inline">per page</span>
-								<Select
-									value={String(pageSize)}
-									onValueChange={(val: string) => {
-										setPageSize(Number(val));
-										setPage(1);
-									}}>
-									<SelectTrigger className="text-xs h-8 w-20">
-										<SelectValue placeholder={String(pageSize)} />
-									</SelectTrigger>
-									<SelectContent>
-										{pageSizeOptions.map((opt) => (
-											<SelectItem
-												key={opt}
-												value={String(opt)}
-												className="text-xs">
-												{opt}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
-						)}
-					</div>
-
-					<div className="flex items-center gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="icon-xs"
-							onClick={() => setPage((p) => Math.max(1, p - 1))}
-							disabled={safePage <= 1}
-							className="cursor-pointer"
-							aria-label="Previous page">
-							<ChevronLeft className="size-3.5" />
-						</Button>
-						<span className="text-xs font-semibold text-foreground tabular-nums px-1">
-							{safePage} / {totalPages}
-						</span>
-						<Button
-							type="button"
-							variant="outline"
-							size="icon-xs"
-							onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-							disabled={safePage >= totalPages}
-							className="cursor-pointer"
-							aria-label="Next page">
-							<ChevronRight className="size-3.5" />
-						</Button>
-					</div>
-				</div>
+			{!disablePagination && (
+				<TablePagination
+					page={safePage}
+					totalItems={filtered.length}
+					pageSize={pageSize}
+					pageSizeOptions={pageSizeOptions}
+					itemLabel="runs"
+					onPageChange={setPage}
+					onPageSizeChange={(size) => {
+						setPageSize(size);
+						setPage(1);
+					}}
+				/>
 			)}
 		</div>
 	);

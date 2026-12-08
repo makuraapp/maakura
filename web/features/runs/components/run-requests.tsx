@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TablePagination } from "@/components/shared/table-pagination"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -352,39 +353,15 @@ export function RunRequests({
           </table>
         </div>
 
-        {/* Pagination Footer */}
-        {filteredRequests.length > pageSize && (
-          <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-xs text-muted-foreground bg-muted/20">
-            <span>
-              Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredRequests.length)} of{" "}
-              {filteredRequests.length} requests
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={safePage <= 1}
-                className="size-7"
-              >
-                <ChevronLeft className="size-3.5" />
-              </Button>
-              <span className="font-mono text-xs px-2">
-                {safePage} / {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={safePage >= totalPages}
-                className="size-7"
-              >
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
+
+      <TablePagination
+        page={safePage}
+        totalItems={filteredRequests.length}
+        pageSize={pageSize}
+        itemLabel="requests"
+        onPageChange={setPage}
+      />
 
       {/* Inspector Slide-Over */}
       <RequestDetailsSheet

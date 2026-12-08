@@ -1,16 +1,14 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import {
   Shield,
-  Plus,
-  Trash2,
   Loader2,
-  CheckCircle2,
   AlertCircle,
-  Wifi,
-  List,
-  FileText,
+  Search,
+  MapPin,
+  X,
+  Check,
 } from "lucide-react"
 import {
   Dialog,
@@ -23,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import {
   Select,
@@ -31,17 +30,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { cn, maskProxyUrl } from "@/lib/utils"
 import { toast } from "sonner"
 import {
   createProxyProfileAction,
   updateProxyProfileAction,
-  testProxyAction,
 } from "../actions/proxy-actions"
-import type { ProxyEntry, ProxyProfile, ProxyRotationStrategy } from "../types"
+import { PROXY_PROTOCOLS } from "./add-proxies-dialog"
+import type { ProxyProfile, ProxyRecord, ProxyRotationStrategy } from "../types"
 
 interface ProxyProfileDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  allProxies: ProxyRecord[]
   profileToEdit?: ProxyProfile | null
   onSuccess?: () => void
 }
@@ -49,6 +50,7 @@ interface ProxyProfileDialogProps {
 export function ProxyProfileDialog({
   open,
   onOpenChange,
+  allProxies,
   profileToEdit,
   onSuccess,
 }: ProxyProfileDialogProps) {
@@ -56,40 +58,35 @@ export function ProxyProfileDialog({
 
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
-  const [poolMode, setPoolMode] = useState<"list" | "bulk">("list")
-  const [proxies, setProxies] = useState<ProxyEntry[]>([{ url: "", label: "", enabled: true }])
-  const [bulkText, setBulkText] = useState("")
+  const [selectedProxyIds, setSelectedProxyIds] = useState<Set<string>>(new Set())
   const [rotationStrategy, setRotationStrategy] = useState<ProxyRotationStrategy>("round_robin")
   const [bypassDomainsText, setBypassDomainsText] = useState("")
   const [rotateOnStatusText, setRotateOnStatusText] = useState("403, 429, 503")
   const [enabled, setEnabled] = useState(true)
   const [isDefault, setIsDefault] = useState(false)
 
+  // Picker filters
+  const [proxySearch, setProxySearch] = useState("")
+  const [proxyProtocolFilter, setProxyProtocolFilter] = useState("all")
+  const [proxyCountryFilter, setProxyCountryFilter] = useState("all")
+
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [testResults, setTestResults] = useState<
-    Record<number, { testing?: boolean; ok?: boolean; latencyMs?: number; error?: string }>
-  >({})
 
   useEffect(() => {
     if (!open) return
     setError(null)
-    setTestResults({})
-    setPoolMode("list")
+    setProxySearch("")
+    setProxyProtocolFilter("all")
+    setProxyCountryFilter("all")
 
     if (profileToEdit) {
       setName(profileToEdit.name)
       setDescription(profileToEdit.description || "")
-      const entries =
-        profileToEdit.proxies.length > 0
-          ? profileToEdit.proxies.map((p) => ({
-              url: p.url,
-              label: p.label || "",
-              enabled: p.enabled !== false,
-            }))
-          : [{ url: "", label: "", enabled: true }]
-      setProxies(entries)
-      setBulkText(entries.map((e) => e.url).filter(Boolean).join("\n"))
+      const existingIds =
+        profileToEdit.proxyIds ||
+        profileToEdit.proxies.map((p) => p.id).filter((id): id is string => Boolean(id))
+      setSelectedProxyIds(new Set(existingIds))
       setRotationStrategy(profileToEdit.rotationStrategy || "round_robin")
       setBypassDomainsText((profileToEdit.bypassDomains || []).join(", "))
       setRotateOnStatusText((profileToEdit.rotateOnStatus || [403, 429, 503]).join(", "))
@@ -98,8 +95,7 @@ export function ProxyProfileDialog({
     } else {
       setName("")
       setDescription("")
-      setProxies([{ url: "", label: "", enabled: true }])
-      setBulkText("")
+      setSelectedProxyIds(new Set())
       setRotationStrategy("round_robin")
       setBypassDomainsText("")
       setRotateOnStatusText("403, 429, 503")
@@ -108,88 +104,68 @@ export function ProxyProfileDialog({
     }
   }, [open, profileToEdit])
 
-  const handleSwitchPoolMode = (nextMode: "list" | "bulk") => {
-    if (nextMode === poolMode) return
-    if (nextMode === "bulk") {
-      setBulkText(proxies.map((p) => p.url.trim()).filter(Boolean).join("\n"))
-    } else {
-      const lines = bulkText
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean)
-      setProxies(
-        lines.length > 0
-          ? lines.map((url) => ({ url, label: "", enabled: true }))
-          : [{ url: "", label: "", enabled: true }]
-      )
+  const availableCountries = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of allProxies) {
+      if (p.country) set.add(p.country.toUpperCase())
     }
-    setPoolMode(nextMode)
+    return Array.from(set).sort()
+  }, [allProxies])
+
+  const filteredProxies = useMemo(() => {
+    const q = proxySearch.trim().toLowerCase()
+    return allProxies.filter((p) => {
+      if (proxyProtocolFilter !== "all" && p.protocol !== proxyProtocolFilter) return false
+      if (proxyCountryFilter !== "all" && (p.country || "").toUpperCase() !== proxyCountryFilter) {
+        return false
+      }
+      if (q) {
+        const hay = [maskProxyUrl(p.url), p.label || "", p.country || "", p.protocol, p.proxyType || ""]
+          .join(" ")
+          .toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [allProxies, proxySearch, proxyProtocolFilter, proxyCountryFilter])
+
+  const toggleProxy = (id: string) => {
+    setSelectedProxyIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   }
 
-  const addProxyRow = () => {
-    setProxies([...proxies, { url: "", label: "", enabled: true }])
+  const selectAllFiltered = () => {
+    setSelectedProxyIds((prev) => {
+      const next = new Set(prev)
+      for (const p of filteredProxies) next.add(p.id)
+      return next
+    })
   }
 
-  const removeProxyRow = (idx: number) => {
-    setProxies(proxies.filter((_, i) => i !== idx))
-  }
-
-  const updateProxyRow = (idx: number, field: keyof ProxyEntry, value: string | boolean) => {
-    const next = [...proxies]
-    next[idx] = { ...next[idx], [field]: value }
-    setProxies(next)
-  }
-
-  const handleTestProxy = async (idx: number, url: string) => {
-    if (!url.trim()) return
-    setTestResults((prev) => ({ ...prev, [idx]: { testing: true } }))
-    const res = await testProxyAction(url.trim())
-    setTestResults((prev) => ({
-      ...prev,
-      [idx]: {
-        testing: false,
-        ok: res.success,
-        latencyMs: res.latencyMs,
-        error: res.error,
-      },
-    }))
+  const clearSelection = () => {
+    setSelectedProxyIds(new Set())
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
 
-    const finalProxies: ProxyEntry[] =
-      poolMode === "bulk"
-        ? bulkText
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .map((url) => ({ url, enabled: true }))
-        : proxies
-            .map((p) => ({
-              url: p.url.trim(),
-              label: p.label?.trim() || undefined,
-              enabled: p.enabled !== false,
-            }))
-            .filter((p) => p.url.length > 0)
-
     if (!name.trim()) {
       setError("Profile name is required.")
       return
     }
-    if (finalProxies.length === 0) {
-      setError("Add at least one proxy URL to this profile.")
-      return
-    }
 
     const bypassDomains = bypassDomainsText
-      .split(/[,\n]/)
+      .split(/[\n,]/)
       .map((s) => s.trim())
       .filter(Boolean)
 
     const rotateOnStatus = rotateOnStatusText
-      .split(/[,\s]+/)
+      .split(/[\n,]/)
       .map((s) => parseInt(s.trim(), 10))
       .filter((n) => !Number.isNaN(n) && n >= 100 && n <= 599)
 
@@ -198,27 +174,30 @@ export function ProxyProfileDialog({
       const payload = {
         name: name.trim(),
         description: description.trim() || null,
-        proxies: finalProxies,
+        proxies: [],
+        proxyIds: Array.from(selectedProxyIds),
         rotationStrategy,
         bypassDomains,
-        rotateOnStatus,
+        rotateOnStatus: rotateOnStatus.length > 0 ? rotateOnStatus : [403, 429, 503],
         enabled,
-        isDefault: enabled ? isDefault : false,
+        isDefault,
       }
 
-      const res = isEditing && profileToEdit
-        ? await updateProxyProfileAction(profileToEdit.id, payload)
-        : await createProxyProfileAction(payload)
+      const res =
+        isEditing && profileToEdit
+          ? await updateProxyProfileAction(profileToEdit.id, payload)
+          : await createProxyProfileAction(payload)
 
-      if (res.success) {
-        toast.success(isEditing ? "Proxy profile updated." : "Proxy profile created.")
-        onOpenChange(false)
-        onSuccess?.()
-      } else {
+      if (!res.success) {
         setError(res.error || "Failed to save proxy profile.")
+        return
       }
+
+      toast.success(isEditing ? "Proxy profile updated" : "Proxy profile created")
+      onSuccess?.()
+      onOpenChange(false)
     } catch (err: any) {
-      setError(err?.message || "Failed to save proxy profile.")
+      setError(err?.message || "Unexpected error saving proxy profile.")
     } finally {
       setSaving(false)
     }
@@ -226,256 +205,289 @@ export function ProxyProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-2">
-            <div className="flex items-center gap-2">
-              <Shield className="size-4 text-primary shrink-0" />
-              <DialogTitle className="text-base font-semibold">
-                {isEditing ? "Edit Proxy Profile" : "New Proxy Profile"}
-              </DialogTitle>
+      <DialogContent className="sm:max-w-[680px] max-h-[88vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Shield className="size-4 text-primary" />
+            <span>{isEditing ? "Edit Proxy Profile" : "New Proxy Profile"}</span>
+          </DialogTitle>
+          <DialogDescription>
+            Group proxies into a reusable rotation profile.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
-            <DialogDescription className="text-xs">
-              Configure a reusable proxy or rotating proxy pool. Spiders automatically route traffic through the selected profile with zero code changes.
-            </DialogDescription>
-          </DialogHeader>
+          )}
 
-          <div className="space-y-4 py-3">
-            {error && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <AlertCircle className="size-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {/* Profile Name & Description */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="proxy-profile-name" className="text-xs font-semibold">
-                  Profile Name
-                </Label>
-                <Input
-                  id="proxy-profile-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Residential US Pool"
-                  className="text-xs h-9"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="proxy-profile-desc" className="text-xs font-semibold">
-                  Description (Optional)
-                </Label>
-                <Input
-                  id="proxy-profile-desc"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. Rotating residential proxies for e-commerce"
-                  className="text-xs h-9"
-                />
-              </div>
+          {/* Profile Name & Rotation Strategy */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-name" className="text-xs">
+                Profile Name
+              </Label>
+              <Input
+                id="profile-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. AU Residential Pool"
+                className="h-9 text-xs"
+                required
+              />
             </div>
 
-            {/* Proxy Pool Editor */}
-            <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <Label className="text-xs font-semibold">Proxy Pool</Label>
-                  <p className="text-[11px] text-muted-foreground">
-                    Add one gateway URL or multiple proxies to rotate across requests. Supports http, https, socks4, socks5.
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 rounded-md border border-border bg-background p-0.5">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={poolMode === "list" ? "secondary" : "ghost"}
-                    onClick={() => handleSwitchPoolMode("list")}
-                    className="h-6 px-2 text-[11px] gap-1 cursor-pointer"
-                  >
-                    <List className="size-3" />
-                    List
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={poolMode === "bulk" ? "secondary" : "ghost"}
-                    onClick={() => handleSwitchPoolMode("bulk")}
-                    className="h-6 px-2 text-[11px] gap-1 cursor-pointer"
-                  >
-                    <FileText className="size-3" />
-                    Bulk Paste
-                  </Button>
-                </div>
-              </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Rotation Strategy</Label>
+              <Select
+                value={rotationStrategy}
+                onValueChange={(v) => v && setRotationStrategy(v as ProxyRotationStrategy)}
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="round_robin" className="text-xs">
+                    Round Robin (rotate sequentially)
+                  </SelectItem>
+                  <SelectItem value="random" className="text-xs">
+                    Random (pick randomly per request)
+                  </SelectItem>
+                  <SelectItem value="sticky" className="text-xs">
+                    Sticky (pin one proxy per run)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
-              {poolMode === "list" ? (
-                <div className="space-y-2 pt-1">
-                  {proxies.map((entry, idx) => {
-                    const test = testResults[idx]
-                    return (
-                      <div key={idx} className="space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            value={entry.url}
-                            onChange={(e) => updateProxyRow(idx, "url", e.target.value)}
-                            placeholder="http://user:pass@proxy.example.com:8080"
-                            className="font-mono text-xs h-8 flex-1"
-                          />
-                          <Input
-                            value={entry.label || ""}
-                            onChange={(e) => updateProxyRow(idx, "label", e.target.value)}
-                            placeholder="Label (opt)"
-                            className="text-xs h-8 w-28 hidden sm:block"
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            disabled={!entry.url.trim() || test?.testing}
-                            onClick={() => handleTestProxy(idx, entry.url)}
-                            title="Test proxy connectivity"
-                            className="h-8 px-2 text-[11px] gap-1 cursor-pointer shrink-0"
-                          >
-                            {test?.testing ? (
-                              <Loader2 className="size-3 animate-spin" />
-                            ) : (
-                              <Wifi className="size-3" />
-                            )}
-                            <span>Test</span>
-                          </Button>
-                          {proxies.length > 1 && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => removeProxyRow(idx)}
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive cursor-pointer shrink-0"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
+          {/* Description */}
+          <div className="space-y-1.5">
+            <Label htmlFor="profile-desc" className="text-xs">
+              Description (optional)
+            </Label>
+            <Input
+              id="profile-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What spiders or targets use this proxy group?"
+              className="h-9 text-xs"
+            />
+          </div>
+
+          {/* Proxy Library Picker (Playlist-style multi-select) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs">
+                Included Proxies{" "}
+                <Badge variant="secondary" className="ml-1 text-[10px] font-mono">
+                  {selectedProxyIds.size} selected
+                </Badge>
+              </Label>
+              <div className="flex items-center gap-1.5">
+                {filteredProxies.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={selectAllFiltered}
+                    className="text-[11px] h-6 px-2 cursor-pointer"
+                  >
+                    Select Visible ({filteredProxies.length})
+                  </Button>
+                )}
+                {selectedProxyIds.size > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={clearSelection}
+                    className="text-[11px] h-6 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {allProxies.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                No proxies in your library yet. You can save this profile now and add proxies to it afterwards.
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border overflow-hidden">
+                {/* Mini filter bar inside picker */}
+                <div className="flex flex-wrap items-center gap-2 p-2 bg-muted/30 border-b border-border">
+                  <div className="relative flex-1 min-w-[160px]">
+                    <Search className="absolute left-2.5 top-2 size-3.5 text-muted-foreground pointer-events-none" />
+                    <Input
+                      value={proxySearch}
+                      onChange={(e) => setProxySearch(e.target.value)}
+                      placeholder="Filter library proxies..."
+                      className="h-7 pl-8 pr-7 text-xs bg-background"
+                    />
+                    {proxySearch && (
+                      <button
+                        type="button"
+                        onClick={() => setProxySearch("")}
+                        className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <Select
+                    value={proxyProtocolFilter}
+                    onValueChange={(v) => setProxyProtocolFilter(v || "all")}
+                  >
+                    <SelectTrigger className="h-7 w-[110px] text-xs bg-background">
+                      <SelectValue placeholder="Protocol">
+                        {proxyProtocolFilter === "all"
+                          ? "All Proto"
+                          : proxyProtocolFilter.toUpperCase()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs">All Protocols</SelectItem>
+                      {PROXY_PROTOCOLS.map((p) => (
+                        <SelectItem key={p.value} value={p.value} className="text-xs">
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {availableCountries.length > 0 && (
+                    <Select
+                      value={proxyCountryFilter}
+                      onValueChange={(v) => setProxyCountryFilter(v || "all")}
+                    >
+                      <SelectTrigger className="h-7 w-[110px] text-xs bg-background">
+                        <SelectValue placeholder="Country">
+                          {proxyCountryFilter === "all" ? "All Countries" : proxyCountryFilter}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all" className="text-xs">All Countries</SelectItem>
+                        {availableCountries.map((c) => (
+                          <SelectItem key={c} value={c} className="text-xs font-mono">
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
+                {/* Scrollable checklist */}
+                <div className="max-h-[210px] overflow-y-auto divide-y divide-border/50 bg-background">
+                  {filteredProxies.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-muted-foreground">
+                      No proxies match this filter.
+                    </div>
+                  ) : (
+                    filteredProxies.map((proxy) => {
+                      const checked = selectedProxyIds.has(proxy.id)
+                      return (
+                        <button
+                          key={proxy.id}
+                          type="button"
+                          onClick={() => toggleProxy(proxy.id)}
+                          className={cn(
+                            "w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-xs transition-colors cursor-pointer",
+                            checked ? "bg-primary/5 hover:bg-primary/10" : "hover:bg-muted/30"
                           )}
-                        </div>
-                        {test && !test.testing && (
-                          <div
-                            className={`flex items-center gap-1.5 text-[11px] pl-1 ${
-                              test.ok ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
-                            }`}
-                          >
-                            {test.ok ? (
-                              <>
-                                <CheckCircle2 className="size-3" />
-                                <span>Reachable ({test.latencyMs}ms)</span>
-                              </>
-                            ) : (
-                              <>
-                                <AlertCircle className="size-3" />
-                                <span>{test.error}</span>
-                              </>
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={cn(
+                                "size-4 rounded-sm border flex items-center justify-center shrink-0 transition-colors",
+                                checked
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-muted-foreground/40 bg-background"
+                              )}
+                            >
+                              {checked && <Check className="size-3" />}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-mono text-foreground truncate">
+                                {maskProxyUrl(proxy.url)}
+                              </div>
+                              {proxy.label && (
+                                <div className="text-[11px] text-muted-foreground truncate">
+                                  {proxy.label}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                              {proxy.protocol}
+                            </Badge>
+                            {proxy.country && (
+                              <Badge variant="outline" className="text-[10px] font-mono gap-0.5">
+                                <MapPin className="size-2.5" />
+                                {proxy.country}
+                              </Badge>
+                            )}
+                            {proxy.proxyType && (
+                              <span className="text-[10px] text-muted-foreground capitalize hidden sm:inline">
+                                {proxy.proxyType}
+                              </span>
                             )}
                           </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={addProxyRow}
-                    className="gap-1 text-xs text-muted-foreground cursor-pointer"
-                  >
-                    <Plus className="size-3" />
-                    <span>Add Proxy</span>
-                  </Button>
+                        </button>
+                      )
+                    })
+                  )}
                 </div>
-              ) : (
-                <div className="space-y-1.5 pt-1">
-                  <textarea
-                    value={bulkText}
-                    onChange={(e) => setBulkText(e.target.value)}
-                    rows={5}
-                    placeholder={"http://user:pass@proxy1.example.com:8080\nhttp://user:pass@proxy2.example.com:8080\nsocks5://proxy3.example.com:1080"}
-                    className="w-full rounded-md border border-border bg-background p-2.5 font-mono text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Enter one proxy URL per line.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Rotation & Retry Settings */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Rotation Strategy</Label>
-                <Select
-                  value={rotationStrategy}
-                  onValueChange={(v) => setRotationStrategy(v as ProxyRotationStrategy)}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="round_robin" className="text-xs">
-                      Round Robin (cycle sequentially)
-                    </SelectItem>
-                    <SelectItem value="random" className="text-xs">
-                      Random (random proxy per request)
-                    </SelectItem>
-                    <SelectItem value="sticky" className="text-xs">
-                      Sticky (use first, rotate only on error/ban)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
+            )}
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="rotate-status" className="text-xs font-semibold">
-                  Rotate &amp; Retry on HTTP Status
-                </Label>
-                <Input
-                  id="rotate-status"
-                  value={rotateOnStatusText}
-                  onChange={(e) => setRotateOnStatusText(e.target.value)}
-                  placeholder="403, 429, 503"
-                  className="font-mono text-xs h-9"
-                />
-              </div>
-            </div>
-
-            {/* Bypass Domains */}
+          {/* Rotation & Bypass Rules */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="bypass-domains" className="text-xs font-semibold">
-                Bypass Domains / NO_PROXY (Optional)
+              <Label htmlFor="rotate-status" className="text-xs">
+                Rotate On HTTP Status Codes
+              </Label>
+              <Input
+                id="rotate-status"
+                value={rotateOnStatusText}
+                onChange={(e) => setRotateOnStatusText(e.target.value)}
+                placeholder="403, 429, 503"
+                className="h-9 text-xs font-mono"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="bypass-domains" className="text-xs">
+                Bypass Domains (comma-separated)
               </Label>
               <Input
                 id="bypass-domains"
                 value={bypassDomainsText}
                 onChange={(e) => setBypassDomainsText(e.target.value)}
-                placeholder="localhost, 127.0.0.1, *.internal.local"
-                className="font-mono text-xs h-9"
+                placeholder="localhost, *.internal.local"
+                className="h-9 text-xs font-mono"
               />
             </div>
+          </div>
 
-            {/* Enabled Toggle */}
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 p-3">
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="proxy-enabled"
-                  checked={enabled}
-                  onCheckedChange={setEnabled}
-                  size="sm"
-                />
-                <Label htmlFor="proxy-enabled" className="text-xs font-medium cursor-pointer">
-                  Profile Enabled
-                </Label>
-              </div>
-              <span className="text-[11px] text-muted-foreground">
-                Assign as default per spider in Spider Settings
-              </span>
+          {/* Enabled toggle */}
+          <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-3.5 py-2.5">
+            <div>
+              <p className="text-xs font-medium">Profile Enabled</p>
+              <p className="text-[11px] text-muted-foreground">
+                Disabled profiles cannot be selected for new runs.
+              </p>
             </div>
+            <Switch checked={enabled} onCheckedChange={setEnabled} size="sm" />
           </div>
 
           <DialogFooter className="pt-2">
@@ -485,13 +497,12 @@ export function ProxyProfileDialog({
               size="sm"
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              className="cursor-pointer"
             >
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={saving} className="gap-1.5 cursor-pointer">
               {saving && <Loader2 className="size-3.5 animate-spin" />}
-              <span>{isEditing ? "Save Changes" : "Create Profile"}</span>
+              <span>{isEditing ? "Save Profile" : "Create Profile"}</span>
             </Button>
           </DialogFooter>
         </form>

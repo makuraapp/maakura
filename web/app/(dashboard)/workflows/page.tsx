@@ -25,6 +25,7 @@ import {
 import { PageHeader } from "@/components/layout/page-header"
 import { StatTile } from "@/components/shared/stat-tile"
 import { EmptyState } from "@/components/shared/empty-state"
+import { TablePagination } from "@/components/shared/table-pagination"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -514,61 +515,18 @@ export default function WorkflowsPage() {
           </div>
 
           {/* Pagination Controls */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>
-                Showing {start + 1}-{Math.min(start + pageSize, processedWorkflows.length)} of {processedWorkflows.length} workflows
-              </span>
-              <div className="flex items-center gap-1.5 ml-2">
-                <span className="hidden sm:inline">per page</span>
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(val) => setPageSize(Number(val))}
-                >
-                  <SelectTrigger className="text-xs h-8 w-20">
-                    <SelectValue placeholder={String(pageSize)} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pageSizeOptions.map((opt) => (
-                      <SelectItem key={opt} value={String(opt)} className="text-xs">
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={safePage <= 1}
-                  className="cursor-pointer p-0"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft className="size-3.5" />
-                </Button>
-                <span className="text-xs font-semibold text-foreground tabular-nums px-1">
-                  {safePage} / {totalPages}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={safePage >= totalPages}
-                  className="cursor-pointer p-0"
-                  aria-label="Next page"
-                >
-                  <ChevronRight className="size-3.5" />
-                </Button>
-              </div>
-            )}
-          </div>
+          <TablePagination
+            page={safePage}
+            totalItems={processedWorkflows.length}
+            pageSize={pageSize}
+            pageSizeOptions={pageSizeOptions}
+            itemLabel="workflows"
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+          />
         </div>
       )}
 

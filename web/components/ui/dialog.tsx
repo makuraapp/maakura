@@ -96,7 +96,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-1.5 text-left min-w-0 w-full shrink-0", className)}
+      className={cn("flex flex-col gap-1.5 pb-4 pr-8 text-left min-w-0 w-full shrink-0", className)}
       {...props}
     />
   )
@@ -150,7 +150,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-xs sm:text-sm text-muted-foreground leading-relaxed min-w-0 break-words *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-xs text-muted-foreground leading-relaxed min-w-0 break-words *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
       )}
       {...props}

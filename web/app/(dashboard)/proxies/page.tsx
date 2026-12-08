@@ -7,8 +7,7 @@ import {
   hasPermission,
 } from "@/lib/rbac"
 import { Permissions } from "@/lib/rbac/permissions"
-import { PageHeader } from "@/components/layout/page-header"
-import { getProxyProfiles } from "@/features/proxies/queries/get-proxies"
+import { getAllProxies, getProxyProfiles } from "@/features/proxies/queries/get-proxies"
 import { ProxyProfilesView } from "@/features/proxies/components/proxy-profiles-view"
 
 export const metadata = {
@@ -37,16 +36,16 @@ export default async function ProxiesPage() {
   if (!hasPermission(permissions, Permissions.SETTINGS_VIEW)) redirect("/")
 
   const canManage = hasPermission(permissions, Permissions.SETTINGS_MANAGE)
-  const profiles = await getProxyProfiles()
+  const [proxies, profiles] = await Promise.all([
+    getAllProxies(),
+    getProxyProfiles(),
+  ])
 
   return (
-    <div className="space-y-6 w-full">
-      <PageHeader
-        title="Proxies"
-        description="Manage reusable proxy profiles and rotating proxy pools for spider runs and schedules."
-      />
-
-      <ProxyProfilesView initialProfiles={profiles} canManage={canManage} />
-    </div>
+    <ProxyProfilesView
+      initialProxies={proxies}
+      initialProfiles={profiles}
+      canManage={canManage}
+    />
   )
 }

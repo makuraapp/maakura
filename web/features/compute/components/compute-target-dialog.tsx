@@ -219,8 +219,8 @@ export function ComputeTargetDialog({
                 {isEditing ? "Edit Compute Target" : "New Remote Compute Target"}
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
-              Configure AWS ECS Fargate or Google Cloud Run Jobs to execute spider containers remotely. Credentials are encrypted with AES-256-GCM.
+            <DialogDescription>
+              Connect AWS ECS Fargate or Google Cloud Run Jobs for remote spider runs.
             </DialogDescription>
           </DialogHeader>
 

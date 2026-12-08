@@ -28,6 +28,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/shared/empty-state"
 import { RelativeTime } from "@/components/shared/relative-time"
+import { TablePagination } from "@/components/shared/table-pagination"
 import { tableShell } from "@/lib/ui-classes"
 import { cn } from "@/lib/utils"
 import type { Spider } from "../types"
@@ -350,60 +351,15 @@ export function SpidersList({
       )}
 
       {/* Pagination Controls */}
-      {sorted.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>
-              Showing {start + 1}-{Math.min(start + pageSize, sorted.length)} of {sorted.length} spiders
-            </span>
-            <div className="flex items-center gap-1.5 ml-2">
-              <span className="hidden sm:inline">per page</span>
-              <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-                <SelectTrigger className="text-xs h-8 w-20">
-                  <SelectValue placeholder={String(pageSize)} />
-                </SelectTrigger>
-                <SelectContent>
-                  {pageSizeOptions.map((opt) => (
-                    <SelectItem key={opt} value={String(opt)} className="text-xs">
-                      {opt}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {totalPages > 1 && (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-xs"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={safePage <= 1}
-                className="cursor-pointer"
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="size-3.5" />
-              </Button>
-              <span className="text-xs font-semibold text-foreground tabular-nums px-1">
-                {safePage} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-xs"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={safePage >= totalPages}
-                className="cursor-pointer"
-                aria-label="Next page"
-              >
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+      <TablePagination
+        page={safePage}
+        totalItems={sorted.length}
+        pageSize={pageSize}
+        pageSizeOptions={pageSizeOptions}
+        itemLabel="spiders"
+        onPageChange={setPage}
+        onPageSizeChange={(size) => handlePageSizeChange(String(size))}
+      />
     </div>
   )
 }
