@@ -247,6 +247,63 @@ def _strip_playwright_from_requirements(workspace_dir: str, build_logs: List[str
     return False
 
 
+def prune_unrelated_spiders(
+    workspace_dir: str,
+    spider_name: Optional[str],
+    spider_path: Optional[str],
+    build_logs: List[str],
+) -> List[str]:
+    """
+    For a spider-specific build, remove unrelated sibling spider files from
+    `spiders/` directories in the temporary build workspace so Scrapy's
+    SpiderLoader does not import other spiders (which may require optional
+    packages like scrapy-playwright that this spider does not need).
+
+    Keeps the target spider file, any local modules it imports (via AST), and
+    all `__init__.py` files.
+    """
+    if not spider_name and not spider_path:
+        return []
+
+    spider_file = _find_spider_file(
+        workspace_dir, spider_name=spider_name, spider_path=spider_path
+    )
+    if not spider_file:
+        return []
+
+    kept_abs = {os.path.abspath(p) for p in _collect_local_imported_files(workspace_dir, spider_file)}
+    # Also keep matching basenames in the mirrored top-level `spiders/` directory
+    kept_spider_basenames = {
+        os.path.basename(p)
+        for p in kept_abs
+        if os.path.basename(os.path.dirname(p)) == "spiders"
+    }
+
+    removed: List[str] = []
+    for root, _, files in os.walk(workspace_dir):
+        if os.path.basename(root) != "spiders":
+            continue
+        for fname in files:
+            if not fname.endswith(".py") or fname == "__init__.py":
+                continue
+            fpath = os.path.abspath(os.path.join(root, fname))
+            if fpath in kept_abs or fname in kept_spider_basenames:
+                continue
+            try:
+                os.remove(fpath)
+                removed.append(os.path.relpath(fpath, workspace_dir))
+            except Exception:
+                pass
+
+    if removed:
+        build_logs.append(
+            f"[{__import__('datetime').datetime.now().isoformat()}] "
+            f"Scoped image to spider '{spider_name or os.path.basename(spider_file)}': "
+            f"excluded {len(removed)} unrelated spider file(s) from build context"
+        )
+    return removed
+
+
 def ensure_scrapy_dependency(
     workspace_dir: str,
     build_logs: List[str],

@@ -27,6 +27,7 @@ from src.worker.dependency_resolution import (
     detect_dependency_sources,
     ensure_scrapy_dependency,
     generate_dockerfile_content,
+    prune_unrelated_spiders,
 )
 
 logger = structlog.get_logger(__name__)
@@ -178,6 +179,11 @@ class DeploymentBuilder:
 
             # Obtain source files
             self._prepare_source_workspace(workspace_dir, project_id, git_commit, git_branch, metadata, build_logs)
+
+            # For spider-specific builds, exclude unrelated sibling spiders so Scrapy's
+            # SpiderLoader does not import other spiders' optional dependencies (e.g. Playwright)
+            if spider_name or spider_path:
+                prune_unrelated_spiders(workspace_dir, spider_name, spider_path, build_logs)
 
             # Ensure requirements.txt exists and has only what this spider needs
             ensure_scrapy_dependency(
