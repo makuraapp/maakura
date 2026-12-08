@@ -70,6 +70,8 @@ interface ProxyProfilesViewProps {
   initialProxies: ProxyRecord[]
   initialProfiles: ProxyProfile[]
   canManage: boolean
+  activeTab?: "proxies" | "profiles"
+  initialProfileFilter?: string
 }
 
 const STRATEGY_META: Record<
@@ -102,10 +104,28 @@ export function ProxyProfilesView({
   initialProxies,
   initialProfiles,
   canManage,
+  activeTab = "proxies",
+  initialProfileFilter = "all",
 }: ProxyProfilesViewProps) {
   const router = useRouter()
 
-  const [activeTab, setActiveTab] = useState<"proxies" | "profiles">("proxies")
+  const handleTabChange = (next: string) => {
+    if (next === "profiles") {
+      router.push("/proxies/profiles")
+    } else {
+      router.push("/proxies")
+    }
+  }
+
+  const navigateToProfileProxies = (profileId: string) => {
+    if (activeTab === "proxies") {
+      setProfileFilter(profileId)
+      setPage(1)
+      router.replace(`/proxies?profile=${encodeURIComponent(profileId)}`)
+    } else {
+      router.push(`/proxies?profile=${encodeURIComponent(profileId)}`)
+    }
+  }
 
   // Dialogs
   const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -122,7 +142,7 @@ export function ProxyProfilesView({
 
   // Table Filters (Proxies tab)
   const [search, setSearch] = useState("")
-  const [profileFilter, setProfileFilter] = useState("all")
+  const [profileFilter, setProfileFilter] = useState(initialProfileFilter)
   const [protocolFilter, setProtocolFilter] = useState("all")
   const [countryFilter, setCountryFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
@@ -513,10 +533,7 @@ export function ProxyProfilesView({
 
       {/* Top View Switcher */}
       <div className="flex items-center justify-between gap-3">
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab((v as "proxies" | "profiles") || "proxies")}
-        >
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className="bg-muted/50 p-1 border border-border rounded-md h-9">
             <TabsTrigger value="proxies" className="gap-1.5">
               <Table2 className="size-3.5" />
@@ -1174,11 +1191,7 @@ export function ProxyProfilesView({
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setProfileFilter(profile.id)
-                                      setActiveTab("proxies")
-                                      setPage(1)
-                                    }}
+                                    onClick={() => navigateToProfileProxies(profile.id)}
                                     className="font-semibold text-foreground hover:text-primary hover:underline transition-colors cursor-pointer"
                                   >
                                     {profile.name}
@@ -1203,11 +1216,7 @@ export function ProxyProfilesView({
                           <td className="px-4 py-3">
                             <button
                               type="button"
-                              onClick={() => {
-                                setProfileFilter(profile.id)
-                                setActiveTab("proxies")
-                                setPage(1)
-                              }}
+                              onClick={() => navigateToProfileProxies(profile.id)}
                               className="cursor-pointer"
                               title={`View proxies in "${profile.name}"`}
                             >
@@ -1306,11 +1315,7 @@ export function ProxyProfilesView({
                                 variant="ghost"
                                 size="icon-xs"
                                 title="View proxies in profile"
-                                onClick={() => {
-                                  setProfileFilter(profile.id)
-                                  setActiveTab("proxies")
-                                  setPage(1)
-                                }}
+                                onClick={() => navigateToProfileProxies(profile.id)}
                                 className="cursor-pointer"
                               >
                                 <Table2 className="size-3.5" />

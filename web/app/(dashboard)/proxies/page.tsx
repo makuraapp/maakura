@@ -16,7 +16,11 @@ export const metadata = {
 
 export const dynamic = "force-dynamic"
 
-export default async function ProxiesPage() {
+export default async function ProxiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ profile?: string }>
+}) {
   const session = await auth()
   if (!session?.user?.id) redirect("/login")
 
@@ -36,9 +40,10 @@ export default async function ProxiesPage() {
   if (!hasPermission(permissions, Permissions.SETTINGS_VIEW)) redirect("/")
 
   const canManage = hasPermission(permissions, Permissions.SETTINGS_MANAGE)
-  const [proxies, profiles] = await Promise.all([
+  const [proxies, profiles, params] = await Promise.all([
     getAllProxies(),
     getProxyProfiles(),
+    searchParams,
   ])
 
   return (
@@ -46,6 +51,8 @@ export default async function ProxiesPage() {
       initialProxies={proxies}
       initialProfiles={profiles}
       canManage={canManage}
+      activeTab="proxies"
+      initialProfileFilter={params?.profile || "all"}
     />
   )
 }

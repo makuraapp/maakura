@@ -220,7 +220,7 @@ export async function createProxyProfileAction(
       `
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true, id: createdId }
   } catch (err: any) {
     if (err?.code === "23505" || String(err?.message || "").includes("duplicate key")) {
@@ -305,7 +305,7 @@ export async function updateProxyProfileAction(
       }
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true }
   } catch (err: any) {
     if (err?.code === "23505" || String(err?.message || "").includes("duplicate key")) {
@@ -329,7 +329,7 @@ export async function toggleProxyProfileAction(id: string, enabled: boolean) {
       WHERE id = ${id}::uuid
     `
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to toggle proxy profile." }
@@ -350,7 +350,7 @@ export async function setDefaultProxyProfileAction(id: string | null) {
       `
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to update default proxy profile." }
@@ -365,7 +365,7 @@ export async function deleteProxyProfileAction(id: string) {
     // Deletes only the profile ("playlist"); proxies remain in the library & other profiles
     await db.sql`DELETE FROM proxy_profiles WHERE id = ${id}::uuid`
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to delete proxy profile." }
@@ -404,7 +404,7 @@ export async function addProxiesAction(input: {
       }
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true, addedCount: cleaned.length }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to add proxies." }
@@ -457,7 +457,7 @@ export async function updateProxyAction(input: {
       `
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true }
   } catch (err: any) {
     if (err?.code === "23505" || String(err?.message || "").includes("duplicate key")) {
@@ -484,7 +484,7 @@ export async function toggleProxyEnabledAction(
       WHERE id = ${proxyId}::uuid
     `
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to toggle proxy." }
@@ -506,7 +506,7 @@ export async function deleteProxiesAction(
       await db.sql`DELETE FROM proxies WHERE id = ${pid}::uuid`
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true, deletedCount: proxyIds.length }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to delete proxies." }
@@ -534,7 +534,7 @@ export async function addProxiesToProfileAction(
       `
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true, addedCount: proxyIds.length }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to add proxies to profile." }
@@ -561,7 +561,7 @@ export async function removeProxiesFromProfileAction(
       `
     }
 
-    revalidatePath("/proxies")
+    revalidatePath("/proxies", "layout")
     return { success: true, removedCount: proxyIds.length }
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to remove proxies from profile." }
