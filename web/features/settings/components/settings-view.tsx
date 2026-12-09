@@ -14,6 +14,7 @@ import {
 	Layers,
 	Database,
 	Trash2,
+	Gauge,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import {
 	saveRegistrySettingsAction,
+	saveConcurrencySettingsAction,
 	getRetentionSettingsAction,
 	saveRetentionSettingsAction,
 	runRetentionCleanupAction,
@@ -45,6 +47,7 @@ import {
 
 interface SettingsViewProps {
 	initialSettings: {
+		maxConcurrentRuns: number;
 		githubAppConfigured: boolean;
 		githubAppId: string | null;
 		githubAppSlug: string | null;
@@ -74,6 +77,12 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 	);
 	const [registryPassword, setRegistryPassword] = useState("");
 	const [savingRegistry, setSavingRegistry] = useState(false);
+
+	// Worker Concurrency State
+	const [maxConcurrentRuns, setMaxConcurrentRuns] = useState(
+		String(initialSettings.maxConcurrentRuns ?? 2),
+	);
+	const [savingConcurrency, setSavingConcurrency] = useState(false);
 
 	// Data Retention
 	const [logRetention, setLogRetention] = useState("90");
@@ -155,6 +164,31 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 			toast.error("Failed to prune Docker images");
 		} finally {
 			setPruningImages(false);
+		}
+	};
+
+	const handleSaveConcurrency = async (e: React.FormEvent) => {
+		e.preventDefault();
+		const parsed = parseInt(maxConcurrentRuns, 10);
+		if (!Number.isInteger(parsed) || parsed < 1) {
+			toast.error("Max concurrent runs must be a whole number >= 1");
+			return;
+		}
+		setSavingConcurrency(true);
+		try {
+			const res = await saveConcurrencySettingsAction(parsed);
+			if (res.success) {
+				toast.success(
+					`Worker concurrency updated to ${parsed} concurrent runs`,
+				);
+				router.refresh();
+			} else {
+				toast.error(res.error || "Failed to save concurrency settings");
+			}
+		} catch (err: any) {
+			toast.error(err.message || "An error occurred");
+		} finally {
+			setSavingConcurrency(false);
 		}
 	};
 
@@ -285,6 +319,64 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 									<Loader2 className="size-3.5 animate-spin" />
 								:	<Save className="size-3.5" />}
 								<span>Save Registry Settings</span>
+							</Button>
+						</div>
+					</CardContent>
+				</form>
+			</Card>
+
+			{/* 2b. Worker Concurrency */}
+			<Card className="w-full">
+				<CardHeader>
+					<div className="flex items-start justify-between gap-4">
+						<div className="flex items-start gap-2.5">
+							<Gauge className="size-5 text-primary shrink-0 mt-0.5" />
+							<div>
+								<CardTitle className="text-base">Worker Concurrency</CardTitle>
+								<CardDescription className="mt-0.5">
+									Control how many crawler runs can execute simultaneously
+									across all projects.
+								</CardDescription>
+							</div>
+						</div>
+						<Badge variant="outline" className="text-xs font-mono">
+							Current: {initialSettings.maxConcurrentRuns}
+						</Badge>
+					</div>
+				</CardHeader>
+				<form onSubmit={handleSaveConcurrency}>
+					<CardContent className="space-y-4">
+						<div className="max-w-xs space-y-2">
+							<label
+								htmlFor="max-concurrent-runs"
+								className="text-xs font-semibold text-foreground block">
+								Max Concurrent Runs
+							</label>
+							<Input
+								id="max-concurrent-runs"
+								type="number"
+								min={1}
+								step={1}
+								value={maxConcurrentRuns}
+								onChange={(e) => setMaxConcurrentRuns(e.target.value)}
+								className="h-9 text-xs font-mono"
+							/>
+							<p className="text-xs text-muted-foreground">
+								Takes effect live within ~10 seconds without restarting the
+								worker.
+							</p>
+						</div>
+
+						<div className="pt-1">
+							<Button
+								type="submit"
+								size="sm"
+								disabled={savingConcurrency}
+								className="gap-2 font-medium cursor-pointer rounded-sm">
+								{savingConcurrency ?
+									<Loader2 className="size-3.5 animate-spin" />
+								:	<Save className="size-3.5" />}
+								<span>Save Concurrency Settings</span>
 							</Button>
 						</div>
 					</CardContent>

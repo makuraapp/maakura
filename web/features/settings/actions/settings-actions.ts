@@ -175,6 +175,28 @@ export async function saveRegistrySettingsAction(data: {
   }
 }
 
+export async function saveConcurrencySettingsAction(maxConcurrentRuns: number) {
+  try {
+    const { error } = await requireActionPermission(Permissions.SETTINGS_MANAGE)
+    if (error) return { success: false, error }
+
+    const parsed = Number(maxConcurrentRuns)
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      return { success: false, error: "Max concurrent runs must be a whole number >= 1" }
+    }
+
+    await SettingsService.set("MAX_CONCURRENT_RUNS", String(parsed), false)
+
+    try {
+      revalidatePath("/settings")
+    } catch { }
+
+    return { success: true, maxConcurrentRuns: parsed }
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to save concurrency settings" }
+  }
+}
+
 export async function getNotificationSettingsAction() {
   try {
     const { error } = await requireActionPermission(Permissions.SETTINGS_VIEW)
