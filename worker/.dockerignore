@@ -6,5 +6,10 @@ __pycache__
 .pytest_cache
 .git
 .env
-.env.local
+.env.*
 data/
+tests/
+README.md
+*.egg-info
+build/
+dist/

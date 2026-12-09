@@ -11,15 +11,63 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
+  # -------------------------------------------------------------
+  # 0. Detect Changed Services (skip unrelated image rebuilds)
+  # -------------------------------------------------------------
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.resolve.outputs.web }}
+      worker: ${{ steps.resolve.outputs.worker }}
+
+    steps:
+      - name: Checkout repository (push events)
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            web:
+              - 'web/**'
+              - '.github/workflows/docker-publish.yml'
+            worker:
+              - 'worker/**'
+              - '.github/workflows/docker-publish.yml'
+
+      - name: Resolve build flags
+        id: resolve
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" || "${{ startsWith(github.ref, 'refs/tags/') }}" == "true" ]]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            echo "worker=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=${{ steps.filter.outputs.web }}" >> "$GITHUB_OUTPUT"
+            echo "worker=${{ steps.filter.outputs.worker }}" >> "$GITHUB_OUTPUT"
+          fi
+
   # -------------------------------------------------------------
   # 1. Build and Push Next.js Web Control Plane Image
   # -------------------------------------------------------------
   build-web:
     name: Build & Push Web Image
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -53,16 +101,20 @@ jobs:
           context: ./web
           file: ./web/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web,ignore-error=true
 
   # -------------------------------------------------------------
   # 2. Build and Push Python Worker Execution Engine Image
   # -------------------------------------------------------------
   build-worker:
     name: Build & Push Worker Image
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -96,7 +148,9 @@ jobs:
           context: ./worker
           file: ./worker/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker,ignore-error=true
