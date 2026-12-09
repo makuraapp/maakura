@@ -104,6 +104,10 @@ export function OAuthConsentCard({
       if (decision === "approve") {
         setCompletedRedirect(data.redirectTo)
         setSubmitting(null)
+        window.setTimeout(() => {
+          window.location.href = data.redirectTo
+        }, 1500)
+        return
       }
       window.location.href = data.redirectTo
     } catch (err: any) {
