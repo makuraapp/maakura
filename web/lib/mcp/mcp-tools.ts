@@ -169,14 +169,26 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
-    name: "delete_project",
-    description: "Delete a project and all its associated crawlers, deployments, schedules, and runs.",
+    name: "get_platform_settings",
+    description: "Get global Maakura platform settings, including maxConcurrentRuns.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    name: "update_platform_settings",
+    description: "Update global Maakura platform settings such as maxConcurrentRuns (number of runs that can execute concurrently across projects).",
     inputSchema: {
       type: "object",
       properties: {
-        projectId: { type: "string", description: "The UUID of the project to delete" },
+        maxConcurrentRuns: {
+          type: "integer",
+          minimum: 1,
+          description: "Maximum number of concurrent crawler runs allowed globally",
+        },
       },
-      required: ["projectId"],
+      required: ["maxConcurrentRuns"],
     },
   },
   {
@@ -1015,26 +1027,43 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
         return { content: [{ type: "text", text: JSON.stringify(updated[0], null, 2) }] }
       }
 
-      case "delete_project": {
-        const projectId = args.projectId?.trim()
-        if (!projectId) return toolError("Error: projectId is required")
-
-        const deleted = await db.sql<{ id: string; name: string }>`
-          DELETE FROM projects WHERE id = ${projectId}::uuid RETURNING id, name
+      case "get_platform_settings": {
+        const rows = await db.sql<{ key: string; value: string }>`
+          SELECT key, value FROM system_settings WHERE key = 'MAX_CONCURRENT_RUNS' LIMIT 1
         `
-        if (deleted.length === 0) return toolError(`Project "${projectId}" not found`)
-        return { content: [{ type: "text", text: JSON.stringify({ deleted: true, project: deleted[0] }, null, 2) }] }
+        const raw = rows[0]?.value || process.env.MAX_CONCURRENT_RUNS || "2"
+        const parsed = parseInt(raw, 10)
+        const maxConcurrentRuns = Number.isFinite(parsed) && parsed >= 1 ? parsed : 2
+        return {
+          content: [{ type: "text", text: JSON.stringify({ maxConcurrentRuns }, null, 2) }],
+        }
+      }
+
+      case "update_platform_settings": {
+        const val = Number(args.maxConcurrentRuns)
+        if (!Number.isInteger(val) || val < 1) {
+          return toolError("Error: maxConcurrentRuns must be an integer >= 1")
+        }
+        await db.sql`
+          INSERT INTO system_settings (key, value, is_secret, updated_at)
+          VALUES ('MAX_CONCURRENT_RUNS', ${String(val)}, false, NOW())
+          ON CONFLICT (key) DO UPDATE
+          SET value = EXCLUDED.value, updated_at = NOW()
+        `
+        return {
+          content: [{ type: "text", text: JSON.stringify({ updated: true, maxConcurrentRuns: val }, null, 2) }],
+        }
       }
 
       case "sync_github_repositories": {
         const { syncAllGitHubInstallations, getConnectedRepositories } = await import("../github/app-auth")
-        const syncResult = await syncAllGitHubInstallations()
+        await syncAllGitHubInstallations()
         const repos = await getConnectedRepositories(false)
         return {
           content: [{
             type: "text",
             text: JSON.stringify({
-              ...syncResult,
+              synced: true,
               totalConnectedRepositories: repos.length,
               repositories: repos.map((r: any) => ({
                 id: r.id,
