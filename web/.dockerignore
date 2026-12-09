@@ -6,3 +6,12 @@ node_modules
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+coverage
+*.tsbuildinfo
+README.md
+AGENTS.md
+CLAUDE.md
+prisma-next.md
+**/__tests__
+**/*.test.ts
+**/*.test.tsx

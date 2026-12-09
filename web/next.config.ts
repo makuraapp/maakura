@@ -2,7 +2,8 @@ import path from "path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-	outputFileTracingRoot: path.join(__dirname, "../"),
+	output: "standalone",
+	outputFileTracingRoot: path.join(__dirname),
 	allowedDevOrigins: ["*.aakashdhakal.com.np"],
 };
 

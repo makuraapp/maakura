@@ -816,8 +816,8 @@ export async function getRunRequests(
           path.resolve("D:/Projects/scrapy-platform/worker/data/runs", runId, "requests.jsonl"),
         ]
         for (const cp of candidatePaths) {
-          if (fs.existsSync(cp)) {
-            const content = fs.readFileSync(cp, "utf-8")
+          if (fs.existsSync(/*turbopackIgnore: true*/ cp)) {
+            const content = fs.readFileSync(/*turbopackIgnore: true*/ cp, "utf-8")
             const lines = content.split(/\r?\n/)
             let idx = 1
             for (const line of lines) {
