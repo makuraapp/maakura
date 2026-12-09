@@ -143,6 +143,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           type: "string",
           description: "Optional Git repository URL (e.g. 'https://github.com/owner/repo')",
         },
+        autoDeploy: {
+          type: "boolean",
+          description: "Whether to automatically deploy on Git push (default: true)",
+        },
       },
       required: ["name"],
     },
@@ -719,6 +723,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
         const provider = args.provider || "github"
         const branch = args.branch || "main"
         const description = args.description || null
+        const autoDeploy = typeof args.autoDeploy === "boolean" ? args.autoDeploy : true
         const repositoryUrl = typeof args.repositoryUrl === "string" && args.repositoryUrl.trim()
           ? args.repositoryUrl.trim()
           : null
@@ -743,6 +748,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
           description: string | null
           provider: string
           branch: string
+          auto_deploy: boolean
           repository_url: string | null
           repository_provider: string | null
           repository_owner: string | null
@@ -755,6 +761,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
             description,
             provider,
             branch,
+            auto_deploy,
             repository_url,
             repository_provider,
             repository_owner,
@@ -768,6 +775,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
             ${description},
             ${provider},
             ${branch},
+            ${autoDeploy},
             ${repositoryUrl},
             ${repoInfo.provider},
             ${repoInfo.owner},
@@ -781,6 +789,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
             description,
             provider,
             branch,
+            auto_deploy,
             repository_url,
             repository_provider,
             repository_owner,

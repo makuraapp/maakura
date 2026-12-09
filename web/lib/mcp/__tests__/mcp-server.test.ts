@@ -239,9 +239,11 @@ describe("MCP Server Core", () => {
     const queryText = strings.join(" ")
     expect(queryText).toContain("INSERT INTO projects")
     expect(queryText).toContain("id,")
+    expect(queryText).toContain("auto_deploy,")
     expect(queryText).toContain("repository_url")
     // First interpolated value is the generated UUID
     expect(values[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+    expect(values).toContain(true)
     expect(values).toContain("https://github.com/acme/scrapers.git")
     expect(values).toContain("github")
     expect(values).toContain("acme")
