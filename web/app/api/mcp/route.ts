@@ -5,11 +5,24 @@ import { MCP_TOOLS } from "@/lib/mcp/mcp-tools"
 import { MCP_RESOURCES } from "@/lib/mcp/mcp-resources"
 import { MCP_PROMPTS } from "@/lib/mcp/mcp-prompts"
 import { JsonRpcRequest } from "@/lib/mcp/mcp-types"
+import { SettingsService } from "@/lib/settings"
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, x-api-key, accept",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, x-api-key, accept, mcp-protocol-version, mcp-session-id",
+  "Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id",
+}
+
+async function buildWwwAuthenticateHeader(req: NextRequest): Promise<string> {
+  const configured = await SettingsService.getPlatformPublicUrl()
+  let origin = configured ? configured.replace(/\/$/, "") : ""
+  if (!origin) {
+    const proto = req.headers.get("x-forwarded-proto") || new URL(req.url).protocol.replace(":", "")
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || new URL(req.url).host
+    origin = `${proto}://${host}`
+  }
+  return `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`
 }
 
 export async function OPTIONS() {
@@ -26,6 +39,7 @@ export async function OPTIONS() {
 export async function POST(req: NextRequest) {
   const authResult = await authenticateMcpRequest(req)
   if (!authResult.authenticated) {
+    const wwwAuth = await buildWwwAuthenticateHeader(req)
     return NextResponse.json(
       {
         jsonrpc: "2.0",
@@ -35,7 +49,13 @@ export async function POST(req: NextRequest) {
           message: authResult.error || "Unauthorized",
         },
       },
-      { status: 401, headers: CORS_HEADERS }
+      {
+        status: 401,
+        headers: {
+          ...CORS_HEADERS,
+          "WWW-Authenticate": wwwAuth,
+        },
+      }
     )
   }
 
@@ -89,7 +109,11 @@ export async function GET(req: NextRequest) {
 
   if (isSse) {
     if (!authResult.authenticated) {
-      return new NextResponse("Unauthorized: Invalid or missing API key\n", { status: 401 })
+      const wwwAuth = await buildWwwAuthenticateHeader(req)
+      return new NextResponse("Unauthorized: Invalid or missing credentials\n", {
+        status: 401,
+        headers: { ...CORS_HEADERS, "WWW-Authenticate": wwwAuth },
+      })
     }
 
     const sessionId = crypto.randomUUID()

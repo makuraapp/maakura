@@ -89,7 +89,7 @@ async function runTests() {
   // Create monorepo
   await db.sql`
     INSERT INTO github_repositories (id, github_id, owner, name, full_name, default_branch, installation_id, private)
-    VALUES (${repoId}::uuid, 99912345, 'aakashdhakal', 'crawler-monorepo', 'aakashdhakal/crawler-monorepo', 'main', 555444, false)
+    VALUES (${repoId}::uuid, 99912345, 'example-org', 'crawler-monorepo', 'example-org/crawler-monorepo', 'main', 555444, false)
   `
 
   // Create Project 1: News Scraper (contains BBC, CNN)

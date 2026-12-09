@@ -15,6 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   schedules: "Schedules",
   storage: "Storage",
   settings: "Settings",
+  "api-keys": "API Keys",
   users: "Team & Users",
   integrations: "Integrations",
   github: "GitHub",

@@ -19,6 +19,7 @@ import {
 	Wrench,
 	Zap,
 	Server,
+	Key,
 } from "lucide-react";
 import { McpIcon } from "@/components/icons/mcp-icon";
 import { cn } from "@/lib/utils";
@@ -123,7 +124,7 @@ export function AppSidebar({ className }: { className?: string }) {
 		if (exact) return pathname === href;
 		if (href === "/projects") return pathname.startsWith("/projects");
 		if (href === "/integrations") return pathname.startsWith("/integrations");
-		if (href === "/settings") return pathname === "/settings";
+		if (href === "/settings") return pathname.startsWith("/settings");
 		return pathname.startsWith(href);
 	};
 
@@ -270,8 +271,28 @@ export function AppSidebar({ className }: { className?: string }) {
 
 			</div>
 
-			{/* Bottom Section: Settings & Access Summary */}
-			<div className="p-3 border-t border-border space-y-1.5">
+			{/* Bottom Section: API Keys, Settings & Access Summary */}
+			<div className="p-3 border-t border-border space-y-1">
+				{can(Permissions.SETTINGS_VIEW) && (
+					<Link
+						href="/api-keys"
+						suppressHydrationWarning
+						className={cn(
+							"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+							pathname.startsWith("/api-keys") ?
+								"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
+							:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
+						)}>
+						<Key
+							className={cn(
+								"size-4 shrink-0 transition-colors",
+								pathname.startsWith("/api-keys") ? "text-primary" : "text-muted-foreground",
+							)}
+						/>
+						<span>API Keys</span>
+					</Link>
+				)}
+
 				{can(Permissions.SETTINGS_VIEW) && (
 					<Link
 						href="/settings"

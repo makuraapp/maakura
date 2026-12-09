@@ -376,11 +376,11 @@ def test_deployment_integrity_referenced_version(db_session_factory, storage_pro
         repo = Repository(session)
         dep_v1 = repo.create_deployment(
             project_id=sample_project.id,
-            image="aakashdhakal/platform-crawler:v1-old",
+            image="example-org/platform-crawler:v1-old",
         )
         dep_v2 = repo.create_deployment(
             project_id=sample_project.id,
-            image="aakashdhakal/platform-crawler:v2-latest",
+            image="example-org/platform-crawler:v2-latest",
         )
         # Create run targeting v1 specifically
         run = repo.create_run(
@@ -422,7 +422,7 @@ def test_deployment_integrity_referenced_version(db_session_factory, storage_pro
 
     # Verify that containers.create was called with v1 image, NOT v2
     call_args = mock_client.containers.create.call_args
-    assert call_args.kwargs["image"] == "aakashdhakal/platform-crawler:v1-old"
+    assert call_args.kwargs["image"] == "example-org/platform-crawler:v1-old"
 
 
 def test_runner_environment_and_working_dir_injection(db_session_factory, storage_provider, sample_project):

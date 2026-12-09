@@ -18,9 +18,9 @@ async function runTests() {
       ${projectId}::uuid,
       'Daraz CI Test Project',
       'Testing GitHub Actions automation',
-      'https://github.com/aakash/daraz-crawler',
+      'https://github.com/example-org/daraz-crawler',
       'github',
-      'aakash',
+      'example-org',
       'daraz-crawler',
       ${tokenInfo.tokenHash},
       ${tokenInfo.tokenPrefix},
@@ -48,7 +48,7 @@ async function runTests() {
   console.log("[3/5] Registering new immutable CI deployment via DeploymentService...")
   const dep1 = await DeploymentService.create({
     projectId,
-    image: "ghcr.io/aakash/daraz-crawler:a1b2c3d4",
+    image: "ghcr.io/example-org/daraz-crawler:a1b2c3d4",
     imageDigest: "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
     gitCommit: "a1b2c3d4e5f67890",
     gitBranch: "main",
@@ -59,7 +59,7 @@ async function runTests() {
   })
 
   if (!dep1.isNew) throw new Error("Expected deployment 1 to be new")
-  if (dep1.deployment.image !== "ghcr.io/aakash/daraz-crawler:a1b2c3d4") {
+  if (dep1.deployment.image !== "ghcr.io/example-org/daraz-crawler:a1b2c3d4") {
     throw new Error("Image mismatch in deployment 1")
   }
   console.log(`✓ Deployment 1 registered with ID: ${dep1.deployment.id}, isNew: ${dep1.isNew}`)
@@ -68,7 +68,7 @@ async function runTests() {
   console.log("[4/5] Testing idempotent registration with same commit & image...")
   const dep2 = await DeploymentService.create({
     projectId,
-    image: "ghcr.io/aakash/daraz-crawler:a1b2c3d4",
+    image: "ghcr.io/example-org/daraz-crawler:a1b2c3d4",
     imageDigest: "sha256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
     gitCommit: "a1b2c3d4e5f67890",
     gitBranch: "main",

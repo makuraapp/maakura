@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { auth } from "@/auth"
 import { getDefaultWorkspace, getWorkspaceMember, getWorkspacePermissions, hasPermission } from "@/lib/rbac"
 import { Permissions } from "@/lib/rbac/permissions"
-import { ApiKeyService } from "@/lib/services/api-key-service"
+import { McpOAuthService } from "@/lib/mcp/mcp-oauth"
 import { SettingsService } from "@/lib/settings"
 import { MCP_TOOLS } from "@/lib/mcp/mcp-tools"
 import { McpIntegrationView } from "@/features/mcp/components/mcp-integration-view"
@@ -33,13 +33,16 @@ export default async function McpIntegrationPage() {
   if (!hasPermission(permissions, Permissions.INTEGRATION_VIEW)) redirect("/")
   const canManage = hasPermission(permissions, Permissions.INTEGRATION_MANAGE)
 
-  const baseUrl = (await SettingsService.getPlatformPublicUrl()) || process.env.AUTH_URL || "https://maakura.aakashdhakal.com.np"
-  const keys = await ApiKeyService.listKeys()
+  const [baseUrlRaw, connections] = await Promise.all([
+    SettingsService.getPlatformPublicUrl(),
+    McpOAuthService.listConnections(),
+  ])
+  const baseUrl = baseUrlRaw || process.env.AUTH_URL || "http://localhost:3000"
 
   return (
     <div className="space-y-6 w-full">
       <McpIntegrationView
-        initialKeys={keys}
+        initialConnections={connections}
         baseUrl={baseUrl}
         tools={MCP_TOOLS}
         canManage={canManage}

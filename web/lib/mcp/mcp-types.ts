@@ -63,5 +63,5 @@ export interface McpAuthContext {
   email?: string
   /** Role declared on the API key (or session user); used as fallback when the identity has no workspace membership. */
   role?: string
-  authMethod?: "api_key" | "session"
+  authMethod?: "api_key" | "oauth" | "session"
 }

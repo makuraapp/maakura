@@ -64,6 +64,12 @@ export default function LoginPage() {
 		checkUsers();
 	}, []);
 
+	const getPostLoginUrl = () => {
+		if (typeof window === "undefined") return "/";
+		const raw = new URLSearchParams(window.location.search).get("callbackUrl") || "/";
+		return raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+	};
+
 	const handleLogin = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setError(null);
@@ -93,7 +99,7 @@ export default function LoginPage() {
 				toast.error("Sign in failed");
 			} else {
 				toast.success("Signed in successfully");
-				router.push("/");
+				router.push(getPostLoginUrl());
 				router.refresh();
 			}
 		} catch {
@@ -130,7 +136,7 @@ export default function LoginPage() {
 				toast.error("Sign in failed");
 			} else {
 				toast.success("Signed in successfully");
-				router.push("/");
+				router.push(getPostLoginUrl());
 				router.refresh();
 			}
 		} catch {
@@ -170,7 +176,7 @@ export default function LoginPage() {
 					redirect: false,
 				});
 				if (!loginRes?.error) {
-					router.push("/");
+					router.push(getPostLoginUrl());
 					router.refresh();
 				} else {
 					setIsInitialSetup(false);

@@ -1,22 +1,26 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import {
-  Key,
-  Trash2,
-  Check,
-  Globe,
   Terminal,
-  Cpu,
-  Code2,
-  Laptop,
-  Workflow,
-  Sparkles,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react"
 import { McpIcon } from "@/components/icons/mcp-icon"
+import {
+  ClaudeIcon,
+  CursorIcon,
+  AntigravityIcon,
+  OpenAiIcon,
+  N8nIcon,
+  PythonIcon,
+  NodeJsIcon,
+} from "@/components/icons/client-icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
   CardContent,
@@ -24,29 +28,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/layout/page-header"
 import { CopyButton } from "@/components/shared/copy-button"
-import { createApiKeyAction, revokeApiKeyAction } from "@/features/api-keys/actions/api-key-actions"
-import type { ApiKeyRecord } from "@/lib/services/api-key-service"
+import { revokeMcpOAuthConnectionAction } from "@/features/mcp/actions/mcp-oauth-actions"
+import type { McpOAuthConnection } from "@/lib/mcp/mcp-oauth"
 
 interface McpIntegrationViewProps {
-  initialKeys: ApiKeyRecord[]
+  initialConnections?: McpOAuthConnection[]
   baseUrl: string
   tools: Array<{ name: string; description: string; inputSchema: any }>
   canManage?: boolean
@@ -55,93 +44,53 @@ interface McpIntegrationViewProps {
 type GuideTab = "claude" | "cursor" | "antigravity" | "codex" | "clis" | "web" | "python" | "node"
 
 export function McpIntegrationView({
-  initialKeys = [],
+  initialConnections = [],
   baseUrl,
   tools = [],
   canManage = true,
 }: McpIntegrationViewProps) {
-  const [keys, setKeys] = useState<ApiKeyRecord[]>(initialKeys)
+  const [connections, setConnections] = useState<McpOAuthConnection[]>(initialConnections)
+  const [revokingConnId, setRevokingConnId] = useState<string | null>(null)
   const [guideTab, setGuideTab] = useState<GuideTab>("claude")
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({})
 
-  // API Key Form State
-  const [createKeyOpen, setCreateKeyOpen] = useState(false)
-  const [keyName, setKeyName] = useState("")
-  const [keyRole, setKeyRole] = useState("admin")
-  const [keyExpiry, setKeyExpiry] = useState("0")
-  const [submittingKey, setSubmittingKey] = useState(false)
-  const [createdKeyData, setCreatedKeyData] = useState<{ rawKey: string; name: string } | null>(null)
-  const [revokingKeyId, setRevokingKeyId] = useState<string | null>(null)
+  const toggleTool = (name: string) => {
+    setExpandedTools((prev) => ({ ...prev, [name]: !prev[name] }))
+  }
 
   const cleanBaseUrl = baseUrl.replace(/\/$/, "")
   const mcpEndpointUrl = `${cleanBaseUrl}/api/mcp`
 
-  // Create API Key Handler
-  const handleCreateKey = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!keyName.trim()) {
-      toast.error("Please provide a name for the API key")
+  const handleRevokeConnection = async (id: string, clientName: string) => {
+    if (!confirm(`Disconnect "${clientName}"? It will need to re-authorize to access Maakura.`)) {
       return
     }
-
-    setSubmittingKey(true)
+    setRevokingConnId(id)
     try {
-      const expiresInDays = Number(keyExpiry) > 0 ? Number(keyExpiry) : undefined
-      const res = await createApiKeyAction({
-        name: keyName.trim(),
-        role: keyRole,
-        expiresInDays,
-      })
-
-      if (res.success && res.data) {
-        setKeys([res.data.apiKey, ...keys])
-        setCreatedKeyData({ rawKey: res.data.rawKey, name: res.data.apiKey.name })
-        setCreateKeyOpen(false)
-        setKeyName("")
-        toast.success("API Key generated successfully")
-      } else {
-        toast.error(res.error || "Failed to create API key")
-      }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to create API key")
-    } finally {
-      setSubmittingKey(false)
-    }
-  }
-
-  // Revoke API Key Handler
-  const handleRevokeKey = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to revoke the API key "${name}"? Any agent using this key will lose access immediately.`)) {
-      return
-    }
-
-    setRevokingKeyId(id)
-    try {
-      const res = await revokeApiKeyAction(id)
+      const res = await revokeMcpOAuthConnectionAction(id)
       if (res.success) {
-        setKeys(keys.filter((k) => k.id !== id))
-        toast.success(`API key "${name}" revoked`)
+        setConnections((prev) => prev.filter((c) => c.id !== id))
+        toast.success(`Disconnected "${clientName}"`)
       } else {
-        toast.error(res.error || "Failed to revoke key")
+        toast.error(res.error || "Failed to disconnect client")
       }
     } catch (err: any) {
-      toast.error(err.message || "Failed to revoke key")
+      toast.error(err.message || "Failed to disconnect client")
     } finally {
-      setRevokingKeyId(null)
+      setRevokingConnId(null)
     }
   }
 
-  const sampleKey = createdKeyData?.rawKey || (keys.length > 0 ? `${keys[0].keyPrefix}...` : "<YOUR_ACCESS_TOKEN_HERE>")
+  const sampleKey = "<YOUR_API_KEY>"
 
-  // Standard JSON snippet matching HTTP transport
-  const standardHttpConfig = JSON.stringify(
+  // URL-only config for direct browser sign-in
+  const oauthHttpConfig = JSON.stringify(
     {
       mcpServers: {
         maakura: {
           type: "http",
           url: mcpEndpointUrl,
-          headers: {
-            Authorization: `Bearer ${sampleKey}`,
-          },
         },
       },
     },
@@ -149,58 +98,42 @@ export function McpIntegrationView({
     2
   )
 
-  const claudeCodeCli = `claude mcp add --transport http maakura ${mcpEndpointUrl} --header "Authorization: Bearer ${sampleKey}"`
+  const claudeCodeCli = `claude mcp add --transport http maakura ${mcpEndpointUrl}`
 
-  const antigravityCli = `agy mcp add maakura ${mcpEndpointUrl} --header "Authorization: Bearer ${sampleKey}"`
+  const antigravityCli = `agy mcp add maakura ${mcpEndpointUrl}`
 
-  const codexCurl = `curl -X POST "${mcpEndpointUrl}" \\
-  -H "Authorization: Bearer ${sampleKey}" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "tools/call",
-    "params": {
-      "name": "trigger_spider_run",
-      "arguments": {
-        "projectId": "YOUR_PROJECT_ID",
-        "spiderName": "quotes",
-        "spiderArgs": {}
-      }
-    },
-    "id": 1
-  }'`
+  const codexCli = `codex mcp add maakura --url ${mcpEndpointUrl}`
 
   const pythonScript = `import asyncio
 from mcp import ClientSession
-from mcp.client.sse import sse_client
+from mcp.client.streamable_http import streamablehttp_client
 
 async def main():
     headers = {"Authorization": "Bearer ${sampleKey}"}
-    endpoint = "${mcpEndpointUrl}?apiKey=${sampleKey}"
-    async with sse_client(endpoint, headers=headers) as (read, write):
+    async with streamablehttp_client("${mcpEndpointUrl}", headers=headers) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            
-            # List all scrapers
+
+            # List spiders in a project
             spiders = await session.call_tool("list_spiders", {"projectId": "YOUR_PROJECT_ID"})
             print("Available spiders:", spiders.content[0].text)
-            
+
             # Trigger a crawl run
             result = await session.call_tool("trigger_spider_run", {
                 "projectId": "YOUR_PROJECT_ID",
-                "spiderName": "quotes"
+                "spiderName": "quotes",
             })
             print("Run status:", result.content[0].text)
 
 asyncio.run(main())`
 
   const nodeScript = `import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const transport = new SSEClientTransport(
-  new URL("${mcpEndpointUrl}?apiKey=${sampleKey}"),
+const transport = new StreamableHTTPClientTransport(
+  new URL("${mcpEndpointUrl}"),
   {
-    eventSourceInit: {
+    requestInit: {
       headers: { Authorization: "Bearer ${sampleKey}" },
     },
   }
@@ -210,87 +143,289 @@ const client = new Client({ name: "maakura-agent", version: "1.0.0" }, { capabil
 await client.connect(transport);
 
 const tools = await client.listTools();
-console.log("Tools available:", tools.tools.map(t => t.name));`
+console.log("Tools available:", tools.tools.map((t) => t.name));`
 
   return (
     <div className="space-y-6 w-full">
-      {/* Page Header (Single Primary Action) */}
+      {/* Page Header */}
       <PageHeader
         title="Model Context Protocol (MCP)"
         description="Connect AI coding assistants, IDEs, and automation platforms to Maakura to inspect scrapers, trigger crawl runs, view logs, and retrieve scraped data."
-        actions={
-          canManage && (
-            <Button
-              size="sm"
-              onClick={() => setCreateKeyOpen(true)}
-              className="gap-1.5 font-medium cursor-pointer"
-            >
-              <Key className="size-4" />
-              <span>Create API Key</span>
-            </Button>
-          )
-        }
       />
 
-      {/* API Access Keys Card */}
+      {/* Connect & Client Setup (Single Unified Card) */}
       <Card className="rounded-sm border-border/80">
         <CardHeader className="py-4 border-b">
-          <CardTitle className="text-base">API Access Keys</CardTitle>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <McpIcon className="size-4 text-primary" />
+                <span>Connect Your AI Client</span>
+              </CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Paste the server URL into your client to sign in and approve access directly in your browser.
+              </CardDescription>
+            </div>
+            <span className="bg-muted px-2 py-0.5 rounded font-mono text-[11px] text-muted-foreground">
+              Streamable HTTP / SSE
+            </span>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-4 space-y-5">
+          {/* Single MCP Server URL */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">MCP Server URL</label>
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={mcpEndpointUrl}
+                className="font-mono text-xs h-9 bg-muted/40"
+                onFocus={(e) => e.target.select()}
+              />
+              <CopyButton value={mcpEndpointUrl} label="Server URL copied" />
+            </div>
+          </div>
+
+          {/* Client Setup Guides */}
+          <div className="space-y-3 pt-4 border-t">
+            <div className="overflow-x-auto max-w-full">
+              <Tabs value={guideTab} onValueChange={(v) => setGuideTab(v as GuideTab)}>
+                <TabsList>
+                  <TabsTrigger value="claude">
+                    <ClaudeIcon />
+                    <span>Claude</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="cursor">
+                    <CursorIcon />
+                    <span>Cursor / IDEs</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="antigravity">
+                    <AntigravityIcon />
+                    <span>Antigravity</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="codex">
+                    <OpenAiIcon />
+                    <span>ChatGPT & Codex</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="clis">
+                    <Terminal />
+                    <span>CLIs</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="web">
+                    <N8nIcon />
+                    <span>n8n & Web</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="python">
+                    <PythonIcon />
+                    <span>Python SDK</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="node">
+                    <NodeJsIcon />
+                    <span>Node.js SDK</span>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+
+            {/* TAB 1: Claude */}
+            {guideTab === "claude" && (
+              <ol className="list-decimal list-inside text-xs text-muted-foreground space-y-1.5 pt-1">
+                <li>Open <strong>Settings &gt; Connectors</strong> in Claude.ai or Claude Desktop and click <strong>Add custom connector</strong>.</li>
+                <li>Paste the <strong>MCP Server URL</strong> above as the Remote MCP server URL.</li>
+                <li>Click <strong>Connect</strong> and approve access in your browser.</li>
+              </ol>
+            )}
+
+            {/* TAB 2: Cursor & IDEs */}
+            {guideTab === "cursor" && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Add this to <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono">.cursor/mcp.json</code> (or <strong>Cursor Settings &gt; Tools &amp; MCP</strong>). Your IDE will prompt you to sign in via your browser:
+                </p>
+                <div className="relative">
+                  <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
+                    {oauthHttpConfig}
+                  </pre>
+                  <div className="absolute top-2.5 right-2.5">
+                    <CopyButton value={oauthHttpConfig} label="Cursor config copied" />
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Also works with <strong>VS Code</strong> (<code className="font-mono">.vscode/mcp.json</code>), <strong>Windsurf</strong>, and <strong>Goose</strong>.
+                </p>
+              </div>
+            )}
+
+            {/* TAB 3: Antigravity */}
+            {guideTab === "antigravity" && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Register Maakura in <strong>Google Antigravity (AGY)</strong> with one command:
+                </p>
+                <div className="relative">
+                  <pre className="p-3 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground">
+                    {antigravityCli}
+                  </pre>
+                  <div className="absolute top-2.5 right-2.5">
+                    <CopyButton value={antigravityCli} label="Antigravity CLI command copied" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: ChatGPT & Codex */}
+            {guideTab === "codex" && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  In <strong>ChatGPT</strong>, open <strong>Settings &gt; Apps &amp; Connectors &gt; Create</strong> and paste the MCP Server URL above. For <strong>Codex CLI</strong>, run:
+                </p>
+                <div className="relative">
+                  <pre className="p-3 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground">
+                    {codexCli}
+                  </pre>
+                  <div className="absolute top-2.5 right-2.5">
+                    <CopyButton value={codexCli} label="Codex CLI command copied" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 5: CLIs */}
+            {guideTab === "clis" && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Add Maakura to <strong>Claude Code</strong>, then run <code className="bg-muted px-1 rounded font-mono">/mcp</code> to sign in via your browser:
+                </p>
+                <div className="relative">
+                  <pre className="p-3 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground">
+                    {claudeCodeCli}
+                  </pre>
+                  <div className="absolute top-2.5 right-2.5">
+                    <CopyButton value={claudeCodeCli} label="Claude Code CLI command copied" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 6: n8n & Web */}
+            {guideTab === "web" && (
+              <ol className="list-decimal list-inside text-xs text-muted-foreground space-y-1.5 pt-1">
+                <li>Add an <strong>MCP Client Tool</strong> node to your AI Agent workflow in <strong>n8n</strong>.</li>
+                <li>Set <strong>Server Transport</strong> to <code className="bg-muted px-1 rounded font-mono text-foreground">HTTP Streamable</code> and paste the <strong>MCP Server URL</strong> above.</li>
+                <li>Select <strong>OAuth2</strong> (or Header Auth with a key from{" "}
+                  <Link href="/api-keys" className="underline underline-offset-2 text-foreground hover:text-primary">
+                    API Keys
+                  </Link>
+                  ) and connect.
+                </li>
+              </ol>
+            )}
+
+            {/* TAB 7: Python SDK */}
+            {guideTab === "python" && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Connect with <code className="font-mono">pip install mcp</code> using a token from{" "}
+                  <Link href="/api-keys" className="underline underline-offset-2 text-foreground hover:text-primary">
+                    API Keys
+                  </Link>
+                  :
+                </p>
+                <div className="relative">
+                  <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
+                    {pythonScript}
+                  </pre>
+                  <div className="absolute top-2.5 right-2.5">
+                    <CopyButton value={pythonScript} label="Python snippet copied" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 8: Node.js SDK */}
+            {guideTab === "node" && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Connect with <code className="font-mono">npm install @modelcontextprotocol/sdk</code> using a token from{" "}
+                  <Link href="/api-keys" className="underline underline-offset-2 text-foreground hover:text-primary">
+                    API Keys
+                  </Link>
+                  :
+                </p>
+                <div className="relative">
+                  <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
+                    {nodeScript}
+                  </pre>
+                  <div className="absolute top-2.5 right-2.5">
+                    <CopyButton value={nodeScript} label="Node.js snippet copied" />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Connected Clients */}
+      <Card className="rounded-sm border-border/80">
+        <CardHeader className="py-4 border-b">
+          <CardTitle className="text-base flex items-center justify-between gap-2">
+            <span>Connected Clients</span>
+            <Badge variant="secondary" className="font-mono text-xs">
+              {connections.length}
+            </Badge>
+          </CardTitle>
           <CardDescription className="text-xs">
-            Authentication tokens used by external AI clients and agents to communicate with your MCP endpoint.
+            AI clients currently authorized via browser sign-in.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
-          {keys.length === 0 ? (
-            <div className="py-8 text-center text-muted-foreground border border-dashed rounded-md">
-              <Key className="size-7 mx-auto mb-2 opacity-40" />
-              <p className="text-sm font-medium text-foreground">No API keys created yet</p>
-              <p className="text-xs mt-1 text-muted-foreground max-w-sm mx-auto">
-                Click <span className="font-semibold text-foreground">Create API Key</span> in the top right to generate your first access token.
-              </p>
+          {connections.length === 0 ? (
+            <div className="rounded-md border border-dashed border-border/80 px-4 py-4 text-xs text-muted-foreground">
+              No clients connected yet. Add the Server URL above in your AI client to connect.
             </div>
           ) : (
             <div className="overflow-x-auto border rounded-md">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b bg-muted/40 text-muted-foreground font-medium">
-                    <th className="py-2.5 px-3">Name</th>
-                    <th className="py-2.5 px-3 font-mono">Key Prefix</th>
+                    <th className="py-2.5 px-3">Client</th>
+                    <th className="py-2.5 px-3">Authorized As</th>
                     <th className="py-2.5 px-3">Role</th>
-                    <th className="py-2.5 px-3">Created</th>
+                    <th className="py-2.5 px-3">Connected</th>
                     <th className="py-2.5 px-3">Last Used</th>
                     {canManage && <th className="py-2.5 px-3 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {keys.map((k) => (
-                    <tr key={k.id} className="hover:bg-muted/20 transition-colors">
-                      <td className="py-2.5 px-3 font-medium text-foreground">{k.name}</td>
-                      <td className="py-2.5 px-3 font-mono text-muted-foreground">
-                        <span className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{k.keyPrefix}...</span>
+                  {connections.map((c) => (
+                    <tr key={c.id} className="hover:bg-muted/20 transition-colors">
+                      <td className="py-2.5 px-3 font-medium text-foreground">{c.clientName}</td>
+                      <td className="py-2.5 px-3 text-muted-foreground">
+                        {c.userEmail || c.userName || "User"}
                       </td>
                       <td className="py-2.5 px-3">
                         <Badge variant="outline" className="capitalize text-[11px]">
-                          {k.role}
+                          {c.role}
                         </Badge>
                       </td>
                       <td className="py-2.5 px-3 text-muted-foreground">
-                        {new Date(k.createdAt).toLocaleDateString()}
+                        {new Date(c.createdAt).toLocaleDateString()}
                       </td>
                       <td className="py-2.5 px-3 text-muted-foreground">
-                        {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : "Never"}
+                        {c.lastUsedAt ? new Date(c.lastUsedAt).toLocaleString() : "Never"}
                       </td>
                       {canManage && (
                         <td className="py-2.5 px-3 text-right">
                           <Button
                             variant="ghost"
-                            size="icon-xs"
-                            disabled={revokingKeyId === k.id}
-                            onClick={() => handleRevokeKey(k.id, k.name)}
-                            className="text-muted-foreground hover:text-destructive cursor-pointer"
-                            title="Revoke API Key"
+                            size="xs"
+                            disabled={revokingConnId === c.id}
+                            onClick={() => handleRevokeConnection(c.id, c.clientName)}
+                            className="text-xs text-muted-foreground hover:text-destructive cursor-pointer"
                           >
-                            <Trash2 className="size-3.5" />
+                            Disconnect
                           </Button>
                         </td>
                       )}
@@ -303,429 +438,107 @@ console.log("Tools available:", tools.tools.map(t => t.name));`
         </CardContent>
       </Card>
 
-      {/* Client Connection & Setup Guides (Single Consolidated Guide) */}
+      {/* Available Tools Catalog (Collapsible) */}
       <Card className="rounded-sm border-border/80">
-        <CardHeader className="py-4 border-b">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">Client Setup Guides</CardTitle>
-              <CardDescription className="text-xs">
-                Copy-paste configuration blocks and commands for your preferred environment.
-              </CardDescription>
-            </div>
-            {/* Clean Segmented Tabs */}
-            <div className="flex items-center gap-1 border rounded-md p-0.5 bg-muted/50 overflow-x-auto self-start sm:self-auto max-w-full">
-              {[
-                { id: "claude", label: "Claude Desktop", icon: Laptop },
-                { id: "cursor", label: "Cursor / IDEs", icon: Code2 },
-                { id: "antigravity", label: "Antigravity", icon: Sparkles },
-                { id: "codex", label: "Codex & OpenAI", icon: Cpu },
-                { id: "clis", label: "CLIs", icon: Terminal },
-                { id: "web", label: "Web & n8n", icon: Workflow },
-                { id: "python", label: "Python SDK", icon: McpIcon },
-                { id: "node", label: "Node.js SDK", icon: Globe },
-              ].map((tab) => {
-                const Icon = tab.icon
+        <button
+          type="button"
+          onClick={() => setToolsOpen((prev) => !prev)}
+          aria-expanded={toolsOpen}
+          className="w-full text-left cursor-pointer hover:bg-muted/20 transition-colors"
+        >
+          <CardHeader className="py-4">
+            <CardTitle className="text-base flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                {toolsOpen ? (
+                  <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+                ) : (
+                  <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                )}
+                <span>Available MCP Tools</span>
+              </span>
+              <Badge variant="secondary" className="font-mono text-xs">
+                {tools.length} Tools
+              </Badge>
+            </CardTitle>
+            <CardDescription className="text-xs pl-6">
+              Tools exposed to connected AI agents for project management, spider inspection, crawl runs, and item retrieval.
+            </CardDescription>
+          </CardHeader>
+        </button>
+        {toolsOpen && (
+          <CardContent className="pt-0">
+            <div className="divide-y border rounded-md">
+              {tools.map((tool) => {
+                const isExpanded = Boolean(expandedTools[tool.name])
+                const propEntries = Object.entries(tool.inputSchema?.properties || {}) as Array<[string, any]>
+                const requiredList: string[] = tool.inputSchema?.required || []
                 return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setGuideTab(tab.id as GuideTab)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
-                      guideTab === tab.id
-                        ? "bg-background text-foreground shadow-xs font-semibold"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Icon className="size-3" />
-                    <span>{tab.label}</span>
-                  </button>
+                  <div key={tool.name} className="transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => toggleTool(tool.name)}
+                      aria-expanded={isExpanded}
+                      className="w-full p-3 text-left flex items-center justify-between gap-2 hover:bg-muted/20 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {isExpanded ? (
+                          <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
+                        )}
+                        <span className="font-mono font-medium text-xs text-foreground truncate">
+                          {tool.name}
+                        </span>
+                      </span>
+                      <span className="text-[10px] text-muted-foreground font-mono shrink-0">
+                        {requiredList.length > 0
+                          ? `required: ${requiredList.join(", ")}`
+                          : propEntries.length > 0
+                            ? `${propEntries.length} optional`
+                            : "no parameters"}
+                      </span>
+                    </button>
+                    {isExpanded && (
+                      <div className="px-3 pb-3 pl-8 space-y-2 border-t border-border/40 bg-muted/10 pt-2">
+                        <p className="text-xs text-muted-foreground">{tool.description}</p>
+                        {propEntries.length > 0 && (
+                          <div className="space-y-1">
+                            {propEntries.map(([prop, schema]) => {
+                              const isReq = requiredList.includes(prop)
+                              return (
+                                <div key={prop} className="flex items-baseline gap-2 text-[11px]">
+                                  <span
+                                    className={`font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                                      isReq
+                                        ? "bg-muted font-medium text-foreground"
+                                        : "bg-muted/50 text-muted-foreground"
+                                    }`}
+                                  >
+                                    {prop}
+                                    {isReq ? "*" : ""}
+                                  </span>
+                                  {schema?.type && (
+                                    <span className="font-mono text-[10px] text-muted-foreground/80 shrink-0">
+                                      {schema.type}
+                                    </span>
+                                  )}
+                                  {schema?.description && (
+                                    <span className="text-muted-foreground">{schema.description}</span>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )
               })}
             </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-4 space-y-4">
-          {/* Quick Endpoint Info Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-md border bg-muted/25 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2 truncate">
-              <McpIcon className="size-3.5 text-muted-foreground shrink-0" />
-              <span className="font-semibold text-foreground">Endpoint:</span>
-              <span className="font-mono text-foreground select-all truncate">{mcpEndpointUrl}</span>
-              <CopyButton value={mcpEndpointUrl} label="Endpoint URL copied" />
-            </div>
-            <div className="flex items-center gap-2 text-[11px] shrink-0">
-              <span className="bg-muted px-1.5 py-0.5 rounded font-mono">HTTP POST / SSE</span>
-              <span className="bg-muted px-1.5 py-0.5 rounded font-mono">Bearer Token</span>
-            </div>
-          </div>
-
-          {/* TAB 1: Claude Desktop */}
-          {guideTab === "claude" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Paste this into your <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono">claude_desktop_config.json</code> under the <code className="font-mono">mcpServers</code> key:
-              </p>
-              <div className="relative">
-                <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                  {standardHttpConfig}
-                </pre>
-                <div className="absolute top-2.5 right-2.5">
-                  <CopyButton value={standardHttpConfig} label="Claude Desktop config copied" />
-                </div>
-              </div>
-              <div className="text-[11px] text-muted-foreground space-y-1 pt-1 border-t">
-                <p><strong>Config file path:</strong></p>
-                <p>&bull; Windows: <code className="font-mono select-all">%APPDATA%\Claude\claude_desktop_config.json</code></p>
-                <p>&bull; macOS: <code className="font-mono select-all">~/Library/Application Support/Claude/claude_desktop_config.json</code></p>
-                <p>&bull; Linux: <code className="font-mono select-all">~/.config/Claude/claude_desktop_config.json</code></p>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: Cursor & IDEs */}
-          {guideTab === "cursor" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                In <strong>Cursor</strong>, add this block to <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono">.cursor/mcp.json</code> at the root of your project, or navigate to <strong>Cursor Settings &gt; Features &gt; MCP</strong>:
-              </p>
-              <div className="relative">
-                <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                  {standardHttpConfig}
-                </pre>
-                <div className="absolute top-2.5 right-2.5">
-                  <CopyButton value={standardHttpConfig} label="Cursor config copied" />
-                </div>
-              </div>
-              <p className="text-[11px] text-muted-foreground pt-1">
-                Also compatible with <strong>VS Code</strong> (via MCP extensions), <strong>Windsurf</strong> (<code className="font-mono">~/.codeium/windsurf/mcp_config.json</code>), and <strong>Goose</strong>.
-              </p>
-            </div>
-          )}
-
-          {/* TAB 3: Antigravity */}
-          {guideTab === "antigravity" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                For <strong>Google Antigravity (AGY)</strong>, configure via the Antigravity CLI or add to your Antigravity IDE configuration:
-              </p>
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-semibold text-muted-foreground">Option A: Antigravity CLI Command</span>
-                <div className="relative">
-                  <pre className="p-3 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground">
-                    {antigravityCli}
-                  </pre>
-                  <div className="absolute top-2.5 right-2.5">
-                    <CopyButton value={antigravityCli} label="Antigravity CLI command copied" />
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-1.5 pt-2">
-                <span className="text-[11px] font-semibold text-muted-foreground">Option B: Antigravity Settings (<code className="font-mono">~/.antigravity/config.json</code>)</span>
-                <div className="relative">
-                  <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                    {standardHttpConfig}
-                  </pre>
-                  <div className="absolute top-2.5 right-2.5">
-                    <CopyButton value={standardHttpConfig} label="Antigravity config copied" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: Codex & OpenAI */}
-          {guideTab === "codex" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Codex agents, OpenAI Custom Actions, or automated HTTP callers invoke Maakura via standard JSON-RPC 2.0 requests:
-              </p>
-              <div className="relative">
-                <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                  {codexCurl}
-                </pre>
-                <div className="absolute top-2.5 right-2.5">
-                  <CopyButton value={codexCurl} label="cURL command copied" />
-                </div>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Specify any of the {tools.length} available tools under <code className="font-mono">params.name</code> along with its arguments.
-              </p>
-            </div>
-          )}
-
-          {/* TAB 5: CLIs */}
-          {guideTab === "clis" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Connect terminal-based coding agents like <strong>Claude Code</strong> with one command:
-              </p>
-              <div className="relative">
-                <pre className="p-3 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground">
-                  {claudeCodeCli}
-                </pre>
-                <div className="absolute top-2.5 right-2.5">
-                  <CopyButton value={claudeCodeCli} label="Claude Code CLI command copied" />
-                </div>
-              </div>
-              <div className="pt-2 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">Legacy Stdio Bridge Script:</p>
-                <p className="text-[11px] mt-0.5">
-                  If using a client that only supports local child processes, execute <code className="font-mono bg-muted px-1 rounded text-foreground">node scripts/mcp-server.js</code> with environment variables <code className="font-mono">MAAKURA_URL</code> and <code className="font-mono">MAAKURA_API_KEY</code>.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 6: Web & n8n */}
-          {guideTab === "web" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                In <strong>n8n</strong>, <strong>Dify</strong>, or <strong>Flowise</strong>, configure an MCP or HTTP Node:
-              </p>
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-semibold text-muted-foreground">n8n MCP Configuration Object:</span>
-                <div className="relative">
-                  <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                    {standardHttpConfig}
-                  </pre>
-                  <div className="absolute top-2.5 right-2.5">
-                    <CopyButton value={standardHttpConfig} label="n8n MCP config copied" />
-                  </div>
-                </div>
-              </div>
-              <div className="p-2.5 rounded-md border bg-muted/20 text-xs text-muted-foreground space-y-1 pt-2">
-                <p className="font-semibold text-foreground">HTTP Webhook / Workflow Request Node Settings:</p>
-                <p>&bull; <strong>Method:</strong> <code className="font-mono text-foreground">POST</code></p>
-                <p>&bull; <strong>URL:</strong> <code className="font-mono text-foreground">{mcpEndpointUrl}</code></p>
-                <p>&bull; <strong>Headers:</strong> <code className="font-mono text-foreground">Authorization: Bearer {sampleKey}</code>, <code className="font-mono text-foreground">Content-Type: application/json</code></p>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 7: Python SDK */}
-          {guideTab === "python" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Connect programmatically with the official Python <code className="bg-muted px-1 rounded font-mono">mcp</code> library (<code className="font-mono">pip install mcp</code>):
-              </p>
-              <div className="relative">
-                <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                  {pythonScript}
-                </pre>
-                <div className="absolute top-2.5 right-2.5">
-                  <CopyButton value={pythonScript} label="Python snippet copied" />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 8: Node.js SDK */}
-          {guideTab === "node" && (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Connect using the official TypeScript/Node.js SDK (<code className="font-mono">npm install @modelcontextprotocol/sdk</code>):
-              </p>
-              <div className="relative">
-                <pre className="p-3.5 bg-muted/40 rounded-md border text-xs font-mono overflow-x-auto text-foreground leading-relaxed">
-                  {nodeScript}
-                </pre>
-                <div className="absolute top-2.5 right-2.5">
-                  <CopyButton value={nodeScript} label="Node.js snippet copied" />
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
+          </CardContent>
+        )}
       </Card>
-
-      {/* Available Tools Catalog */}
-      <Card className="rounded-sm border-border/80">
-        <CardHeader className="py-4">
-          <CardTitle className="text-base flex items-center justify-between">
-            <span>Available MCP Tools</span>
-            <Badge variant="secondary" className="font-mono text-xs">
-              {tools.length} Tools
-            </Badge>
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Tools exposed to connected AI agents for project management, spider inspection, crawl runs, and item retrieval.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="divide-y border rounded-md">
-            {tools.map((tool) => (
-              <div key={tool.name} className="p-3 hover:bg-muted/15 transition-colors space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-medium text-xs text-foreground">{tool.name}</span>
-                  {tool.inputSchema.required?.length ? (
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      required: {tool.inputSchema.required.join(", ")}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-muted-foreground font-mono">optional parameters</span>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">{tool.description}</p>
-                {tool.inputSchema.properties && Object.keys(tool.inputSchema.properties).length > 0 && (
-                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    {Object.keys(tool.inputSchema.properties).map((prop) => (
-                      <span
-                        key={prop}
-                        className={`text-[10px] font-mono px-1 py-0.2 rounded ${
-                          tool.inputSchema.required?.includes(prop)
-                            ? "bg-muted font-medium text-foreground"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {prop}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Create API Key Dialog */}
-      <Dialog open={createKeyOpen} onOpenChange={setCreateKeyOpen}>
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={handleCreateKey}>
-            <DialogHeader>
-              <DialogTitle>Generate API Key</DialogTitle>
-              <DialogDescription className="text-xs">
-                Create an API key for your AI assistant or agent to access the MCP server.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 py-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Key Name</label>
-                <Input
-                  placeholder="e.g. Claude Desktop Agent"
-                  value={keyName}
-                  onChange={(e) => setKeyName(e.target.value)}
-                  className="text-xs"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Role & Permissions</label>
-                <Select value={keyRole} onValueChange={setKeyRole}>
-                  <SelectTrigger className="text-xs">
-                    <SelectValue placeholder="Select role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="admin" className="text-xs">Admin (Full Control)</SelectItem>
-                    <SelectItem value="developer" className="text-xs">Developer (Trigger runs, inspect crawlers)</SelectItem>
-                    <SelectItem value="viewer" className="text-xs">Viewer (Read-only status & logs)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Expiration</label>
-                <Select value={keyExpiry} onValueChange={setKeyExpiry}>
-                  <SelectTrigger className="text-xs">
-                    <SelectValue placeholder="Select expiration" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0" className="text-xs">Never expires</SelectItem>
-                    <SelectItem value="30" className="text-xs">30 days</SelectItem>
-                    <SelectItem value="90" className="text-xs">90 days</SelectItem>
-                    <SelectItem value="365" className="text-xs">1 year</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setCreateKeyOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={submittingKey || !keyName.trim()}>
-                {submittingKey ? "Generating..." : "Generate Key"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Newly Created Key Modal */}
-      <Dialog open={Boolean(createdKeyData)} onOpenChange={() => setCreatedKeyData(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-foreground">
-              <Check className="size-4 text-emerald-600" />
-              <span>API Key Generated</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-destructive font-medium pt-1">
-              Copy your API key or the pre-configured JSON block below. For security, the secret cannot be displayed again.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2">
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-muted-foreground">Raw API Key:</span>
-              <div className="p-2.5 bg-muted rounded-md border font-mono text-xs text-foreground break-all flex items-center justify-between gap-2">
-                <span className="select-all font-semibold">{createdKeyData?.rawKey}</span>
-                <CopyButton value={createdKeyData?.rawKey || ""} label="API Key copied" />
-              </div>
-            </div>
-
-            <div className="space-y-1 pt-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground">Ready-to-Paste Configuration:</span>
-                <CopyButton
-                  value={JSON.stringify(
-                    {
-                      mcpServers: {
-                        maakura: {
-                          type: "http",
-                          url: mcpEndpointUrl,
-                          headers: {
-                            Authorization: `Bearer ${createdKeyData?.rawKey || ""}`,
-                          },
-                        },
-                      },
-                    },
-                    null,
-                    2
-                  )}
-                  label="Configuration JSON copied"
-                />
-              </div>
-              <pre className="p-2.5 bg-muted rounded-md border font-mono text-[11px] text-foreground overflow-x-auto leading-relaxed">
-                {JSON.stringify(
-                  {
-                    mcpServers: {
-                      maakura: {
-                        type: "http",
-                        url: mcpEndpointUrl,
-                        headers: {
-                          Authorization: `Bearer ${createdKeyData?.rawKey || ""}`,
-                        },
-                      },
-                    },
-                  },
-                  null,
-                  2
-                )}
-              </pre>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button size="sm" onClick={() => setCreatedKeyData(null)} className="cursor-pointer">
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

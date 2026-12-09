@@ -7,7 +7,7 @@
  * to Maakura via stdio line-delimited JSON-RPC 2.0.
  *
  * Setup:
- *   export MAAKURA_URL="https://maakura.aakashdhakal.com.np"
+ *   export MAAKURA_URL="https://maakura.example.com"
  *   export MAAKURA_API_KEY="mk_live_..."
  *   node scripts/mcp-server.js
  */

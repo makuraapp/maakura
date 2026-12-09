@@ -10,6 +10,7 @@ export default auth((req) => {
     pathname.startsWith("/api/auth") ||
     pathname === "/api/health" ||
     pathname.startsWith("/api/mcp") ||
+    pathname.startsWith("/api/oauth") ||
     pathname.startsWith("/api/integrations/deployments") ||
     pathname.startsWith("/api/integrations/github/webhook") ||
     pathname.startsWith("/api/cron") ||
@@ -28,8 +29,13 @@ export default auth((req) => {
   // Server actions (POST to /_next/action) — prevent stale action IDs after deploy
   const isServerAction = req.method === "POST" && pathname.startsWith("/_next/action")
 
-  // Public non-API share and export download links
-  if (pathname.startsWith("/share") || pathname.startsWith("/export")) {
+  // Public non-API share, export download, OAuth discovery & authorize routes
+  if (
+    pathname.startsWith("/share") ||
+    pathname.startsWith("/export") ||
+    pathname.startsWith("/.well-known/") ||
+    pathname.startsWith("/oauth/")
+  ) {
     return NextResponse.next()
   }
 

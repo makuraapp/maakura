@@ -271,7 +271,7 @@ export function ProjectsList({ projects, defaultPageSize = 10 }: ProjectsListPro
                     </span>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    <span>{project.createdByName || "Aakash Dhakal"}</span>
+                    <span>{project.createdByName || "System"}</span>
                   </td>
                   <td className="px-4 py-3 text-center font-mono font-bold text-foreground">
                     {project.crawlersCount ?? 0}

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server"
 import { ApiKeyService } from "@/lib/services/api-key-service"
+import { McpOAuthService } from "@/lib/mcp/mcp-oauth"
 import { auth } from "@/auth"
 import type { McpAuthContext } from "./mcp-types"
 
@@ -8,7 +9,7 @@ export interface McpAuthResult {
   error?: string
   user?: any
   role?: string
-  authMethod?: "api_key" | "session"
+  authMethod?: "api_key" | "oauth" | "session"
 }
 
 /**
@@ -36,9 +37,21 @@ export function toMcpAuthContext(result: McpAuthResult): McpAuthContext | null {
 export async function authenticateMcpRequest(req: NextRequest): Promise<McpAuthResult> {
   const authHeader = req.headers.get("authorization") || ""
 
-  // 1. Bearer Token Auth
+  // 1. Bearer Token Auth (OAuth access token `mko_...` OR API key `mk_...`)
   if (authHeader.startsWith("Bearer ")) {
     const token = authHeader.replace(/^Bearer\s+/i, "").trim()
+    if (token.startsWith("mko_")) {
+      const oauthResult = await McpOAuthService.validateAccessToken(token)
+      if (oauthResult.valid) {
+        return {
+          authenticated: true,
+          user: oauthResult.user,
+          role: oauthResult.role || "admin",
+          authMethod: "oauth",
+        }
+      }
+      return { authenticated: false, error: oauthResult.error || "Invalid OAuth token" }
+    }
     const apiKeyResult = await ApiKeyService.validateKey(token)
     if (apiKeyResult.valid) {
       return {

@@ -217,12 +217,12 @@ describe("ZyteMigrationService", () => {
       const createRepoSpy = vi.spyOn(appAuth, "createGitHubRepository").mockResolvedValue({
         id: "new-repo-uuid",
         githubId: 998877,
-        owner: "aakashdhakal",
+        owner: "example-org",
         name: "zyte-ecommerce-scrapers",
-        fullName: "aakashdhakal/zyte-ecommerce-scrapers",
+        fullName: "example-org/zyte-ecommerce-scrapers",
         defaultBranch: "main",
-        htmlUrl: "https://github.com/aakashdhakal/zyte-ecommerce-scrapers",
-        cloneUrl: "https://github.com/aakashdhakal/zyte-ecommerce-scrapers.git",
+        htmlUrl: "https://github.com/example-org/zyte-ecommerce-scrapers",
+        cloneUrl: "https://github.com/example-org/zyte-ecommerce-scrapers.git",
       })
 
       const pushCodeSpy = vi.spyOn(repoGit, "pushCodeToGitHubRepository").mockResolvedValue({
@@ -246,9 +246,9 @@ describe("ZyteMigrationService", () => {
       )
       expect(result.success).toBe(true)
       expect(result.githubRepositoryId).toBe("new-repo-uuid")
-      expect(result.githubRepositoryFullName).toBe("aakashdhakal/zyte-ecommerce-scrapers")
+      expect(result.githubRepositoryFullName).toBe("example-org/zyte-ecommerce-scrapers")
       expect(result.isNewRepoCreated).toBe(true)
-      expect(result.repoUrl).toBe("https://github.com/aakashdhakal/zyte-ecommerce-scrapers")
+      expect(result.repoUrl).toBe("https://github.com/example-org/zyte-ecommerce-scrapers")
     })
 
     it("throws clear error if createNewRepo fails and requireGithubRepo is enabled", async () => {

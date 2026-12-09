@@ -30,8 +30,8 @@ export async function createApiKeyAction(data: {
     })
 
     try {
+      revalidatePath("/api-keys")
       revalidatePath("/integrations/mcp")
-      revalidatePath("/settings")
     } catch {}
 
     return { success: true, data: res }
@@ -67,8 +67,8 @@ export async function revokeApiKeyAction(id: string): Promise<{ success: boolean
     }
 
     try {
+      revalidatePath("/api-keys")
       revalidatePath("/integrations/mcp")
-      revalidatePath("/settings")
     } catch {}
 
     return { success: true }

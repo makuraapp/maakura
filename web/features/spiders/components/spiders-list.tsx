@@ -312,7 +312,7 @@ export function SpidersList({
                         : "No build"}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      <span>{spider.createdByName || "Aakash Dhakal"}</span>
+                      <span>{spider.createdByName || "System"}</span>
                     </td>
                     <td className="px-4 py-3">
                       {spider.lastRun ? (
