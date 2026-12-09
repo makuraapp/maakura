@@ -741,11 +741,25 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
           }
         }
 
+        let githubRepositoryId: string | null = null
+        if (repoInfo.provider === "github" && repoInfo.owner && repoInfo.name) {
+          const fullName = `${repoInfo.owner}/${repoInfo.name}`
+          const repoRows = await db.sql<{ id: string }>`
+            SELECT id FROM github_repositories
+            WHERE LOWER(full_name) = LOWER(${fullName})
+            LIMIT 1
+          `
+          if (repoRows.length > 0) {
+            githubRepositoryId = repoRows[0].id
+          }
+        }
+
         const id = crypto.randomUUID()
         const inserted = await db.sql<{
           id: string
           name: string
           description: string | null
+          github_repository_id: string | null
           provider: string
           branch: string
           auto_deploy: boolean
@@ -759,6 +773,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
             id,
             name,
             description,
+            github_repository_id,
             provider,
             branch,
             auto_deploy,
@@ -773,6 +788,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
             ${id}::uuid,
             ${name},
             ${description},
+            ${githubRepositoryId}::uuid,
             ${provider},
             ${branch},
             ${autoDeploy},
@@ -787,6 +803,7 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
             id,
             name,
             description,
+            github_repository_id,
             provider,
             branch,
             auto_deploy,

@@ -204,20 +204,26 @@ describe("MCP Server Core", () => {
   })
 
   it("executes create_project with a generated UUID and parsed GitHub repositoryUrl", async () => {
-    mocks.sql.mockResolvedValueOnce([
-      {
-        id: "generated-uuid",
-        name: "acme-scrapers",
-        description: "Acme scrapers",
-        provider: "github",
-        branch: "main",
-        repository_url: "https://github.com/acme/scrapers.git",
-        repository_provider: "github",
-        repository_owner: "acme",
-        repository_name: "scrapers",
-        created_at: "2026-01-01T00:00:00.000Z",
-      },
-    ])
+    mocks.sql
+      // First query: github_repositories lookup by full_name
+      .mockResolvedValueOnce([{ id: "gh-repo-uuid-123" }])
+      // Second query: insert into projects
+      .mockResolvedValueOnce([
+        {
+          id: "generated-uuid",
+          name: "acme-scrapers",
+          description: "Acme scrapers",
+          github_repository_id: "gh-repo-uuid-123",
+          provider: "github",
+          branch: "main",
+          auto_deploy: true,
+          repository_url: "https://github.com/acme/scrapers.git",
+          repository_provider: "github",
+          repository_owner: "acme",
+          repository_name: "scrapers",
+          created_at: "2026-01-01T00:00:00.000Z",
+        },
+      ])
 
     const res = await handleMcpMessage({
       jsonrpc: "2.0",
@@ -234,15 +240,21 @@ describe("MCP Server Core", () => {
     })
 
     expect(res?.result?.isError).toBeUndefined()
-    expect(mocks.sql).toHaveBeenCalledTimes(1)
-    const [strings, ...values] = mocks.sql.mock.calls[0]
+    expect(mocks.sql).toHaveBeenCalledTimes(2)
+    const [lookupStrings, ...lookupValues] = mocks.sql.mock.calls[0]
+    expect(lookupStrings.join(" ")).toContain("FROM github_repositories")
+    expect(lookupValues).toContain("acme/scrapers")
+
+    const [strings, ...values] = mocks.sql.mock.calls[1]
     const queryText = strings.join(" ")
     expect(queryText).toContain("INSERT INTO projects")
     expect(queryText).toContain("id,")
+    expect(queryText).toContain("github_repository_id,")
     expect(queryText).toContain("auto_deploy,")
     expect(queryText).toContain("repository_url")
     // First interpolated value is the generated UUID
     expect(values[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+    expect(values).toContain("gh-repo-uuid-123")
     expect(values).toContain(true)
     expect(values).toContain("https://github.com/acme/scrapers.git")
     expect(values).toContain("github")
@@ -250,6 +262,7 @@ describe("MCP Server Core", () => {
     expect(values).toContain("scrapers")
 
     const parsed = JSON.parse(res?.result?.content[0].text)
+    expect(parsed.github_repository_id).toBe("gh-repo-uuid-123")
     expect(parsed.repository_owner).toBe("acme")
     expect(parsed.repository_name).toBe("scrapers")
   })
