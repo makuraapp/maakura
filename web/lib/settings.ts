@@ -525,8 +525,12 @@ export class SettingsService {
 
     const smtp = await this.getSmtpConfig()
     const telegram = await this.getTelegramConfig()
+    const rawMaxConcurrent = await this.get("MAX_CONCURRENT_RUNS")
+    const parsedMaxConcurrent = rawMaxConcurrent ? parseInt(rawMaxConcurrent, 10) : NaN
+    const maxConcurrentRuns = Number.isFinite(parsedMaxConcurrent) && parsedMaxConcurrent >= 1 ? parsedMaxConcurrent : 2
 
     return {
+      maxConcurrentRuns,
       githubAppConfigured: !!(config.githubAppId && config.githubAppPrivateKey),
       githubAppId: config.githubAppId,
       githubAppSlug: config.githubAppSlug,
