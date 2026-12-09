@@ -152,6 +152,119 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: "update_project",
+    description: "Update an existing project's metadata, branch, autoDeploy setting, or linked GitHub repository.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project to update" },
+        name: { type: "string", description: "New project name" },
+        description: { type: "string", description: "New project description" },
+        branch: { type: "string", description: "Default Git branch" },
+        autoDeploy: { type: "boolean", description: "Whether to auto-deploy on push" },
+        githubRepositoryId: { type: "string", description: "UUID of a synced github_repositories row" },
+        repositoryUrl: { type: "string", description: "Git repository URL (auto-links github_repository_id if synced)" },
+      },
+      required: ["projectId"],
+    },
+  },
+  {
+    name: "delete_project",
+    description: "Delete a project and all its associated crawlers, deployments, schedules, and runs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project to delete" },
+      },
+      required: ["projectId"],
+    },
+  },
+  {
+    name: "sync_github_repositories",
+    description: "Sync all GitHub App installations and repositories into Maakura's github_repositories table.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    name: "list_github_repositories",
+    description: "List all GitHub repositories synced in Maakura.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Optional case-insensitive substring filter on full_name" },
+      },
+    },
+  },
+  {
+    name: "discover_spiders",
+    description: "Discover Scrapy spiders/crawlers in a project's linked GitHub repository without modifying the database.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project" },
+        branch: { type: "string", description: "Optional Git branch override (defaults to project branch)" },
+      },
+      required: ["projectId"],
+    },
+  },
+  {
+    name: "add_spider",
+    description: "Add or update a spider/crawler in a project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project" },
+        name: { type: "string", description: "Display name of the spider" },
+        spiderName: { type: "string", description: "Scrapy spider name (defaults to name)" },
+        path: { type: "string", description: "Path to the spider or Scrapy project in the repo (defaults to spiderName)" },
+        spiderArgs: { type: "object", description: "Optional default spider arguments JSON object" },
+        enabled: { type: "boolean", description: "Whether the spider is enabled (default: true)" },
+      },
+      required: ["projectId", "name"],
+    },
+  },
+  {
+    name: "sync_spiders",
+    description: "Discover all spiders in a project's linked GitHub repository and bulk-upsert them into the project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project" },
+        branch: { type: "string", description: "Optional Git branch override (defaults to project branch)" },
+      },
+      required: ["projectId"],
+    },
+  },
+  {
+    name: "delete_spider",
+    description: "Delete a spider/crawler from a project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project" },
+        spiderId: { type: "string", description: "The UUID of the spider/crawler to delete" },
+      },
+      required: ["projectId", "spiderId"],
+    },
+  },
+  {
+    name: "trigger_github_build",
+    description: "Trigger a real GitHub/Docker build and deployment pipeline for one spider or all enabled spiders in a project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", description: "The UUID of the project" },
+        branch: { type: "string", description: "Optional Git branch override" },
+        spiderName: { type: "string", description: "Optional spider_name to build (omit to build all enabled spiders)" },
+        crawlerId: { type: "string", description: "Optional crawler UUID to build (alternative to spiderName)" },
+        commit: { type: "string", description: "Optional Git commit SHA to pin" },
+      },
+      required: ["projectId"],
+    },
+  },
+  {
     name: "list_spiders",
     description: "List all crawlers / spiders registered inside a specific project.",
     inputSchema: {
@@ -816,6 +929,303 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
 
         return {
           content: [{ type: "text", text: JSON.stringify(inserted[0], null, 2) }],
+        }
+      }
+
+      case "update_project": {
+        const projectId = args.projectId?.trim()
+        if (!projectId) return toolError("Error: projectId is required")
+
+        const existing = await db.sql<{
+          id: string
+          name: string
+          description: string | null
+          branch: string
+          auto_deploy: boolean
+          github_repository_id: string | null
+          repository_url: string | null
+          repository_provider: string | null
+          repository_owner: string | null
+          repository_name: string | null
+        }>`
+          SELECT id, name, description, branch, auto_deploy, github_repository_id,
+                 repository_url, repository_provider, repository_owner, repository_name
+          FROM projects WHERE id = ${projectId}::uuid LIMIT 1
+        `
+        if (existing.length === 0) return toolError(`Project "${projectId}" not found`)
+
+        const cur = existing[0]
+        const name = typeof args.name === "string" && args.name.trim() ? args.name.trim() : cur.name
+        const description = args.description !== undefined ? (args.description || null) : cur.description
+        const branch = typeof args.branch === "string" && args.branch.trim() ? args.branch.trim() : cur.branch
+        const autoDeploy = typeof args.autoDeploy === "boolean" ? args.autoDeploy : cur.auto_deploy
+
+        let repositoryUrl = cur.repository_url
+        let repositoryProvider = cur.repository_provider
+        let repositoryOwner = cur.repository_owner
+        let repositoryName = cur.repository_name
+        let githubRepositoryId = args.githubRepositoryId !== undefined
+          ? (args.githubRepositoryId || null)
+          : cur.github_repository_id
+
+        if (args.repositoryUrl !== undefined) {
+          repositoryUrl = typeof args.repositoryUrl === "string" && args.repositoryUrl.trim()
+            ? args.repositoryUrl.trim()
+            : null
+          if (repositoryUrl) {
+            try {
+              const info = parseRepositoryUrl(repositoryUrl)
+              repositoryProvider = info.provider
+              repositoryOwner = info.owner
+              repositoryName = info.name
+              if (args.githubRepositoryId === undefined && info.provider === "github" && info.owner && info.name) {
+                const fullName = `${info.owner}/${info.name}`
+                const repoRows = await db.sql<{ id: string }>`
+                  SELECT id FROM github_repositories WHERE LOWER(full_name) = LOWER(${fullName}) LIMIT 1
+                `
+                if (repoRows.length > 0) githubRepositoryId = repoRows[0].id
+              }
+            } catch {
+              return toolError(`Error: Invalid repositoryUrl "${repositoryUrl}"`)
+            }
+          } else {
+            repositoryProvider = null
+            repositoryOwner = null
+            repositoryName = null
+          }
+        }
+
+        const updated = await db.sql`
+          UPDATE projects
+          SET
+            name = ${name},
+            description = ${description},
+            branch = ${branch},
+            auto_deploy = ${autoDeploy},
+            github_repository_id = ${githubRepositoryId}::uuid,
+            repository_url = ${repositoryUrl},
+            repository_provider = ${repositoryProvider},
+            repository_owner = ${repositoryOwner},
+            repository_name = ${repositoryName},
+            updated_at = NOW()
+          WHERE id = ${projectId}::uuid
+          RETURNING id, name, description, github_repository_id, provider, branch, auto_deploy,
+                    repository_url, repository_provider, repository_owner, repository_name, updated_at
+        `
+        return { content: [{ type: "text", text: JSON.stringify(updated[0], null, 2) }] }
+      }
+
+      case "delete_project": {
+        const projectId = args.projectId?.trim()
+        if (!projectId) return toolError("Error: projectId is required")
+
+        const deleted = await db.sql<{ id: string; name: string }>`
+          DELETE FROM projects WHERE id = ${projectId}::uuid RETURNING id, name
+        `
+        if (deleted.length === 0) return toolError(`Project "${projectId}" not found`)
+        return { content: [{ type: "text", text: JSON.stringify({ deleted: true, project: deleted[0] }, null, 2) }] }
+      }
+
+      case "sync_github_repositories": {
+        const { syncAllGitHubInstallations, getConnectedRepositories } = await import("../github/app-auth")
+        const syncResult = await syncAllGitHubInstallations()
+        const repos = await getConnectedRepositories(false)
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              ...syncResult,
+              totalConnectedRepositories: repos.length,
+              repositories: repos.map((r: any) => ({
+                id: r.id,
+                full_name: r.full_name,
+                default_branch: r.default_branch,
+                private: r.private,
+              })),
+            }, null, 2),
+          }],
+        }
+      }
+
+      case "list_github_repositories": {
+        const search = typeof args.search === "string" && args.search.trim() ? args.search.trim() : null
+        const repos = search
+          ? await db.sql`
+              SELECT id, github_id, owner, name, full_name, default_branch, private, installation_id
+              FROM github_repositories
+              WHERE LOWER(full_name) LIKE LOWER(${"%" + search + "%"})
+              ORDER BY full_name ASC
+            `
+          : await db.sql`
+              SELECT id, github_id, owner, name, full_name, default_branch, private, installation_id
+              FROM github_repositories
+              ORDER BY full_name ASC
+            `
+        return { content: [{ type: "text", text: JSON.stringify(repos, null, 2) }] }
+      }
+
+      case "discover_spiders": {
+        const projectId = args.projectId?.trim()
+        if (!projectId) return toolError("Error: projectId is required")
+
+        const projRows = await db.sql<{ github_repository_id: string | null; branch: string }>`
+          SELECT github_repository_id, branch FROM projects WHERE id = ${projectId}::uuid LIMIT 1
+        `
+        if (projRows.length === 0) return toolError(`Project "${projectId}" not found`)
+        const githubRepositoryId = projRows[0].github_repository_id
+        if (!githubRepositoryId) {
+          return toolError("Error: Project has no linked github_repository_id. Sync GitHub repos and link one first.")
+        }
+
+        const branch = (typeof args.branch === "string" && args.branch.trim()) || projRows[0].branch || "main"
+        const { discoverCrawlersInRepository } = await import("../github/crawler-discovery")
+        const discovery = await discoverCrawlersInRepository(githubRepositoryId, branch)
+        return { content: [{ type: "text", text: JSON.stringify(discovery, null, 2) }] }
+      }
+
+      case "add_spider": {
+        const projectId = args.projectId?.trim()
+        const name = args.name?.trim()
+        if (!projectId || !name) return toolError("Error: projectId and name are required")
+
+        const spiderName = (typeof args.spiderName === "string" && args.spiderName.trim()) || name
+        const path = (typeof args.path === "string" && args.path.trim()) || spiderName
+        const enabled = typeof args.enabled === "boolean" ? args.enabled : true
+        const spiderArgs = args.spiderArgs && typeof args.spiderArgs === "object" ? args.spiderArgs : {}
+        const id = crypto.randomUUID()
+
+        const inserted = await db.sql`
+          INSERT INTO crawlers (id, project_id, name, spider_name, path, enabled, spider_args, created_at, updated_at)
+          VALUES (
+            ${id}::uuid,
+            ${projectId}::uuid,
+            ${name},
+            ${spiderName},
+            ${path},
+            ${enabled},
+            ${JSON.stringify(spiderArgs)}::jsonb,
+            NOW(),
+            NOW()
+          )
+          ON CONFLICT (project_id, spider_name) DO UPDATE
+          SET
+            name = EXCLUDED.name,
+            path = EXCLUDED.path,
+            enabled = EXCLUDED.enabled,
+            spider_args = EXCLUDED.spider_args,
+            updated_at = NOW()
+          RETURNING id, project_id, name, spider_name, path, enabled, spider_args, created_at, updated_at
+        `
+        return { content: [{ type: "text", text: JSON.stringify(inserted[0], null, 2) }] }
+      }
+
+      case "sync_spiders": {
+        const projectId = args.projectId?.trim()
+        if (!projectId) return toolError("Error: projectId is required")
+
+        const projRows = await db.sql<{ github_repository_id: string | null; branch: string }>`
+          SELECT github_repository_id, branch FROM projects WHERE id = ${projectId}::uuid LIMIT 1
+        `
+        if (projRows.length === 0) return toolError(`Project "${projectId}" not found`)
+        const githubRepositoryId = projRows[0].github_repository_id
+        if (!githubRepositoryId) {
+          return toolError("Error: Project has no linked github_repository_id. Sync GitHub repos and link one first.")
+        }
+
+        const branch = (typeof args.branch === "string" && args.branch.trim()) || projRows[0].branch || "main"
+        const { discoverCrawlersInRepository } = await import("../github/crawler-discovery")
+        const discovery = await discoverCrawlersInRepository(githubRepositoryId, branch)
+        const discovered = discovery?.crawlers || []
+
+        const synced: any[] = []
+        for (const c of discovered) {
+          const id = crypto.randomUUID()
+          const rows = await db.sql`
+            INSERT INTO crawlers (id, project_id, name, spider_name, path, enabled, created_at, updated_at)
+            VALUES (${id}::uuid, ${projectId}::uuid, ${c.name}, ${c.spiderName}, ${c.path}, true, NOW(), NOW())
+            ON CONFLICT (project_id, spider_name) DO UPDATE
+            SET name = EXCLUDED.name, path = EXCLUDED.path, enabled = true, updated_at = NOW()
+            RETURNING id, name, spider_name, path, enabled
+          `
+          if (rows[0]) synced.push(rows[0])
+        }
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              discoveredCount: discovered.length,
+              syncedCount: synced.length,
+              spiders: synced,
+            }, null, 2),
+          }],
+        }
+      }
+
+      case "delete_spider": {
+        const projectId = args.projectId?.trim()
+        const spiderId = args.spiderId?.trim()
+        if (!projectId || !spiderId) return toolError("Error: projectId and spiderId are required")
+
+        const deleted = await db.sql<{ id: string; spider_name: string }>`
+          DELETE FROM crawlers
+          WHERE id = ${spiderId}::uuid AND project_id = ${projectId}::uuid
+          RETURNING id, spider_name
+        `
+        if (deleted.length === 0) return toolError(`Spider "${spiderId}" not found in project "${projectId}"`)
+        return { content: [{ type: "text", text: JSON.stringify({ deleted: true, spider: deleted[0] }, null, 2) }] }
+      }
+
+      case "trigger_github_build": {
+        const projectId = args.projectId?.trim()
+        if (!projectId) return toolError("Error: projectId is required")
+
+        const branch = typeof args.branch === "string" && args.branch.trim() ? args.branch.trim() : undefined
+        const commit = typeof args.commit === "string" && args.commit.trim() ? args.commit.trim() : undefined
+        const crawlerId = typeof args.crawlerId === "string" && args.crawlerId.trim() ? args.crawlerId.trim() : undefined
+        const spiderName = typeof args.spiderName === "string" && args.spiderName.trim() ? args.spiderName.trim() : undefined
+
+        let targetCrawlers: { id: string; name: string; spider_name: string }[]
+        if (crawlerId) {
+          targetCrawlers = await db.sql<{ id: string; name: string; spider_name: string }>`
+            SELECT id, name, spider_name FROM crawlers
+            WHERE id = ${crawlerId}::uuid AND project_id = ${projectId}::uuid
+            LIMIT 1
+          `
+        } else if (spiderName) {
+          targetCrawlers = await db.sql<{ id: string; name: string; spider_name: string }>`
+            SELECT id, name, spider_name FROM crawlers
+            WHERE spider_name = ${spiderName} AND project_id = ${projectId}::uuid
+            LIMIT 1
+          `
+        } else {
+          targetCrawlers = await db.sql<{ id: string; name: string; spider_name: string }>`
+            SELECT id, name, spider_name FROM crawlers
+            WHERE project_id = ${projectId}::uuid AND enabled = true
+          `
+        }
+
+        if (targetCrawlers.length === 0) {
+          return toolError("Error: No matching enabled spiders found in this project to build. Run sync_spiders or add_spider first.")
+        }
+
+        const { BuildService } = await import("../services/build-service")
+        const deployments: any[] = []
+        for (const c of targetCrawlers) {
+          const d = await BuildService.buildAndDeployCrawler({
+            projectId,
+            crawlerId: c.id,
+            gitBranch: branch,
+            gitCommit: commit,
+          })
+          deployments.push(d)
+        }
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ triggeredCount: deployments.length, deployments }, null, 2),
+          }],
         }
       }
 

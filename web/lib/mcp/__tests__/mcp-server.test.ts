@@ -285,4 +285,68 @@ describe("MCP Server Core", () => {
     expect(res?.result?.content[0].text).toContain("Invalid repositoryUrl")
     expect(mocks.sql).not.toHaveBeenCalled()
   })
+
+  it("registers all new UI-parity MCP tools", () => {
+    const names = MCP_TOOLS.map((t) => t.name)
+    for (const expected of [
+      "sync_github_repositories",
+      "list_github_repositories",
+      "update_project",
+      "delete_project",
+      "discover_spiders",
+      "add_spider",
+      "sync_spiders",
+      "delete_spider",
+      "trigger_github_build",
+    ]) {
+      expect(names).toContain(expected)
+    }
+  })
+
+  it("executes add_spider and delete_spider tool calls", async () => {
+    mocks.sql.mockResolvedValueOnce([
+      {
+        id: "spider-uuid-1",
+        project_id: "proj-1",
+        name: "NEPSE",
+        spider_name: "nepse",
+        path: "spiders/nepse.py",
+        enabled: true,
+        spider_args: {},
+      },
+    ])
+
+    const addRes = await handleMcpMessage({
+      jsonrpc: "2.0",
+      id: 13,
+      method: "tools/call",
+      params: {
+        name: "add_spider",
+        arguments: {
+          projectId: "proj-1",
+          name: "NEPSE",
+          spiderName: "nepse",
+          path: "spiders/nepse.py",
+        },
+      },
+    })
+    expect(addRes?.result?.isError).toBeUndefined()
+    expect(JSON.parse(addRes?.result?.content[0].text).spider_name).toBe("nepse")
+
+    mocks.sql.mockResolvedValueOnce([{ id: "spider-uuid-1", spider_name: "nepse" }])
+    const delRes = await handleMcpMessage({
+      jsonrpc: "2.0",
+      id: 14,
+      method: "tools/call",
+      params: {
+        name: "delete_spider",
+        arguments: {
+          projectId: "proj-1",
+          spiderId: "spider-uuid-1",
+        },
+      },
+    })
+    expect(delRes?.result?.isError).toBeUndefined()
+    expect(JSON.parse(delRes?.result?.content[0].text).deleted).toBe(true)
+  })
 })
