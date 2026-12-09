@@ -74,8 +74,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: web/node_modules
+          key: web-node-modules-v1-${{ hashFiles('web/package-lock.json') }}
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: web/.next/cache
+          key: web-next-cache-v1-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            web-next-cache-v1-${{ hashFiles('web/package-lock.json') }}-
+
+      - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        working-directory: ./web
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Typecheck (TS 7 native) & Build Next.js
+        working-directory: ./web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          SKIP_NEXT_TYPECHECK: "1"
+        run: |
+          npx tsc --noEmit
+          npm run build
 
       - name: Log in to Docker Hub
         if: github.event_name != 'pull_request'
@@ -95,18 +126,20 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      - name: Build and push Web image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./web
-          file: ./web/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          provenance: false
-          sbom: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web,ignore-error=true
+      - name: Package and push thin Web Docker image
+        run: |
+          TAG_ARGS=""
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && TAG_ARGS="$TAG_ARGS -t $tag"
+          done <<< "${{ steps.meta.outputs.tags }}"
+
+          docker build -f web/Dockerfile.ci $TAG_ARGS ./web
+
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            while IFS= read -r tag; do
+              [ -n "$tag" ] && docker push "$tag"
+            done <<< "${{ steps.meta.outputs.tags }}"
+          fi
 
   # -------------------------------------------------------------
   # 2. Build and Push Python Worker Execution Engine Image
