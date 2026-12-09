@@ -13,6 +13,8 @@ import {
   Database,
   Globe,
   ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
 } from "lucide-react"
 import { McpIcon } from "@/components/icons/mcp-icon"
 import {
@@ -70,6 +72,7 @@ export function OAuthConsentCard({
 }: OAuthConsentCardProps) {
   const [submitting, setSubmitting] = useState<"approve" | "deny" | null>(null)
   const [error, setError] = useState<string | null>(errorMessage)
+  const [completedRedirect, setCompletedRedirect] = useState<string | null>(null)
 
   const ClientBrandIcon = getClientIcon(clientName)
   const redirectHost = getRedirectHost(redirectUri)
@@ -97,6 +100,10 @@ export function OAuthConsentCard({
         setError(data.error || "Authorization failed.")
         setSubmitting(null)
         return
+      }
+      if (decision === "approve") {
+        setCompletedRedirect(data.redirectTo)
+        setSubmitting(null)
       }
       window.location.href = data.redirectTo
     } catch (err: any) {
@@ -130,7 +137,36 @@ export function OAuthConsentCard({
           </div>
         </div>
 
-        {error ? (
+        {completedRedirect ? (
+          <div className="space-y-5 text-center py-2">
+            <div className="mx-auto size-12 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+              <CheckCircle2 className="size-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-semibold text-foreground">
+                Connected to {clientName}
+              </h2>
+              <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                Authorization complete. Redirecting back to{" "}
+                <span className="font-medium text-foreground">{clientName}</span> — you can safely close this window if it doesn&apos;t close automatically.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <a href={completedRedirect}>
+                <Button size="sm" className="gap-1.5 cursor-pointer">
+                  <ExternalLink className="size-3.5" />
+                  <span>Open {clientName}</span>
+                </Button>
+              </a>
+              <Link href="/">
+                <Button variant="outline" size="sm" className="gap-1.5 cursor-pointer">
+                  <ArrowLeft className="size-3.5" />
+                  <span>Back to Dashboard</span>
+                </Button>
+              </Link>
+            </div>
+          </div>
+        ) : error ? (
           <div className="space-y-4">
             <div className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               <AlertCircle className="size-4 shrink-0 mt-0.5" />
