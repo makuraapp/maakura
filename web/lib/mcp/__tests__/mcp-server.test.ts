@@ -196,4 +196,78 @@ describe("MCP Server Core", () => {
     expect(res?.error?.code).toBe(-32601)
     expect(res?.error?.message).toContain("Method not found")
   })
+
+  it("exposes repositoryUrl in create_project inputSchema", () => {
+    const createProjectTool = MCP_TOOLS.find((t) => t.name === "create_project")
+    expect(createProjectTool).toBeDefined()
+    expect(createProjectTool?.inputSchema.properties).toHaveProperty("repositoryUrl")
+  })
+
+  it("executes create_project with a generated UUID and parsed GitHub repositoryUrl", async () => {
+    mocks.sql.mockResolvedValueOnce([
+      {
+        id: "generated-uuid",
+        name: "acme-scrapers",
+        description: "Acme scrapers",
+        provider: "github",
+        branch: "main",
+        repository_url: "https://github.com/acme/scrapers.git",
+        repository_provider: "github",
+        repository_owner: "acme",
+        repository_name: "scrapers",
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+    ])
+
+    const res = await handleMcpMessage({
+      jsonrpc: "2.0",
+      id: 11,
+      method: "tools/call",
+      params: {
+        name: "create_project",
+        arguments: {
+          name: "acme-scrapers",
+          description: "Acme scrapers",
+          repositoryUrl: "https://github.com/acme/scrapers.git",
+        },
+      },
+    })
+
+    expect(res?.result?.isError).toBeUndefined()
+    expect(mocks.sql).toHaveBeenCalledTimes(1)
+    const [strings, ...values] = mocks.sql.mock.calls[0]
+    const queryText = strings.join(" ")
+    expect(queryText).toContain("INSERT INTO projects")
+    expect(queryText).toContain("id,")
+    expect(queryText).toContain("repository_url")
+    // First interpolated value is the generated UUID
+    expect(values[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+    expect(values).toContain("https://github.com/acme/scrapers.git")
+    expect(values).toContain("github")
+    expect(values).toContain("acme")
+    expect(values).toContain("scrapers")
+
+    const parsed = JSON.parse(res?.result?.content[0].text)
+    expect(parsed.repository_owner).toBe("acme")
+    expect(parsed.repository_name).toBe("scrapers")
+  })
+
+  it("returns an error when create_project receives an invalid repositoryUrl", async () => {
+    const res = await handleMcpMessage({
+      jsonrpc: "2.0",
+      id: 12,
+      method: "tools/call",
+      params: {
+        name: "create_project",
+        arguments: {
+          name: "bad-repo-project",
+          repositoryUrl: "not-a-valid-url",
+        },
+      },
+    })
+
+    expect(res?.result?.isError).toBe(true)
+    expect(res?.result?.content[0].text).toContain("Invalid repositoryUrl")
+    expect(mocks.sql).not.toHaveBeenCalled()
+  })
 })

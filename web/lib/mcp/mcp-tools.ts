@@ -9,6 +9,28 @@ function toolError(text: string): McpToolCallResult {
   return { content: [{ type: "text", text }], isError: true }
 }
 
+function parseRepositoryUrl(url?: string | null): {
+  provider: string | null
+  owner: string | null
+  name: string | null
+} {
+  if (!url) return { provider: null, owner: null, name: null }
+  const parsed = new URL(url)
+  const hostname = parsed.hostname.toLowerCase()
+  let provider = "custom"
+  if (hostname.includes("github.com")) provider = "github"
+  else if (hostname.includes("gitlab.com")) provider = "gitlab"
+  else if (hostname.includes("gitea")) provider = "gitea"
+
+  const segments = parsed.pathname.replace(/^\/|\/$/g, "").split("/")
+  if (segments.length >= 2) {
+    const owner = segments[0]
+    const name = segments[1].replace(/\.git$/, "")
+    return { provider, owner, name }
+  }
+  return { provider, owner: null, name: null }
+}
+
 /**
  * Schedule a spider run on Zyte Scrapy Cloud and return the external job id.
  * Throws when the project has no Zyte project configured.
@@ -116,6 +138,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         branch: {
           type: "string",
           description: "Default Git branch (default: 'main')",
+        },
+        repositoryUrl: {
+          type: "string",
+          description: "Optional Git repository URL (e.g. 'https://github.com/owner/repo')",
         },
       },
       required: ["name"],
@@ -693,11 +719,73 @@ export async function executeMcpTool(name: string, args: Record<string, any> = {
         const provider = args.provider || "github"
         const branch = args.branch || "main"
         const description = args.description || null
+        const repositoryUrl = typeof args.repositoryUrl === "string" && args.repositoryUrl.trim()
+          ? args.repositoryUrl.trim()
+          : null
 
-        const inserted = await db.sql<{ id: string; name: string }>`
-          INSERT INTO projects (name, description, provider, branch)
-          VALUES (${name}, ${description}, ${provider}, ${branch})
-          RETURNING id, name, provider, branch, created_at
+        let repoInfo: { provider: string | null; owner: string | null; name: string | null } = {
+          provider: null,
+          owner: null,
+          name: null,
+        }
+        if (repositoryUrl) {
+          try {
+            repoInfo = parseRepositoryUrl(repositoryUrl)
+          } catch {
+            return toolError(`Error: Invalid repositoryUrl "${repositoryUrl}"`)
+          }
+        }
+
+        const id = crypto.randomUUID()
+        const inserted = await db.sql<{
+          id: string
+          name: string
+          description: string | null
+          provider: string
+          branch: string
+          repository_url: string | null
+          repository_provider: string | null
+          repository_owner: string | null
+          repository_name: string | null
+          created_at: string
+        }>`
+          INSERT INTO projects (
+            id,
+            name,
+            description,
+            provider,
+            branch,
+            repository_url,
+            repository_provider,
+            repository_owner,
+            repository_name,
+            created_at,
+            updated_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${name},
+            ${description},
+            ${provider},
+            ${branch},
+            ${repositoryUrl},
+            ${repoInfo.provider},
+            ${repoInfo.owner},
+            ${repoInfo.name},
+            NOW(),
+            NOW()
+          )
+          RETURNING
+            id,
+            name,
+            description,
+            provider,
+            branch,
+            repository_url,
+            repository_provider,
+            repository_owner,
+            repository_name,
+            created_at
         `
 
         return {
