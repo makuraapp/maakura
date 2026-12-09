@@ -298,7 +298,7 @@ export function NotificationTemplatesEditor({ channel, formatHint, canManage = t
                   {/* Template textarea + variable picker */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-foreground">
+                      <label className="text-sm font-semibold text-foreground">
                         Message Template
                       </label>
                       {canManage !== false && (
@@ -316,7 +316,7 @@ export function NotificationTemplatesEditor({ channel, formatHint, canManage = t
                       onBlur={() => handleValidate(evt.value)}
                       placeholder={`Leave empty to use the platform default for ${evt.label.toLowerCase()}...`}
                       rows={6}
-                      className="font-mono text-xs resize-y min-h-[120px]"
+                      className="font-mono resize-y min-h-[120px]"
                     />
                     {errors && errors.length > 0 && (
                       <div className="flex items-start gap-2 text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded p-2">
@@ -329,7 +329,7 @@ export function NotificationTemplatesEditor({ channel, formatHint, canManage = t
                   {/* Preview */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                         <Eye className="size-3 text-muted-foreground" />
                         <span>Preview</span>
                       </label>
@@ -368,7 +368,7 @@ export function NotificationTemplatesEditor({ channel, formatHint, canManage = t
                         size="xs"
                         onClick={() => resetTemplate(evt.value)}
                         disabled={!isCustom}
-                        className="text-xs text-muted-foreground hover:text-destructive gap-1 cursor-pointer"
+                        className="text-muted-foreground hover:text-destructive gap-1 cursor-pointer"
                       >
                         <RotateCcw className="size-3" />
                         <span>Reset to Default</span>

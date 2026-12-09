@@ -182,7 +182,7 @@ export function AppSidebar({ className }: { className?: string }) {
 								href={item.href}
 								suppressHydrationWarning
 								className={cn(
-									"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+									"flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-150 relative",
 									active ?
 										"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 									:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -203,7 +203,7 @@ export function AppSidebar({ className }: { className?: string }) {
 				{filteredAutomationItems.length > 0 && (
 					<div className="space-y-1">
 						<div className="px-3 pb-1 pt-1">
-							<span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+							<span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
 								Automations
 							</span>
 						</div>
@@ -216,7 +216,7 @@ export function AppSidebar({ className }: { className?: string }) {
 									href={item.href}
 									suppressHydrationWarning
 									className={cn(
-										"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+										"flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-150 relative",
 										active ?
 											"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 										:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -238,7 +238,7 @@ export function AppSidebar({ className }: { className?: string }) {
 				{filteredIntegrationItems.length > 0 && (
 					<div className="space-y-1">
 						<div className="px-3 pb-1 pt-1 flex items-center justify-between">
-							<span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+							<span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
 								Integrations
 							</span>
 						</div>
@@ -251,7 +251,7 @@ export function AppSidebar({ className }: { className?: string }) {
 									href={item.href}
 									suppressHydrationWarning
 									className={cn(
-										"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+										"flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-150 relative",
 										active ?
 											"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 										:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -278,7 +278,7 @@ export function AppSidebar({ className }: { className?: string }) {
 						href="/api-keys"
 						suppressHydrationWarning
 						className={cn(
-							"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+							"flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-150 relative",
 							pathname.startsWith("/api-keys") ?
 								"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 							:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -298,7 +298,7 @@ export function AppSidebar({ className }: { className?: string }) {
 						href="/settings"
 						suppressHydrationWarning
 						className={cn(
-							"flex items-center gap-3 px-3 py-2 text-xs font-medium rounded-md transition-all duration-150 relative",
+							"flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-150 relative",
 							pathname === "/settings" ?
 								"bg-secondary text-foreground font-semibold shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary"
 							:	"text-muted-foreground hover:text-foreground hover:bg-muted/60",
@@ -320,7 +320,7 @@ export function AppSidebar({ className }: { className?: string }) {
 						return (
 							<>
 								<Icon className="size-3 text-muted-foreground shrink-0" />
-								<span className="text-[10px] text-muted-foreground truncate">
+								<span className="text-xs text-muted-foreground truncate">
 									{cfg.label} access
 								</span>
 							</>

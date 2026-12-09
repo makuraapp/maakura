@@ -134,7 +134,7 @@ export function RunLogsToolbar({
           placeholder="Search logs..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-6.5 pr-6 h-7 text-xs bg-background border-border text-foreground placeholder:font-sans placeholder:text-[11px] placeholder:text-muted-foreground"
+          className="pl-6.5 pr-6 h-7 text-xs bg-background border-border text-foreground placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground"
         />
         {search && (
           <button
@@ -152,7 +152,7 @@ export function RunLogsToolbar({
         <button
           type="button"
           onClick={() => onLevelFilterChange("all")}
-          className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+          className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
             levelFilter === "all"
               ? "bg-foreground text-background"
               : "bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground"
@@ -165,7 +165,7 @@ export function RunLogsToolbar({
         <button
           type="button"
           onClick={() => onLevelFilterChange("error")}
-          className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+          className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 ${
             levelFilter === "error"
               ? "bg-rose-600 text-white"
               : counts.errors > 0
@@ -181,7 +181,7 @@ export function RunLogsToolbar({
         <button
           type="button"
           onClick={() => onLevelFilterChange("warning")}
-          className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 ${
+          className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 ${
             levelFilter === "warning"
               ? "bg-amber-600 text-white"
               : counts.warnings > 0
@@ -197,7 +197,7 @@ export function RunLogsToolbar({
         <button
           type="button"
           onClick={() => onLevelFilterChange("info")}
-          className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer hidden md:flex items-center gap-1 ${
+          className={`px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer hidden md:flex items-center gap-1 ${
             levelFilter === "info"
               ? "bg-foreground text-background"
               : "bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground"
@@ -467,7 +467,7 @@ export function RunLogs({
                     setInternalLevelFilter("all")
                   }
                 }}
-                className="text-primary text-xs cursor-pointer"
+                className="text-primary cursor-pointer"
               >
                 Reset filters
               </Button>
@@ -482,11 +482,11 @@ export function RunLogs({
                   key={log.id}
                   className="flex items-start gap-2 sm:gap-3 hover:bg-muted/60 py-0.5 px-1 rounded transition-colors"
                 >
-                  <span className="text-muted-foreground select-none shrink-0 text-[11px] font-mono">
+                  <span className="text-muted-foreground select-none shrink-0 text-xs font-mono">
                     {formatTime(log.timestamp)}
                   </span>
                   <span
-                    className={`select-none shrink-0 text-[10px] uppercase font-bold px-1 py-0.2 rounded border ${
+                    className={`select-none shrink-0 text-xs uppercase font-bold px-1 py-0.2 rounded border ${
                       isStderr
                         ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
                         : "bg-muted text-muted-foreground border-border/40"

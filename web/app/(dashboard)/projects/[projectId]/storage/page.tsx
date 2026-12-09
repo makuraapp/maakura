@@ -53,7 +53,7 @@ export default async function ProjectStoragePage({ params }: StoragePageProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full">
       <ProjectHeader project={project} />
 
       <ProjectTabs projectId={projectId} />

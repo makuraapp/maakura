@@ -116,7 +116,7 @@ export function RunItemsToolbar({
           placeholder={searchPlaceholder}
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-7 pr-6 h-7 text-xs bg-background font-mono border-border text-foreground placeholder:font-sans placeholder:text-[11px] placeholder:text-muted-foreground"
+          className="pl-7 pr-6 h-7 text-xs bg-background font-mono border-border text-foreground placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground"
         />
         {search && (
           <button
@@ -226,7 +226,7 @@ function renderCellValue(val: any) {
       <span className="flex justify-center">
         <Badge
           variant={val ? "success" : "secondary"}
-          className="text-[10px] font-mono px-1.5 py-0 uppercase"
+          className="text-xs font-mono px-1.5 py-0 uppercase"
         >
           {String(val)}
         </Badge>
@@ -241,7 +241,7 @@ function renderCellValue(val: any) {
             href={val}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:underline truncate font-mono text-[11px]"
+            className="text-primary hover:underline truncate font-mono text-xs"
             title={val}
           >
             {val}
@@ -262,19 +262,19 @@ function renderCellValue(val: any) {
       return (
         <div className="flex items-center gap-1 flex-wrap max-w-xs">
           {val.slice(0, 3).map((v, i) => (
-            <Badge key={i} variant="outline" className="text-[10px] px-1 py-0">
+            <Badge key={i} variant="outline" className="text-xs px-1 py-0">
               {String(v)}
             </Badge>
           ))}
           {val.length > 3 && (
-            <span className="text-[10px] text-muted-foreground font-mono">+{val.length - 3}</span>
+            <span className="text-xs text-muted-foreground font-mono">+{val.length - 3}</span>
           )}
         </div>
       )
     }
     const str = JSON.stringify(val)
     return (
-      <span className="font-mono text-[11px] text-muted-foreground truncate max-w-xs block" title={str}>
+      <span className="font-mono text-xs text-muted-foreground truncate max-w-xs block" title={str}>
         {str}
       </span>
     )
@@ -282,7 +282,7 @@ function renderCellValue(val: any) {
   if (typeof val === "object") {
     const str = JSON.stringify(val)
     return (
-      <span className="font-mono text-[11px] text-muted-foreground truncate max-w-xs block" title={str}>
+      <span className="font-mono text-xs text-muted-foreground truncate max-w-xs block" title={str}>
         {str}
       </span>
     )
@@ -304,7 +304,7 @@ function renderExpandedCellValue(val: any) {
     return (
       <Badge
         variant={val ? "success" : "secondary"}
-        className="text-[10px] font-mono px-1.5 py-0 uppercase"
+        className="text-xs font-mono px-1.5 py-0 uppercase"
       >
         {String(val)}
       </Badge>
@@ -319,7 +319,7 @@ function renderExpandedCellValue(val: any) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="text-primary hover:underline break-all font-mono text-[11px]"
+            className="text-primary hover:underline break-all font-mono text-xs"
           >
             {val}
           </a>
@@ -327,14 +327,14 @@ function renderExpandedCellValue(val: any) {
       )
     }
     return (
-      <span className="block w-0 min-w-full whitespace-pre-wrap break-words font-mono text-[11px]">
+      <span className="block w-0 min-w-full whitespace-pre-wrap break-words font-mono text-xs">
         {val}
       </span>
     )
   }
   if (typeof val === "object") {
     return (
-      <span className="block w-0 min-w-full whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+      <span className="block w-0 min-w-full whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
         {JSON.stringify(val, null, 2)}
       </span>
     )
@@ -584,16 +584,16 @@ export function RunItems({
             </div>
           ) : (
             <div className="min-w-full inline-block align-middle">
-              <table className="w-full text-xs text-left border-collapse">
+              <table className="w-full text-sm text-left border-collapse">
                 <thead className="bg-muted/60 text-muted-foreground font-semibold sticky top-0 z-10 border-b border-border shadow-xs backdrop-blur-xs">
                   <tr>
-                    <th className="px-3 py-2 w-12 text-center font-mono text-[11px] border-r border-border/40 select-none">
+                    <th className="px-3 py-2 w-12 text-center font-mono text-xs border-r border-border/40 select-none">
                       #
                     </th>
                     {columns.map((col) => (
                       <th
                         key={col}
-                        className="px-4 py-2 font-mono text-[11px] font-semibold text-foreground capitalize border-r border-border/20 last:border-r-0 whitespace-nowrap"
+                        className="px-4 py-2 font-mono text-xs font-semibold text-foreground capitalize border-r border-border/20 last:border-r-0 whitespace-nowrap"
                       >
                         {col}
                       </th>
@@ -613,7 +613,7 @@ export function RunItems({
                         )}
                         title={isRowExpanded ? "Click to collapse row" : "Click to expand row"}
                       >
-                        <td className="px-2 py-2 text-center font-mono text-[11px] text-muted-foreground border-r border-border/40 select-none">
+                        <td className="px-2 py-2 text-center font-mono text-xs text-muted-foreground border-r border-border/40 select-none">
                           <div className="flex items-center justify-center gap-0.5">
                             <ChevronRight
                               className={cn(
@@ -691,7 +691,7 @@ export function RunItems({
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-card text-foreground">
           {/* JSONL Sub-header with copy all */}
           {cleanData.length > 0 && (
-            <div className="flex items-center justify-between px-3.5 py-1.5 bg-muted/30 border-b border-border text-[11px] font-mono text-muted-foreground shrink-0">
+            <div className="flex items-center justify-between px-3.5 py-1.5 bg-muted/30 border-b border-border text-xs font-mono text-muted-foreground shrink-0">
               <span>{cleanData.length} JSON Lines formatted</span>
               <Button
                 variant="ghost"
@@ -730,7 +730,7 @@ export function RunItems({
                       className="flex items-start hover:bg-muted/40 rounded transition-colors py-0.5 group"
                     >
                       {/* Monospace Line Number Gutter */}
-                      <span className="w-12 pr-3 text-right text-[11px] font-mono select-none text-muted-foreground/50 group-hover:text-muted-foreground border-r border-border/60 shrink-0">
+                      <span className="w-12 pr-3 text-right text-xs font-mono select-none text-muted-foreground/50 group-hover:text-muted-foreground border-r border-border/60 shrink-0">
                         {idx + 1}
                       </span>
                       {/* JSON Line Content */}

@@ -275,7 +275,7 @@ export function DeploymentDetailsView({
               <FileText className="size-3.5" />
               <span>Build Logs</span>
               {logLinesCount > 0 && (
-                <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
+                <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-1 transition-colors">
                   {logLinesCount}
                 </span>
               )}

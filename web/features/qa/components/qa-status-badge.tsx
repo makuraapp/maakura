@@ -26,7 +26,7 @@ export function QaStatusBadge({ status, size = "default" }: QaStatusBadgeProps) 
       variant="outline"
       className={cn(
         "text-xs font-medium capitalize",
-        size === "sm" && "px-1.5 py-0 text-[10px]",
+        size === "sm" && "px-1.5 py-0 text-xs",
         config.className
       )}
     >

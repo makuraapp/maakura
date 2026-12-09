@@ -352,7 +352,7 @@ export function AddProxiesDialog({
           {/* Top Row: Multi-profile selector + List/Bulk mode toggle */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="space-y-1.5 flex-1">
-              <Label className="text-xs">Profiles</Label>
+              <Label className="text-sm">Profiles</Label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {profiles.map((p) => {
                   const checked = selectedProfileIds.includes(p.id)
@@ -372,7 +372,7 @@ export function AddProxiesDialog({
                       }`}
                     >
                       <span
-                        className={`size-3 rounded-xs border flex items-center justify-center text-[9px] ${
+                        className={`size-3 rounded-xs border flex items-center justify-center text-xs ${
                           checked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"
                         }`}
                       >
@@ -380,7 +380,7 @@ export function AddProxiesDialog({
                       </span>
                       <span>{p.name}</span>
                       {p.isDefault && p.name.toLowerCase() !== "default" && (
-                        <span className="text-[10px] opacity-75">(Default)</span>
+                        <span className="text-xs opacity-75">(Default)</span>
                       )}
                     </button>
                   )
@@ -413,17 +413,17 @@ export function AddProxiesDialog({
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Default Protocol</Label>
+                  <Label className="text-sm">Default Protocol</Label>
                   <Select
                     value={bulkProtocol}
                     onValueChange={(v) => v && setBulkProtocol(v as ProxyProtocol)}
                   >
-                    <SelectTrigger className="h-9 text-xs">
+                    <SelectTrigger className="h-9">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {PROXY_PROTOCOLS.map((p) => (
-                        <SelectItem key={p.value} value={p.value} className="text-xs">
+                        <SelectItem key={p.value} value={p.value}>
                           {p.label}
                         </SelectItem>
                       ))}
@@ -432,31 +432,31 @@ export function AddProxiesDialog({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Country (optional)</Label>
+                  <Label className="text-sm">Country (optional)</Label>
                   <Input
                     list="proxy-country-options"
                     value={bulkCountry}
                     onChange={(e) => setBulkCountry(e.target.value.toUpperCase())}
                     placeholder="e.g. US, AU, GB"
-                    className="h-9 text-xs font-mono uppercase"
+                    className="h-9 font-mono uppercase"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Proxy Type (optional)</Label>
+                  <Label className="text-sm">Proxy Type (optional)</Label>
                   <Select
                     value={bulkType || "none"}
                     onValueChange={(v) => setBulkType(v === "none" ? "" : (v as ProxyCategory))}
                   >
-                    <SelectTrigger className="h-9 text-xs">
+                    <SelectTrigger className="h-9">
                       <SelectValue placeholder="Any" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none" className="text-xs">
+                      <SelectItem value="none">
                         Unspecified
                       </SelectItem>
                       {PROXY_CATEGORIES.map((c) => (
-                        <SelectItem key={c.value} value={c.value} className="text-xs">
+                        <SelectItem key={c.value} value={c.value}>
                           {c.label}
                         </SelectItem>
                       ))}
@@ -467,8 +467,8 @@ export function AddProxiesDialog({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs">Proxy List (one per line)</Label>
-                  <span className="text-[11px] text-muted-foreground font-mono">
+                  <Label className="text-sm">Proxy List (one per line)</Label>
+                  <span className="text-xs text-muted-foreground font-mono">
                     {bulkLines.length} {bulkLines.length === 1 ? "proxy" : "proxies"} detected
                   </span>
                 </div>
@@ -481,7 +481,7 @@ export function AddProxiesDialog({
                   }
                   className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs font-mono placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Supports <span className="font-mono">protocol://user:pass@host:port</span>,{" "}
                   <span className="font-mono">host:port</span>,{" "}
                   <span className="font-mono">user:pass@host:port</span>, and{" "}
@@ -497,11 +497,11 @@ export function AddProxiesDialog({
                 return (
                   <div
                     key={idx}
-                    className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2.5"
+                    className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-2.5"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                       <div className="sm:col-span-3 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">Protocol</Label>
+                        <Label className="text-sm text-muted-foreground">Protocol</Label>
                         <Select
                           value={row.protocol}
                           onValueChange={(v) => v && updateRow(idx, { protocol: v as ProxyProtocol })}
@@ -511,7 +511,7 @@ export function AddProxiesDialog({
                           </SelectTrigger>
                           <SelectContent>
                             {PROXY_PROTOCOLS.map((p) => (
-                              <SelectItem key={p.value} value={p.value} className="text-xs">
+                              <SelectItem key={p.value} value={p.value}>
                                 {p.label}
                               </SelectItem>
                             ))}
@@ -520,7 +520,7 @@ export function AddProxiesDialog({
                       </div>
 
                       <div className="sm:col-span-9 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">Endpoint / URL</Label>
+                        <Label className="text-sm text-muted-foreground">Endpoint / URL</Label>
                         <div className="flex items-center gap-1.5">
                           <Input
                             value={row.url}
@@ -561,7 +561,7 @@ export function AddProxiesDialog({
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                       <div className="sm:col-span-3 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">Country</Label>
+                        <Label className="text-sm text-muted-foreground">Country</Label>
                         <Input
                           list="proxy-country-options"
                           value={row.country}
@@ -572,7 +572,7 @@ export function AddProxiesDialog({
                       </div>
 
                       <div className="sm:col-span-4 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">Proxy Type</Label>
+                        <Label className="text-sm text-muted-foreground">Proxy Type</Label>
                         <Select
                           value={row.proxyType || "none"}
                           onValueChange={(v) =>
@@ -583,11 +583,11 @@ export function AddProxiesDialog({
                             <SelectValue placeholder="Unspecified" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none" className="text-xs">
+                            <SelectItem value="none">
                               Unspecified
                             </SelectItem>
                             {PROXY_CATEGORIES.map((c) => (
-                              <SelectItem key={c.value} value={c.value} className="text-xs">
+                              <SelectItem key={c.value} value={c.value}>
                                 {c.label}
                               </SelectItem>
                             ))}
@@ -596,7 +596,7 @@ export function AddProxiesDialog({
                       </div>
 
                       <div className="sm:col-span-4 space-y-1">
-                        <Label className="text-[11px] text-muted-foreground">Label</Label>
+                        <Label className="text-sm text-muted-foreground">Label</Label>
                         <Input
                           value={row.label}
                           onChange={(e) => updateRow(idx, { label: e.target.value })}
@@ -616,7 +616,7 @@ export function AddProxiesDialog({
 
                     {tr && !tr.testing && (
                       <div
-                        className={`flex items-center gap-1.5 text-[11px] ${
+                        className={`flex items-center gap-1.5 text-xs ${
                           tr.ok
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-destructive"
@@ -651,7 +651,7 @@ export function AddProxiesDialog({
                       emptyRow(last?.protocol || "http", last?.country || "", last?.proxyType || ""),
                     ])
                   }}
-                  className="gap-1.5 text-xs cursor-pointer"
+                  className="gap-1.5 cursor-pointer"
                 >
                   <Plus className="size-3.5" />
                   <span>Add Another Proxy Row</span>

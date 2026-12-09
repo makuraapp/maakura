@@ -123,7 +123,7 @@ export function ApiKeysView({
         }
       />
 
-      <Card className="rounded-sm border-border/80">
+      <Card className="border-border/80">
         <CardHeader className="py-4 border-b">
           <CardTitle className="text-base flex items-center gap-2">
             <Key className="size-4 text-primary" />
@@ -132,7 +132,7 @@ export function ApiKeysView({
               {keys.length}
             </Badge>
           </CardTitle>
-          <CardDescription className="text-xs mt-1">
+          <CardDescription className="mt-1">
             Scoped bearer tokens for CI/CD pipelines, SDK scripts, webhooks, and headless MCP clients.
           </CardDescription>
         </CardHeader>
@@ -153,7 +153,7 @@ export function ApiKeysView({
             />
           ) : (
             <div className="overflow-x-auto border rounded-md">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40 text-muted-foreground font-medium">
                     <th className="py-2.5 px-3">Name</th>
@@ -170,7 +170,7 @@ export function ApiKeysView({
                       <td className="py-2.5 px-3 font-medium text-foreground">{k.name}</td>
                       <td className="py-2.5 px-3 font-mono text-muted-foreground">{k.keyPrefix}...</td>
                       <td className="py-2.5 px-3">
-                        <Badge variant="outline" className="text-[10px] capitalize font-normal">
+                        <Badge variant="outline" className="text-xs capitalize font-normal">
                           {k.role}
                         </Badge>
                       </td>
@@ -209,48 +209,47 @@ export function ApiKeysView({
           <form onSubmit={handleCreateKey}>
             <DialogHeader className="pb-4 pr-8">
               <DialogTitle>Generate API Key</DialogTitle>
-              <DialogDescription className="text-xs">
+              <DialogDescription>
                 Create a bearer token for programmatic access, CI workflows, or headless clients.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-2">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Key Name</label>
+                <label className="text-sm font-semibold">Key Name</label>
                 <Input
                   placeholder="e.g. Production CI Pipeline"
                   value={keyName}
                   onChange={(e) => setKeyName(e.target.value)}
-                  className="text-xs"
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Role & Permissions</label>
+                <label className="text-sm font-semibold">Role & Permissions</label>
                 <Select value={keyRole} onValueChange={setKeyRole}>
-                  <SelectTrigger className="text-xs">
+                  <SelectTrigger>
                     <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin" className="text-xs">Admin (Full Control)</SelectItem>
-                    <SelectItem value="developer" className="text-xs">Developer (Trigger runs, inspect crawlers)</SelectItem>
-                    <SelectItem value="viewer" className="text-xs">Viewer (Read-only status & logs)</SelectItem>
+                    <SelectItem value="admin">Admin (Full Control)</SelectItem>
+                    <SelectItem value="developer">Developer (Trigger runs, inspect crawlers)</SelectItem>
+                    <SelectItem value="viewer">Viewer (Read-only status & logs)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold">Expiration</label>
+                <label className="text-sm font-semibold">Expiration</label>
                 <Select value={keyExpiry} onValueChange={setKeyExpiry}>
-                  <SelectTrigger className="text-xs">
+                  <SelectTrigger>
                     <SelectValue placeholder="Select expiration" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0" className="text-xs">Never expires</SelectItem>
-                    <SelectItem value="30" className="text-xs">30 days</SelectItem>
-                    <SelectItem value="90" className="text-xs">90 days</SelectItem>
-                    <SelectItem value="365" className="text-xs">1 year</SelectItem>
+                    <SelectItem value="0">Never expires</SelectItem>
+                    <SelectItem value="30">30 days</SelectItem>
+                    <SelectItem value="90">90 days</SelectItem>
+                    <SelectItem value="365">1 year</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -276,7 +275,7 @@ export function ApiKeysView({
               <Check className="size-4 text-emerald-600" />
               <span>API Key Generated</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-destructive font-medium pt-1">
+            <DialogDescription className="text-destructive font-medium pt-1">
               Copy your API key below. For security, the secret cannot be displayed again.
             </DialogDescription>
           </DialogHeader>

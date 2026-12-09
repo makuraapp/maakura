@@ -76,7 +76,7 @@ export function ComputeTargetsView({
   return (
     <div className="space-y-6">
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile
           label="Total Cloud Targets"
           value={initialTargets.length}
@@ -126,7 +126,7 @@ export function ComputeTargetsView({
           icon={Server}
           title="No remote compute targets configured"
           description="Connect an AWS ECS Fargate cluster or Google Cloud Run Job to execute crawlers in cloud containers and stream scraped items back automatically."
-          className="rounded-2xl border-border/70 bg-card shadow-xs"
+          className="rounded-lg border-border/70 bg-card shadow-xs"
           action={
             canManage ? (
               <Button size="sm" onClick={handleCreate} className={addTriggerButton}>
@@ -137,7 +137,7 @@ export function ComputeTargetsView({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {initialTargets.map((target) => {
             const isAws = target.type === "aws_ecs"
             const TargetIcon = isAws ? Container : Cloud
@@ -169,7 +169,7 @@ export function ComputeTargetsView({
                           <Badge
                             variant="secondary"
                             className={cn(
-                              "text-[11px] gap-1",
+                              "text-xs gap-1",
                               isAws
                                 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
                                 : "bg-blue-500/15 text-blue-600 dark:text-blue-400"
@@ -179,14 +179,14 @@ export function ComputeTargetsView({
                             {isAws ? "AWS ECS" : "GCP Cloud Run"}
                           </Badge>
                           {cfg.region && (
-                            <Badge variant="outline" className="text-[11px] font-mono">
+                            <Badge variant="outline" className="text-xs font-mono">
                               {cfg.region}
                             </Badge>
                           )}
                           {(target.assignedSpidersCount || 0) > 0 && (
                             <Badge
                               variant="secondary"
-                              className="text-[11px] gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                              className="text-xs gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
                             >
                               <Bug className="size-3" />
                               Default for {target.assignedSpidersCount}{" "}
@@ -214,7 +214,7 @@ export function ComputeTargetsView({
                   </div>
 
                   {/* Config summary */}
-                  <div className="rounded-xl border border-border/70 bg-muted/30 p-3 space-y-1.5 font-mono text-xs">
+                  <div className="rounded-lg border border-border/70 bg-muted/30 p-3 space-y-1.5 font-mono text-xs">
                     {isAws ? (
                       <>
                         <div className="flex justify-between gap-2">
@@ -267,7 +267,7 @@ export function ComputeTargetsView({
                         variant="ghost"
                         size="xs"
                         onClick={() => handleEdit(target)}
-                        className="gap-1.5 text-xs cursor-pointer"
+                        className="gap-1.5 cursor-pointer"
                       >
                         <Pencil className="size-3.5" />
                         <span>Edit</span>
@@ -278,7 +278,7 @@ export function ComputeTargetsView({
                         size="xs"
                         disabled={busyId === target.id}
                         onClick={() => handleDelete(target)}
-                        className="gap-1.5 text-xs text-muted-foreground hover:text-destructive cursor-pointer"
+                        className="gap-1.5 text-muted-foreground hover:text-destructive cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                         <span>Delete</span>

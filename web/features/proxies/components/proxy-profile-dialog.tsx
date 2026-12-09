@@ -227,7 +227,7 @@ export function ProxyProfileDialog({
           {/* Profile Name & Rotation Strategy */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="profile-name" className="text-xs">
+              <Label htmlFor="profile-name" className="text-sm">
                 Profile Name
               </Label>
               <Input
@@ -235,28 +235,28 @@ export function ProxyProfileDialog({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. AU Residential Pool"
-                className="h-9 text-xs"
+                className="h-9"
                 required
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Rotation Strategy</Label>
+              <Label className="text-sm">Rotation Strategy</Label>
               <Select
                 value={rotationStrategy}
                 onValueChange={(v) => v && setRotationStrategy(v as ProxyRotationStrategy)}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className="h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="round_robin" className="text-xs">
+                  <SelectItem value="round_robin">
                     Round Robin (rotate sequentially)
                   </SelectItem>
-                  <SelectItem value="random" className="text-xs">
+                  <SelectItem value="random">
                     Random (pick randomly per request)
                   </SelectItem>
-                  <SelectItem value="sticky" className="text-xs">
+                  <SelectItem value="sticky">
                     Sticky (pin one proxy per run)
                   </SelectItem>
                 </SelectContent>
@@ -266,7 +266,7 @@ export function ProxyProfileDialog({
 
           {/* Description */}
           <div className="space-y-1.5">
-            <Label htmlFor="profile-desc" className="text-xs">
+            <Label htmlFor="profile-desc" className="text-sm">
               Description (optional)
             </Label>
             <Input
@@ -274,16 +274,16 @@ export function ProxyProfileDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What spiders or targets use this proxy group?"
-              className="h-9 text-xs"
+              className="h-9"
             />
           </div>
 
           {/* Proxy Library Picker (Playlist-style multi-select) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs">
+              <Label className="text-sm">
                 Included Proxies{" "}
-                <Badge variant="secondary" className="ml-1 text-[10px] font-mono">
+                <Badge variant="secondary" className="ml-1 text-xs font-mono">
                   {selectedProxyIds.size} selected
                 </Badge>
               </Label>
@@ -294,7 +294,7 @@ export function ProxyProfileDialog({
                     variant="ghost"
                     size="xs"
                     onClick={selectAllFiltered}
-                    className="text-[11px] h-6 px-2 cursor-pointer"
+                    className="text-xs h-6 px-2 cursor-pointer"
                   >
                     Select Visible ({filteredProxies.length})
                   </Button>
@@ -305,7 +305,7 @@ export function ProxyProfileDialog({
                     variant="ghost"
                     size="xs"
                     onClick={clearSelection}
-                    className="text-[11px] h-6 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="text-xs h-6 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     Clear
                   </Button>
@@ -314,11 +314,11 @@ export function ProxyProfileDialog({
             </div>
 
             {allProxies.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                 No proxies in your library yet. You can save this profile now and add proxies to it afterwards.
               </div>
             ) : (
-              <div className="rounded-xl border border-border overflow-hidden">
+              <div className="rounded-lg border border-border overflow-hidden">
                 {/* Mini filter bar inside picker */}
                 <div className="flex flex-wrap items-center gap-2 p-2 bg-muted/30 border-b border-border">
                   <div className="relative flex-1 min-w-[160px]">
@@ -352,9 +352,9 @@ export function ProxyProfileDialog({
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all" className="text-xs">All Protocols</SelectItem>
+                      <SelectItem value="all">All Protocols</SelectItem>
                       {PROXY_PROTOCOLS.map((p) => (
-                        <SelectItem key={p.value} value={p.value} className="text-xs">
+                        <SelectItem key={p.value} value={p.value}>
                           {p.label}
                         </SelectItem>
                       ))}
@@ -372,9 +372,9 @@ export function ProxyProfileDialog({
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all" className="text-xs">All Countries</SelectItem>
+                        <SelectItem value="all">All Countries</SelectItem>
                         {availableCountries.map((c) => (
-                          <SelectItem key={c} value={c} className="text-xs font-mono">
+                          <SelectItem key={c} value={c} className="font-mono">
                             {c}
                           </SelectItem>
                         ))}
@@ -418,7 +418,7 @@ export function ProxyProfileDialog({
                                 {maskProxyUrl(proxy.url)}
                               </div>
                               {proxy.label && (
-                                <div className="text-[11px] text-muted-foreground truncate">
+                                <div className="text-xs text-muted-foreground truncate">
                                   {proxy.label}
                                 </div>
                               )}
@@ -426,17 +426,17 @@ export function ProxyProfileDialog({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                            <Badge variant="outline" className="text-xs font-mono uppercase">
                               {proxy.protocol}
                             </Badge>
                             {proxy.country && (
-                              <Badge variant="outline" className="text-[10px] font-mono gap-0.5">
+                              <Badge variant="outline" className="text-xs font-mono gap-0.5">
                                 <MapPin className="size-2.5" />
                                 {proxy.country}
                               </Badge>
                             )}
                             {proxy.proxyType && (
-                              <span className="text-[10px] text-muted-foreground capitalize hidden sm:inline">
+                              <span className="text-xs text-muted-foreground capitalize hidden sm:inline">
                                 {proxy.proxyType}
                               </span>
                             )}
@@ -453,7 +453,7 @@ export function ProxyProfileDialog({
           {/* Rotation & Bypass Rules */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="rotate-status" className="text-xs">
+              <Label htmlFor="rotate-status" className="text-sm">
                 Rotate On HTTP Status Codes
               </Label>
               <Input
@@ -461,12 +461,12 @@ export function ProxyProfileDialog({
                 value={rotateOnStatusText}
                 onChange={(e) => setRotateOnStatusText(e.target.value)}
                 placeholder="403, 429, 503"
-                className="h-9 text-xs font-mono"
+                className="h-9 font-mono"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="bypass-domains" className="text-xs">
+              <Label htmlFor="bypass-domains" className="text-sm">
                 Bypass Domains (comma-separated)
               </Label>
               <Input
@@ -474,16 +474,16 @@ export function ProxyProfileDialog({
                 value={bypassDomainsText}
                 onChange={(e) => setBypassDomainsText(e.target.value)}
                 placeholder="localhost, *.internal.local"
-                className="h-9 text-xs font-mono"
+                className="h-9 font-mono"
               />
             </div>
           </div>
 
           {/* Enabled toggle */}
-          <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-3.5 py-2.5">
+          <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5">
             <div>
               <p className="text-xs font-medium">Profile Enabled</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Disabled profiles cannot be selected for new runs.
               </p>
             </div>

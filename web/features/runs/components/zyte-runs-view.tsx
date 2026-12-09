@@ -159,7 +159,7 @@ export function ZyteRunsView({
           size="sm"
           onClick={() => fetchRuns(selectedState)}
           disabled={loading}
-          className="gap-1.5 cursor-pointer text-xs self-end sm:self-auto"
+          className="gap-1.5 cursor-pointer self-end sm:self-auto"
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
           <span>Refresh Runs</span>

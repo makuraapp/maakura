@@ -119,11 +119,11 @@ export function ZyteSchedulesView({
     <div className="space-y-4 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <h3 className="text-base font-semibold text-foreground tracking-tight flex items-center gap-2">
             <Clock className="size-4 text-primary" />
             <span>Zyte Periodic Schedules ({schedules.length})</span>
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Automated recurring spider execution managed on Zyte Cloud.
           </p>
         </div>
@@ -134,7 +134,7 @@ export function ZyteSchedulesView({
             size="sm"
             onClick={fetchSchedules}
             disabled={loading}
-            className="gap-1.5 cursor-pointer text-xs"
+            className="gap-1.5 cursor-pointer"
           >
             {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
             <span>Refresh</span>
@@ -145,7 +145,7 @@ export function ZyteSchedulesView({
               setJobToEdit(null)
               setDialogOpen(true)
             }}
-            className="gap-1.5 cursor-pointer text-xs font-semibold"
+            className="gap-1.5 cursor-pointer font-semibold"
           >
             <Plus className="size-3.5" />
             <span>Add Periodic Schedule</span>

@@ -492,12 +492,12 @@ export function RunSpiderDialog({
       />
       <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Play className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Run Spider</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Start a new spider crawl execution job with custom arguments, resources, and storage.
             </DialogDescription>
           </DialogHeader>
@@ -511,7 +511,7 @@ export function RunSpiderDialog({
 
             {/* Target Spider */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Target Spider
               </label>
               {initialSpiderName ? (
@@ -528,12 +528,12 @@ export function RunSpiderDialog({
                 </div>
               ) : crawlers.length > 0 ? (
                 <Select value={spiderName} onValueChange={(val: any) => setSpiderName(val || "")}>
-                  <SelectTrigger className="font-mono text-xs h-9">
+                  <SelectTrigger className="font-mono h-9">
                     <SelectValue placeholder="Select a spider..." />
                   </SelectTrigger>
                   <SelectContent>
                     {crawlers.map((c) => (
-                      <SelectItem key={c.id} value={c.spiderName} className="font-mono text-xs">
+                      <SelectItem key={c.id} value={c.spiderName} className="font-mono">
                         {c.name || c.spiderName}
                       </SelectItem>
                     ))}
@@ -546,7 +546,7 @@ export function RunSpiderDialog({
                   value={spiderName}
                   onChange={(e) => setSpiderName(e.target.value)}
                   disabled={loading}
-                  className="font-mono text-xs h-9"
+                  className="font-mono h-9"
                   required
                 />
               )}
@@ -565,14 +565,14 @@ export function RunSpiderDialog({
                       <div className="min-w-0">
                         <Label
                           htmlFor="enable-workflow-switch"
-                          className="text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+                          className="text-sm font-semibold cursor-pointer flex items-center gap-1.5"
                         >
                           <span>Enable Workflow</span>
-                          <Badge variant="outline" className="text-[10px] h-4 px-1 font-normal text-primary border-primary/30">
+                          <Badge variant="outline" className="text-xs h-4 px-1 font-normal text-primary border-primary/30">
                             {currentWf?.isStartStep ? "Start Step" : `Step ${currentWf?.stepIndex + 1}`}
                           </Badge>
                         </Label>
-                        <p className="text-[11px] text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate">
                           {enableWorkflow
                             ? `Running this spider will execute the full "${currentWf?.name}" pipeline.`
                             : `Execute full "${currentWf?.name}" workflow instead of running this spider alone.`}
@@ -590,7 +590,7 @@ export function RunSpiderDialog({
 
                   {enableWorkflow && spiderWorkflows.length > 1 && (
                     <div className="pt-2 border-t border-border/40 space-y-1">
-                      <label className="text-[11px] font-medium text-muted-foreground block">
+                      <label className="text-sm font-medium text-muted-foreground block">
                         Select Workflow to Execute
                       </label>
                       <Select
@@ -602,7 +602,7 @@ export function RunSpiderDialog({
                         </SelectTrigger>
                         <SelectContent>
                           {spiderWorkflows.map((wf) => (
-                            <SelectItem key={wf.id} value={wf.id} className="text-xs">
+                            <SelectItem key={wf.id} value={wf.id}>
                               {wf.name} {wf.isStartStep ? "(Start Step)" : `(Step ${wf.stepIndex + 1})`}
                             </SelectItem>
                           ))}
@@ -616,7 +616,7 @@ export function RunSpiderDialog({
 
             {/* Execution Target: Zyte info or Local Docker Select */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <Layers className="size-3.5 text-muted-foreground" />
                 <span>Execution Target</span>
               </label>
@@ -641,7 +641,7 @@ export function RunSpiderDialog({
               ) : (
                 <div className="space-y-2">
                   <Select value={deploymentId} onValueChange={(val: any) => setDeploymentId(val || "")}>
-                    <SelectTrigger className="font-mono text-xs">
+                    <SelectTrigger className="font-mono">
                       <SelectValue placeholder="Select Docker image...">
                         {(value: any) => {
                           const d = filteredDeployments.find((dep) => dep.id === value)
@@ -689,7 +689,7 @@ export function RunSpiderDialog({
                             key={d.id}
                             value={d.id}
                             label={itemLabel}
-                            className="font-mono text-xs"
+                            className="font-mono"
                           >
                             <span className="truncate max-w-full">{itemLabel}</span>
                           </SelectItem>
@@ -705,7 +705,7 @@ export function RunSpiderDialog({
                         <AlertTriangle className="size-3.5 shrink-0" />
                         <span>Docker Image Not Found</span>
                       </div>
-                      <p className="text-[11px] leading-relaxed text-muted-foreground font-sans">
+                      <p className="text-xs leading-relaxed text-muted-foreground font-sans">
                         The image <code className="font-mono text-destructive">{selectedDep.image}</code> was not found in the local Docker daemon or connected registry. Starting this run will fail. Please build or deploy this spider first.
                       </p>
                     </div>
@@ -717,12 +717,12 @@ export function RunSpiderDialog({
             {/* Storage Destination Selector (if configured) */}
             {storages.length > 0 && (
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                   <HardDrive className="size-3.5 text-muted-foreground" />
                   <span>Output Storage Destination</span>
                 </label>
                 <Select value={storageId} onValueChange={(val: any) => setStorageId(val || "")}>
-                  <SelectTrigger className="text-xs">
+                  <SelectTrigger>
                     <SelectValue placeholder="Select storage destination...">
                       {(value: any) => {
                         const s = storages.find((st) => st.id === value)
@@ -733,7 +733,7 @@ export function RunSpiderDialog({
                   </SelectTrigger>
                   <SelectContent>
                     {storages.map((s) => (
-                      <SelectItem key={s.id} value={s.id} className="text-xs">
+                      <SelectItem key={s.id} value={s.id}>
                         {s.name} ({s.type.toUpperCase()}) {s.isDefault ? "— Default" : ""}
                       </SelectItem>
                     ))}
@@ -745,7 +745,7 @@ export function RunSpiderDialog({
             {/* Compute Target Selector (Local Docker vs AWS ECS / GCP Cloud Run) */}
             {!isZyte && computeTargets.length > 0 && (
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                   <Layers className="size-3.5 text-muted-foreground" />
                   <span>Compute Target</span>
                 </label>
@@ -753,7 +753,7 @@ export function RunSpiderDialog({
                   value={computeTargetId}
                   onValueChange={(val: any) => setComputeTargetId(val || "__local__")}
                 >
-                  <SelectTrigger className="text-xs">
+                  <SelectTrigger>
                     <SelectValue placeholder="Local Docker">
                       {(value: any) => {
                         if (!value || value === "__local__") return "Local Docker"
@@ -766,14 +766,14 @@ export function RunSpiderDialog({
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__local__" className="text-xs">
+                    <SelectItem value="__local__">
                       Local Docker
                     </SelectItem>
                     {computeTargets.map((ct) => {
                       const label = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
                       const isDef = selectedCrawler?.defaultComputeTargetId === ct.id
                       return (
-                        <SelectItem key={ct.id} value={ct.id} className="text-xs">
+                        <SelectItem key={ct.id} value={ct.id}>
                           {ct.name} ({label}{ct.region ? ` · ${ct.region}` : ""})
                           {isDef ? " — Spider Default" : ""}
                         </SelectItem>
@@ -788,11 +788,11 @@ export function RunSpiderDialog({
             {!isZyte && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <Shield className="size-3.5 text-muted-foreground" />
                     <span>Proxy Configuration</span>
                   </label>
-                  <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-md text-[11px]">
+                  <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-md text-xs">
                     <button
                       type="button"
                       onClick={() => setProxyMode("none")}
@@ -838,7 +838,7 @@ export function RunSpiderDialog({
                       value={selectedProxyProfileId}
                       onValueChange={(val: any) => setSelectedProxyProfileId(val || "")}
                     >
-                      <SelectTrigger className="text-xs">
+                      <SelectTrigger>
                         <SelectValue placeholder="Select proxy profile...">
                           {(value: any) => {
                             const p = proxyProfiles.find((pr) => pr.id === value)
@@ -852,7 +852,7 @@ export function RunSpiderDialog({
                         {proxyProfiles.map((p) => {
                           const isSpiderDefault = selectedCrawler?.defaultProxyProfileId === p.id
                           return (
-                            <SelectItem key={p.id} value={p.id} className="text-xs">
+                            <SelectItem key={p.id} value={p.id}>
                               {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
                               {isSpiderDefault ? " — Spider Default" : ""}
                             </SelectItem>
@@ -861,7 +861,7 @@ export function RunSpiderDialog({
                       </SelectContent>
                     </Select>
                   ) : (
-                    <p className="text-[11px] text-muted-foreground rounded-md border border-dashed border-border p-2.5">
+                    <p className="text-xs text-muted-foreground rounded-md border border-dashed border-border p-2.5">
                       No proxy profiles configured yet. Create one in{" "}
                       <a href="/proxies" className="text-primary underline font-medium">
                         Proxies
@@ -881,20 +881,20 @@ export function RunSpiderDialog({
                       className="w-full p-2 text-xs font-mono rounded-md border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         One proxy URL per line
                       </span>
                       <Select
                         value={customRotationStrategy}
                         onValueChange={(v: any) => v && setCustomRotationStrategy(v)}
                       >
-                        <SelectTrigger className="h-7 w-36 text-[11px]">
+                        <SelectTrigger className="h-7 w-36 text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="round_robin" className="text-xs">Round Robin</SelectItem>
-                          <SelectItem value="random" className="text-xs">Random</SelectItem>
-                          <SelectItem value="sticky" className="text-xs">Sticky</SelectItem>
+                          <SelectItem value="round_robin">Round Robin</SelectItem>
+                          <SelectItem value="random">Random</SelectItem>
+                          <SelectItem value="sticky">Sticky</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -919,7 +919,7 @@ export function RunSpiderDialog({
                 {/* Spider Arguments */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground">
+                    <label className="text-sm font-semibold text-foreground">
                       Spider Arguments (-a key=value)
                     </label>
                     <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-md text-xs">
@@ -976,7 +976,7 @@ export function RunSpiderDialog({
                         variant="outline"
                         size="xs"
                         onClick={addArgPair}
-                        className="gap-1 text-xs text-muted-foreground cursor-pointer"
+                        className="gap-1 text-muted-foreground cursor-pointer"
                       >
                         <Plus className="size-3" />
                         <span>Add Argument</span>
@@ -996,7 +996,7 @@ export function RunSpiderDialog({
                 {/* Container Limits */}
                 <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-border/40">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                    <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
                       <Cpu className="size-2.5" />
                       <span>CPU Limit</span>
                     </label>
@@ -1009,7 +1009,7 @@ export function RunSpiderDialog({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                    <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
                       <Layers className="size-2.5" />
                       <span>Memory</span>
                     </label>
@@ -1022,7 +1022,7 @@ export function RunSpiderDialog({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                    <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
                       <Clock className="size-2.5" />
                       <span>Timeout (min)</span>
                     </label>

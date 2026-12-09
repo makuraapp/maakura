@@ -88,12 +88,12 @@ export function CreateDeploymentDialog({
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Rocket className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Deploy from GitHub</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Trigger an automated build and deployment from your connected GitHub repository.
             </DialogDescription>
           </DialogHeader>
@@ -106,7 +106,7 @@ export function CreateDeploymentDialog({
             )}
 
             <div className="space-y-2">
-              <label htmlFor="git-branch" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <label htmlFor="git-branch" className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <GitBranch className="size-3 text-muted-foreground" />
                 <span>Git Branch <span className="text-destructive">*</span></span>
               </label>
@@ -117,7 +117,7 @@ export function CreateDeploymentDialog({
                 onChange={(e) => setBranch(e.target.value)}
                 disabled={loading}
                 autoFocus
-                className="font-mono text-xs h-9"
+                className="font-mono h-9"
               />
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Branch to pull code, Dockerfile, and spiders from.
@@ -125,7 +125,7 @@ export function CreateDeploymentDialog({
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="git-commit" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <label htmlFor="git-commit" className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <GitCommit className="size-3 text-muted-foreground" />
                 <span>Git Commit Hash</span>
                 <span className="text-muted-foreground font-normal">(optional)</span>
@@ -136,7 +136,7 @@ export function CreateDeploymentDialog({
                 value={commit}
                 onChange={(e) => setCommit(e.target.value)}
                 disabled={loading}
-                className="font-mono text-xs h-9"
+                className="font-mono h-9"
               />
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Leave blank to automatically build the latest commit on the branch.

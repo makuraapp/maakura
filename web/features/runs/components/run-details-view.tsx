@@ -369,7 +369,7 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
               <Globe className="size-3.5" />
               <span>Requests</span>
               {requestsTotal > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-muted-foreground/15 font-mono">
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-xs bg-muted-foreground/15 font-mono">
                   {requestsTotal}
                 </span>
               )}
@@ -382,7 +382,7 @@ export function RunDetailsView({ initialRun, logsPurged = false, itemsPurged = f
               <Database className="size-3.5" />
               <span>Items</span>
               {itemsTotal > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-muted-foreground/15 font-mono">
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-xs bg-muted-foreground/15 font-mono">
                   {itemsTotal}
                 </span>
               )}
@@ -594,24 +594,24 @@ function RunQaPanel({
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="rounded-md border border-border p-3 text-center">
-          <div className="text-lg font-bold text-foreground">{checkedCount}</div>
-          <div className="text-[10px] text-muted-foreground">Checked</div>
+          <div className="text-lg font-bold tabular-nums text-foreground">{checkedCount}</div>
+          <div className="text-xs text-muted-foreground">Checked</div>
         </div>
         <div className="rounded-md border border-emerald-200 bg-emerald-50 dark:bg-emerald-950 dark:border-emerald-800 p-3 text-center">
-          <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{passedCount}</div>
-          <div className="text-[10px] text-emerald-600 dark:text-emerald-400">Passed</div>
+          <div className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{passedCount}</div>
+          <div className="text-xs text-emerald-600 dark:text-emerald-400">Passed</div>
         </div>
         <div className="rounded-md border border-red-200 bg-red-50 dark:bg-red-950 dark:border-red-800 p-3 text-center">
-          <div className="text-lg font-bold text-red-700 dark:text-red-300">{failedCount}</div>
-          <div className="text-[10px] text-red-600 dark:text-red-400">Failed</div>
+          <div className="text-lg font-bold tabular-nums text-red-700 dark:text-red-300">{failedCount}</div>
+          <div className="text-xs text-red-600 dark:text-red-400">Failed</div>
         </div>
         <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950 dark:border-amber-800 p-3 text-center">
-          <div className="text-lg font-bold text-amber-700 dark:text-amber-300">{warningCount}</div>
-          <div className="text-[10px] text-amber-600 dark:text-amber-400">Warnings</div>
+          <div className="text-lg font-bold tabular-nums text-amber-700 dark:text-amber-300">{warningCount}</div>
+          <div className="text-xs text-amber-600 dark:text-amber-400">Warnings</div>
         </div>
         <div className="rounded-md border border-border p-3 text-center">
-          <div className="text-lg font-bold text-foreground">{failureRate.toFixed(1)}%</div>
-          <div className="text-[10px] text-muted-foreground">Failure Rate</div>
+          <div className="text-lg font-bold tabular-nums text-foreground">{failureRate.toFixed(1)}%</div>
+          <div className="text-xs text-muted-foreground">Failure Rate</div>
         </div>
       </div>
 
@@ -626,7 +626,7 @@ function RunQaPanel({
             <span>Finished <RelativeTime date={qaRun.finishedAt} fallback="—" /></span>
           </div>
         )}
-        <Badge variant="outline" className="text-[10px] font-mono">
+        <Badge variant="outline" className="text-xs font-mono">
           Config v{configVersion}
         </Badge>
       </div>
@@ -677,14 +677,14 @@ function RunQaPanel({
                   <div className="text-foreground">{message}</div>
                   {value !== undefined && value !== null && typeof value !== "object" && (
                     <div className="pl-2 border-l-2 border-border">
-                      <span className="font-mono text-[11px] text-muted-foreground">Value: </span>
-                      <span className="font-mono text-[11px] text-foreground">{String(value)}</span>
+                      <span className="font-mono text-xs text-muted-foreground">Value: </span>
+                      <span className="font-mono text-xs text-foreground">{String(value)}</span>
                     </div>
                   )}
                   {value !== undefined && value !== null && typeof value === "object" && (
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-2 border-l-2 border-border">
                       {Object.entries(value).map(([k, v]) => (
-                        <div key={k} className="flex items-center gap-1 text-[11px]">
+                        <div key={k} className="flex items-center gap-1 text-xs">
                           <span className="text-muted-foreground">{k}:</span>
                           <span className="font-mono text-foreground truncate max-w-[200px]" title={typeof v === "object" ? JSON.stringify(v) : String(v)}>
                             {typeof v === "object" ? JSON.stringify(v) : String(v)}
@@ -736,7 +736,7 @@ function QaRuleResultRow({ result }: { result: any }) {
         <XCircle className="size-4 text-red-600 dark:text-red-400 shrink-0" />
       )}
       <span className="font-medium text-foreground flex-1">{ruleName}</span>
-      <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono">
+      <Badge variant="outline" className="text-xs px-1 py-0 font-mono">
         {ruleOperator}
       </Badge>
       <span className="text-muted-foreground tabular-nums">

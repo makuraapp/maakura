@@ -165,7 +165,7 @@ export function Breadcrumbs() {
 
   if (segments.length === 0) {
     return (
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+      <div className="flex items-center gap-1.5 text-sm text-muted-foreground font-medium">
         <Home className="size-3.5" />
         <span>Dashboard</span>
       </div>
@@ -183,7 +183,7 @@ export function Breadcrumbs() {
       const spiderLabel = meta.spiderName || "Spider"
 
       return (
-        <nav aria-label="Breadcrumbs" className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium flex-wrap">
+        <nav aria-label="Breadcrumbs" className="flex items-center gap-1.5 text-sm text-muted-foreground font-medium flex-wrap">
           <Link href="/" className="flex items-center gap-1 hover:text-foreground transition-colors" title="Dashboard">
             <Home className="size-3.5" />
           </Link>
@@ -262,7 +262,7 @@ export function Breadcrumbs() {
   })
 
   return (
-    <nav aria-label="Breadcrumbs" className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium flex-wrap">
+    <nav aria-label="Breadcrumbs" className="flex items-center gap-1.5 text-sm text-muted-foreground font-medium flex-wrap">
       <Link
         href="/"
         className="flex items-center gap-1 hover:text-foreground transition-colors"

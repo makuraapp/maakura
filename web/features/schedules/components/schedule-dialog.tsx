@@ -492,15 +492,15 @@ export function ScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-5">
-        <DialogHeader className="space-y-1 pb-0">
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
           <div className="flex items-center gap-2">
             <Calendar className="size-4 text-primary shrink-0" />
             <DialogTitle className="text-base font-semibold">
               {isEditing ? "Edit Crawl Schedule" : "Create Crawl Schedule"}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs">
+          <DialogDescription>
             Configure automated Scrapy spider execution rules.
           </DialogDescription>
         </DialogHeader>
@@ -508,7 +508,7 @@ export function ScheduleDialog({
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           {/* 1. Name of the Schedule */}
           <div className="space-y-1.5">
-            <Label htmlFor="schedule-name" className="text-xs font-semibold block">
+            <Label htmlFor="schedule-name" className="text-sm font-semibold block">
               Schedule Name <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -516,7 +516,7 @@ export function ScheduleDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Daily Quotes Crawl"
-              className="text-xs h-9"
+              className="h-9"
               autoFocus
               required
             />
@@ -524,7 +524,7 @@ export function ScheduleDialog({
 
           {/* 1b. Target Spider Selector */}
           <div className="space-y-1.5">
-            <Label htmlFor="schedule-spider" className="text-xs font-semibold flex items-center gap-1.5">
+            <Label htmlFor="schedule-spider" className="text-sm font-semibold flex items-center gap-1.5">
               <Bug className="size-3 text-primary" />
               <span>Spider</span>
             </Label>
@@ -537,12 +537,12 @@ export function ScheduleDialog({
                 value={selectedSpider}
                 onValueChange={(val: any) => val && setSelectedSpider(val)}
               >
-                <SelectTrigger id="schedule-spider" className="h-9 font-mono text-xs">
+                <SelectTrigger id="schedule-spider" className="h-9 font-mono">
                   <SelectValue placeholder="Select a spider" />
                 </SelectTrigger>
                 <SelectContent className="max-h-60">
                   {crawlers.map((c) => (
-                    <SelectItem key={c.spiderName} value={c.spiderName} className="font-mono text-xs">
+                    <SelectItem key={c.spiderName} value={c.spiderName} className="font-mono">
                       {c.name || c.spiderName}
                     </SelectItem>
                   ))}
@@ -554,7 +554,7 @@ export function ScheduleDialog({
           {/* 2. Frequency Dropdown & Timezone */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5 min-w-0">
-              <Label htmlFor="frequency" className="text-xs font-semibold flex items-center gap-1.5">
+              <Label htmlFor="frequency" className="text-sm font-semibold flex items-center gap-1.5">
                 <Clock className="size-3 text-primary" />
                 <span>Frequency</span>
               </Label>
@@ -562,27 +562,27 @@ export function ScheduleDialog({
                 value={frequency}
                 onValueChange={(val: any) => val && setFrequency(val as FrequencyType)}
               >
-                <SelectTrigger id="frequency" className="h-9 font-sans text-xs">
+                <SelectTrigger id="frequency" className="h-9 font-sans">
                   <SelectValue placeholder="Select frequency" />
                 </SelectTrigger>
                 <SelectContent className="max-h-60">
-                  <SelectItem value="once" className="text-xs">Run Once (Single Execution)</SelectItem>
-                  <SelectItem value="every_5_min" className="text-xs">Every 5 minutes</SelectItem>
-                  <SelectItem value="every_15_min" className="text-xs">Every 15 minutes</SelectItem>
-                  <SelectItem value="every_30_min" className="text-xs">Every 30 minutes</SelectItem>
-                  <SelectItem value="every_hour" className="text-xs">Every hour</SelectItem>
-                  <SelectItem value="every_2_hours" className="text-xs">Every 2 hours</SelectItem>
-                  <SelectItem value="every_6_hours" className="text-xs">Every 6 hours</SelectItem>
-                  <SelectItem value="every_12_hours" className="text-xs">Every 12 hours</SelectItem>
-                  <SelectItem value="daily" className="text-xs">Daily</SelectItem>
-                  <SelectItem value="weekly" className="text-xs">Weekly</SelectItem>
-                  <SelectItem value="custom" className="text-xs">Custom Cron Expression</SelectItem>
+                  <SelectItem value="once">Run Once (Single Execution)</SelectItem>
+                  <SelectItem value="every_5_min">Every 5 minutes</SelectItem>
+                  <SelectItem value="every_15_min">Every 15 minutes</SelectItem>
+                  <SelectItem value="every_30_min">Every 30 minutes</SelectItem>
+                  <SelectItem value="every_hour">Every hour</SelectItem>
+                  <SelectItem value="every_2_hours">Every 2 hours</SelectItem>
+                  <SelectItem value="every_6_hours">Every 6 hours</SelectItem>
+                  <SelectItem value="every_12_hours">Every 12 hours</SelectItem>
+                  <SelectItem value="daily">Daily</SelectItem>
+                  <SelectItem value="weekly">Weekly</SelectItem>
+                  <SelectItem value="custom">Custom Cron Expression</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5 min-w-0">
-              <Label htmlFor="timezone" className="text-xs font-semibold flex items-center gap-1.5">
+              <Label htmlFor="timezone" className="text-sm font-semibold flex items-center gap-1.5">
                 <Globe className="size-3 text-primary" />
                 <span>Timezone</span>
               </Label>
@@ -590,12 +590,12 @@ export function ScheduleDialog({
                 value={timezone}
                 onValueChange={(val: any) => val && setTimezone(val)}
               >
-                <SelectTrigger id="timezone" className="h-9 font-mono text-xs">
+                <SelectTrigger id="timezone" className="h-9 font-mono">
                   <SelectValue placeholder="Select timezone" />
                 </SelectTrigger>
                 <SelectContent className="max-h-56">
                   {COMMON_TIMEZONES.map((tz) => (
-                    <SelectItem key={tz} value={tz} className="font-mono text-xs">
+                    <SelectItem key={tz} value={tz} className="font-mono">
                       {tz}
                     </SelectItem>
                   ))}
@@ -607,7 +607,7 @@ export function ScheduleDialog({
           {/* 3. Separated Start Date & Start Time inputs with Custom Sleek Calendar & Time Picker */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold flex items-center gap-1.5">
+              <Label className="text-sm font-semibold flex items-center gap-1.5">
                 <Calendar className="size-3 text-primary" />
                 <span>{frequency === "once" ? "Execution Date & Time" : "Start Date & Time"}</span>
               </Label>
@@ -618,7 +618,7 @@ export function ScheduleDialog({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="startDate" className="text-xs text-muted-foreground font-medium">
+                <Label htmlFor="startDate" className="text-sm text-muted-foreground font-medium">
                   Date
                 </Label>
                 <CustomDatePicker
@@ -630,7 +630,7 @@ export function ScheduleDialog({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="startTime" className="text-xs text-muted-foreground font-medium">
+                <Label htmlFor="startTime" className="text-sm text-muted-foreground font-medium">
                   Time
                 </Label>
                 <CustomTimePicker
@@ -647,7 +647,7 @@ export function ScheduleDialog({
           {frequency === "custom" && (
             <div className="space-y-1.5 p-2.5 rounded-md bg-muted/20 border border-border text-xs">
               <div className="flex items-center justify-between">
-                <Label htmlFor="customCron" className="text-xs font-semibold">
+                <Label htmlFor="customCron" className="text-sm font-semibold">
                   Custom Cron Expression
                 </Label>
                 <span className="text-xs text-muted-foreground font-mono">
@@ -659,7 +659,7 @@ export function ScheduleDialog({
                 value={customCron}
                 onChange={(e) => setCustomCron(e.target.value)}
                 placeholder="e.g. 0 9 * * 1-5"
-                className="h-9 font-mono text-xs"
+                className="h-9 font-mono"
                 required
               />
             </div>
@@ -702,7 +702,7 @@ export function ScheduleDialog({
               {/* Spider Arguments KV / JSON */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground">
+                  <Label className="text-sm font-semibold text-foreground">
                     Spider Arguments
                   </Label>
                   <div className="flex items-center gap-1 bg-muted/50 p-0.5 rounded border border-border text-xs">
@@ -759,7 +759,7 @@ export function ScheduleDialog({
                       variant="outline"
                       size="xs"
                       onClick={addArgPair}
-                      className="gap-1 text-xs text-muted-foreground cursor-pointer"
+                      className="gap-1 text-muted-foreground cursor-pointer"
                     >
                       <Plus className="size-3" />
                       <span>Add Argument</span>
@@ -779,7 +779,7 @@ export function ScheduleDialog({
               {/* Max Retries & Timeout */}
               <div className="grid grid-cols-2 gap-3 pt-1 border-t border-border/40">
                 <div className="space-y-1">
-                  <Label htmlFor="maxRetries" className="text-xs">
+                  <Label htmlFor="maxRetries" className="text-sm">
                     Max Retries
                   </Label>
                   <Input
@@ -794,7 +794,7 @@ export function ScheduleDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="timeoutSeconds" className="text-xs">
+                  <Label htmlFor="timeoutSeconds" className="text-sm">
                     Timeout (seconds)
                   </Label>
                   <Input
@@ -811,24 +811,24 @@ export function ScheduleDialog({
 
               {/* Misfire Policy (Consistent dropdown styling) */}
               <div className="space-y-1">
-                <Label htmlFor="misfirePolicy" className="text-xs">
+                <Label htmlFor="misfirePolicy" className="text-sm">
                   Misfire Policy (Worker Downtime)
                 </Label>
                 <Select
                   value={misfirePolicy}
                   onValueChange={(val: any) => val && setMisfirePolicy(val as MisfirePolicy)}
                 >
-                  <SelectTrigger id="misfirePolicy" className="h-9 font-sans text-xs">
+                  <SelectTrigger id="misfirePolicy" className="h-9 font-sans">
                     <SelectValue placeholder="Select misfire policy" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="RUN_ONCE" className="text-xs">
+                    <SelectItem value="RUN_ONCE">
                       RUN_ONCE (Run once on recovery)
                     </SelectItem>
-                    <SelectItem value="RUN_ALL_MISSED" className="text-xs">
+                    <SelectItem value="RUN_ALL_MISSED">
                       RUN_ALL_MISSED (Catch up all missed)
                     </SelectItem>
-                    <SelectItem value="SKIP_MISSED" className="text-xs">
+                    <SelectItem value="SKIP_MISSED">
                       SKIP_MISSED (Skip missed executions)
                     </SelectItem>
                   </SelectContent>
@@ -839,7 +839,7 @@ export function ScheduleDialog({
 
           {/* 6b. Proxy Profile Selector */}
           <div className="space-y-1.5">
-            <Label htmlFor="schedule-proxy-profile" className="text-xs font-semibold flex items-center gap-1.5">
+            <Label htmlFor="schedule-proxy-profile" className="text-sm font-semibold flex items-center gap-1.5">
               <Shield className="size-3.5 text-muted-foreground" />
               <span>Proxy Profile</span>
             </Label>
@@ -847,7 +847,7 @@ export function ScheduleDialog({
               value={proxyProfileId}
               onValueChange={(val: any) => setProxyProfileId(val || "__none__")}
             >
-              <SelectTrigger id="schedule-proxy-profile" className="h-9 text-xs">
+              <SelectTrigger id="schedule-proxy-profile" className="h-9">
                 <SelectValue placeholder="Use Spider Default">
                   {(value: any) => {
                     if (!value || value === "__none__") {
@@ -863,7 +863,7 @@ export function ScheduleDialog({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__" className="text-xs">
+                <SelectItem value="__none__">
                   {spiderDefaultProfileName
                     ? `Use Spider Default (${spiderDefaultProfileName})`
                     : "Use Spider Default (No Proxy)"}
@@ -871,7 +871,7 @@ export function ScheduleDialog({
                 {proxyProfiles.map((p) => {
                   const isSpiderDefault = selectedCrawlerObj?.defaultProxyProfileId === p.id
                   return (
-                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                    <SelectItem key={p.id} value={p.id}>
                       {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
                       {isSpiderDefault ? " — Spider Default" : ""}
                     </SelectItem>
@@ -884,7 +884,7 @@ export function ScheduleDialog({
           {/* 6c. Compute Target Selector */}
           {computeTargets.length > 0 && (
             <div className="space-y-1.5">
-              <Label htmlFor="schedule-compute-target" className="text-xs font-semibold flex items-center gap-1.5">
+              <Label htmlFor="schedule-compute-target" className="text-sm font-semibold flex items-center gap-1.5">
                 <Server className="size-3.5 text-muted-foreground" />
                 <span>Compute Target</span>
               </Label>
@@ -892,7 +892,7 @@ export function ScheduleDialog({
                 value={computeTargetId}
                 onValueChange={(val: any) => setComputeTargetId(val || "__none__")}
               >
-                <SelectTrigger id="schedule-compute-target" className="h-9 text-xs">
+                <SelectTrigger id="schedule-compute-target" className="h-9">
                   <SelectValue placeholder="Use Spider Default">
                     {(value: any) => {
                       if (!value || value === "__none__") {
@@ -908,7 +908,7 @@ export function ScheduleDialog({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__" className="text-xs">
+                  <SelectItem value="__none__">
                     {spiderDefaultComputeName
                       ? `Use Spider Default (${spiderDefaultComputeName})`
                       : "Use Spider Default (Local Docker)"}
@@ -916,7 +916,7 @@ export function ScheduleDialog({
                   {computeTargets.map((ct) => {
                     const label = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
                     return (
-                      <SelectItem key={ct.id} value={ct.id} className="text-xs">
+                      <SelectItem key={ct.id} value={ct.id}>
                         {ct.name} ({label}{ct.region ? ` · ${ct.region}` : ""})
                       </SelectItem>
                     )
@@ -928,7 +928,7 @@ export function ScheduleDialog({
 
           {/* 7. Enable Spider Schedule Switch */}
           <div className="flex items-center justify-between pt-1">
-            <Label htmlFor="enable-schedule-switch" className="text-xs font-semibold cursor-pointer">
+            <Label htmlFor="enable-schedule-switch" className="text-sm font-semibold cursor-pointer">
               Enable Schedule
             </Label>
             <Switch

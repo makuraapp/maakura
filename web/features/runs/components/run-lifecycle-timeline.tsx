@@ -322,7 +322,7 @@ export function RunLifecycleTimeline({
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
                     className={cn(
-                      "size-4 rounded-full flex items-center justify-center text-[10px] font-mono font-bold shrink-0",
+                      "size-4 rounded-full flex items-center justify-center text-xs font-mono font-bold shrink-0",
                       isDone
                         ? "bg-emerald-600 text-white shadow-xs"
                         : isActive
@@ -356,7 +356,7 @@ export function RunLifecycleTimeline({
               <div className="space-y-0.5 mt-auto">
                 <p
                   className={cn(
-                    "text-[11px] leading-tight line-clamp-2",
+                    "text-xs leading-tight line-clamp-2",
                     isDone
                       ? "text-emerald-800/80 dark:text-emerald-300/80"
                       : isActive
@@ -369,7 +369,7 @@ export function RunLifecycleTimeline({
                   {step.description}
                 </p>
                 {step.detail && (
-                  <span className="text-[10px] font-mono opacity-80 block truncate">
+                  <span className="text-xs font-mono opacity-80 block truncate">
                     {step.detail}
                   </span>
                 )}

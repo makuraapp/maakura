@@ -173,11 +173,11 @@ export function QaRuleBuilder({ rules, onAdd, onUpdate, onDelete }: QaRuleBuilde
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <h3 className="text-base font-semibold text-foreground tracking-tight flex items-center gap-2">
             <ShieldCheck className="size-4 text-primary" />
             <span>QA Data Validation ({rules.length})</span>
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Automated assertions executed against scraped items to validate completeness and accuracy.
           </p>
         </div>
@@ -185,7 +185,7 @@ export function QaRuleBuilder({ rules, onAdd, onUpdate, onDelete }: QaRuleBuilde
           <Button
             size="sm"
             onClick={() => setShowNewRule(true)}
-            className="gap-1.5 cursor-pointer text-xs font-semibold"
+            className="gap-1.5 cursor-pointer font-semibold"
           >
             <Plus className="size-3.5" />
             <span>New Rule</span>
@@ -195,7 +195,7 @@ export function QaRuleBuilder({ rules, onAdd, onUpdate, onDelete }: QaRuleBuilde
 
       {/* Quick Templates Toolbar */}
       <div className="flex items-center gap-2 p-2.5 rounded-lg border border-border/70 bg-muted/20 text-xs overflow-x-auto">
-        <div className="flex items-center gap-1.5 text-muted-foreground font-medium text-[11px] shrink-0 pl-1">
+        <div className="flex items-center gap-1.5 text-muted-foreground font-medium text-xs shrink-0 pl-1">
           <Sparkles className="size-3.5 text-primary" />
           <span>Quick Templates:</span>
         </div>
@@ -205,7 +205,7 @@ export function QaRuleBuilder({ rules, onAdd, onUpdate, onDelete }: QaRuleBuilde
               key={s.label}
               type="button"
               onClick={() => handleAddShortcut(s)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border border-border/80 bg-card hover:bg-accent hover:border-primary/40 text-foreground transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-border/80 bg-card hover:bg-accent hover:border-primary/40 text-foreground transition-all cursor-pointer whitespace-nowrap"
             >
               <Plus className="size-3 text-muted-foreground" />
               <span>{s.label}</span>
@@ -270,7 +270,7 @@ function RuleCard({
   return (
     <div
       className={cn(
-        "rounded-xl border transition-all shadow-2xs overflow-hidden",
+        "rounded-lg border transition-all shadow-2xs overflow-hidden",
         expanded
           ? "border-primary/40 bg-card ring-1 ring-primary/20"
           : "bg-card border-border/80 hover:border-border"
@@ -286,28 +286,28 @@ function RuleCard({
           <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="text-sm font-semibold text-foreground truncate">{rule.name}</span>
             {rule.fieldPath ? (
-              <span className="text-[11px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/40">
+              <span className="text-xs font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/40">
                 {rule.fieldPath}
               </span>
             ) : (
-              <span className="text-[11px] text-muted-foreground/70 italic">all fields</span>
+              <span className="text-xs text-muted-foreground/70 italic">all fields</span>
             )}
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Badge variant="outline" className="text-[10px] font-mono px-2 py-0.5">
+          <Badge variant="outline" className="text-xs font-mono px-2 py-0.5">
             {rule.operator}
           </Badge>
           <span
             className={cn(
-              "text-[10px] font-semibold px-2 py-0.5 rounded-sm border capitalize",
+              "text-xs font-semibold px-2 py-0.5 rounded-sm border capitalize",
               sev.badgeClass
             )}
           >
             {rule.severity}
           </span>
-          <span className="text-[10px] text-muted-foreground border border-border/60 px-1.5 py-0.5 rounded-sm uppercase tracking-wider hidden sm:inline">
+          <span className="text-xs text-muted-foreground border border-border/60 px-1.5 py-0.5 rounded-sm uppercase tracking-wider hidden sm:inline">
             {rule.scope}
           </span>
           {expanded ? (
@@ -356,11 +356,11 @@ function RuleEditor({
     <div className="space-y-3 pt-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Name</label>
+          <label className="text-sm font-semibold text-muted-foreground">Name</label>
           <Input value={name} onChange={(e) => setName(e.target.value)} className="h-8 text-xs" />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Severity</label>
+          <label className="text-sm font-semibold text-muted-foreground">Severity</label>
           <Select value={severity} onValueChange={(v) => setSeverity(v as QaSeverity)}>
             <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -374,7 +374,7 @@ function RuleEditor({
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Scope</label>
+          <label className="text-sm font-semibold text-muted-foreground">Scope</label>
           <Select value={scope} onValueChange={(v) => setScope(v as QaScope)}>
             <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -385,7 +385,7 @@ function RuleEditor({
         </div>
         {needsField && (
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground">Field Path</label>
+            <label className="text-sm font-semibold text-muted-foreground">Field Path</label>
             <Input
               value={fieldPath}
               onChange={(e) => setFieldPath(e.target.value)}
@@ -397,15 +397,15 @@ function RuleEditor({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-semibold text-muted-foreground">Operator</label>
+        <label className="text-sm font-semibold text-muted-foreground">Operator</label>
         <Select value={operator} onValueChange={(v) => setOperator(v as QaOperator)}>
           <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
             {OPERATOR_GROUPS.map((group) => (
               <div key={group.label}>
-                <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground">{group.label}</div>
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">{group.label}</div>
                 {group.operators.map((op) => (
-                  <SelectItem key={op.value} value={op.value} className="text-xs">
+                  <SelectItem key={op.value} value={op.value}>
                     {op.label}
                   </SelectItem>
                 ))}
@@ -418,7 +418,7 @@ function RuleEditor({
       {needsMinMax && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground">Min</label>
+            <label className="text-sm font-semibold text-muted-foreground">Min</label>
             <Input
               type="number"
               value={config.min ?? ""}
@@ -427,7 +427,7 @@ function RuleEditor({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground">Max</label>
+            <label className="text-sm font-semibold text-muted-foreground">Max</label>
             <Input
               type="number"
               value={config.max ?? ""}
@@ -440,7 +440,7 @@ function RuleEditor({
 
       {needsRegex && (
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Regex Pattern</label>
+          <label className="text-sm font-semibold text-muted-foreground">Regex Pattern</label>
           <Input
             value={config.regex ?? ""}
             onChange={(e) => setConfig({ ...config, regex: e.target.value })}
@@ -452,7 +452,7 @@ function RuleEditor({
 
       {needsValues && (
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Values (comma-separated)</label>
+          <label className="text-sm font-semibold text-muted-foreground">Values (comma-separated)</label>
           <Input
             value={(config.values ?? []).join(", ")}
             onChange={(e) => setConfig({ ...config, values: e.target.value.split(",").map((v) => v.trim()).filter(Boolean) })}
@@ -464,7 +464,7 @@ function RuleEditor({
 
       {needsLength && (
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Length</label>
+          <label className="text-sm font-semibold text-muted-foreground">Length</label>
           <Input
             type="number"
             value={config.length ?? ""}
@@ -477,7 +477,7 @@ function RuleEditor({
       {needsCompareField && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground">Compare Field</label>
+            <label className="text-sm font-semibold text-muted-foreground">Compare Field</label>
             <Input
               value={config.compareField ?? ""}
               onChange={(e) => setConfig({ ...config, compareField: e.target.value })}
@@ -486,7 +486,7 @@ function RuleEditor({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground">Compare Operator</label>
+            <label className="text-sm font-semibold text-muted-foreground">Compare Operator</label>
             <Select
               value={config.compareOperator ?? "eq"}
               onValueChange={(v) => setConfig({ ...config, compareOperator: v })}
@@ -507,7 +507,7 @@ function RuleEditor({
 
       {needsConditional && (
         <div className="space-y-2 p-2 rounded border border-dashed border-border">
-          <div className="text-[10px] font-semibold text-muted-foreground">IF condition</div>
+          <div className="text-xs font-semibold text-muted-foreground">IF condition</div>
           <div className="grid grid-cols-3 gap-2">
             <Input
               value={config.conditionField ?? ""}
@@ -536,7 +536,7 @@ function RuleEditor({
               className="h-8 text-xs font-mono"
             />
           </div>
-          <div className="text-[10px] font-semibold text-muted-foreground">THEN check</div>
+          <div className="text-xs font-semibold text-muted-foreground">THEN check</div>
           <div className="grid grid-cols-2 gap-2">
             <Input
               value={config.thenField ?? ""}
@@ -562,7 +562,7 @@ function RuleEditor({
 
       {needsValue && !needsMinMax && !needsRegex && !needsValues && !needsLength && !needsCompareField && !needsConditional && (
         <div className="space-y-1">
-          <label className="text-[10px] font-semibold text-muted-foreground">Value</label>
+          <label className="text-sm font-semibold text-muted-foreground">Value</label>
           <Input
             value={config.min ?? ""}
             onChange={(e) => setConfig({ ...config, min: Number(e.target.value) })}
@@ -577,7 +577,7 @@ function RuleEditor({
           variant="ghost"
           size="sm"
           onClick={onDelete}
-          className="text-xs text-destructive hover:bg-destructive/10 cursor-pointer gap-1.5"
+          className="text-destructive hover:bg-destructive/10 cursor-pointer gap-1.5"
         >
           <Trash2 className="size-3.5" />
           <span>Delete Rule</span>
@@ -586,7 +586,7 @@ function RuleEditor({
           type="button"
           size="sm"
           onClick={() => onSave({ ...rule, name, scope, fieldPath: fieldPath || null, operator, severity, configuration: config })}
-          className="text-xs font-semibold cursor-pointer gap-1.5"
+          className="font-semibold cursor-pointer gap-1.5"
         >
           <Check className="size-3.5" />
           <span>Save Changes</span>
@@ -611,7 +611,7 @@ function NewRuleForm({
   const [config, setConfig] = useState<QaRuleConfig>({})
 
   return (
-    <div className="rounded-xl border border-primary/40 bg-card p-4 sm:p-5 space-y-4 shadow-xs">
+    <div className="rounded-lg border border-primary/40 bg-card p-4 sm:p-5 space-y-4 shadow-xs">
       <div className="flex items-center justify-between pb-3 border-b border-border">
         <div>
           <h4 className="text-sm font-semibold text-foreground">Add Custom Validation Rule</h4>
@@ -621,7 +621,7 @@ function NewRuleForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-foreground">Rule Name *</label>
+          <label className="text-sm font-semibold text-foreground">Rule Name *</label>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -631,13 +631,13 @@ function NewRuleForm({
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-foreground">Severity</label>
+          <label className="text-sm font-semibold text-foreground">Severity</label>
           <Select value={severity} onValueChange={(v) => setSeverity(v as QaSeverity)}>
             <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="error" className="text-xs">Error (Blocks crawl item)</SelectItem>
-              <SelectItem value="warning" className="text-xs">Warning (Flags review)</SelectItem>
-              <SelectItem value="info" className="text-xs">Info (Log only)</SelectItem>
+              <SelectItem value="error">Error (Blocks crawl item)</SelectItem>
+              <SelectItem value="warning">Warning (Flags review)</SelectItem>
+              <SelectItem value="info">Info (Log only)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -645,17 +645,17 @@ function NewRuleForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-foreground">Scope</label>
+          <label className="text-sm font-semibold text-foreground">Scope</label>
           <Select value={scope} onValueChange={(v) => setScope(v as QaScope)}>
             <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="item" className="text-xs">Per Item</SelectItem>
-              <SelectItem value="dataset" className="text-xs">Entire Dataset</SelectItem>
+              <SelectItem value="item">Per Item</SelectItem>
+              <SelectItem value="dataset">Entire Dataset</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-foreground">Field Path</label>
+          <label className="text-sm font-semibold text-foreground">Field Path</label>
           <Input
             value={fieldPath}
             onChange={(e) => setFieldPath(e.target.value)}
@@ -664,15 +664,15 @@ function NewRuleForm({
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-foreground">Operator</label>
+          <label className="text-sm font-semibold text-foreground">Operator</label>
           <Select value={operator} onValueChange={(v) => setOperator(v as QaOperator)}>
             <SelectTrigger className="h-8 text-xs bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
               {OPERATOR_GROUPS.map((group) => (
                 <div key={group.label}>
-                  <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
+                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
                   {group.operators.map((op) => (
-                    <SelectItem key={op.value} value={op.value} className="text-xs">{op.label}</SelectItem>
+                    <SelectItem key={op.value} value={op.value}>{op.label}</SelectItem>
                   ))}
                 </div>
               ))}
@@ -682,14 +682,14 @@ function NewRuleForm({
       </div>
 
       <div className="flex justify-end gap-2 pt-2 border-t border-border">
-        <Button variant="outline" size="sm" onClick={onCancel} className="text-xs cursor-pointer">
+        <Button variant="outline" size="sm" onClick={onCancel} className="cursor-pointer">
           Cancel
         </Button>
         <Button
           size="sm"
           disabled={!name.trim()}
           onClick={() => onAdd({ name: name.trim(), scope, fieldPath: fieldPath || null, operator, configuration: config, severity, enabled: true, sortOrder: 0 })}
-          className="text-xs font-semibold cursor-pointer gap-1.5"
+          className="font-semibold cursor-pointer gap-1.5"
         >
           <Plus className="size-3.5" />
           <span>Add Rule</span>

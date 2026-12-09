@@ -179,7 +179,7 @@ export function ZytePeriodicJobDialog({
               <Clock className="size-4 text-primary" />
               <span>{isEditing ? "Edit Zyte Periodic Schedule" : "Schedule Periodic Zyte Run"}</span>
             </DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Manage recurring automated spider execution directly on Zyte Scrapy Cloud.
             </DialogDescription>
           </DialogHeader>
@@ -187,15 +187,15 @@ export function ZytePeriodicJobDialog({
           <div className="space-y-3.5">
             {/* Spider Selector */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Target Spider</Label>
+              <Label className="text-sm font-semibold">Target Spider</Label>
               {crawlers.length > 0 ? (
                 <Select value={spider} onValueChange={(val: any) => val && setSpider(val)}>
-                  <SelectTrigger className="w-full h-9 font-mono text-xs">
+                  <SelectTrigger className="w-full h-9 font-mono">
                     <SelectValue placeholder="Select target spider" />
                   </SelectTrigger>
                   <SelectContent>
                     {crawlers.map((c) => (
-                      <SelectItem key={c.spiderName} value={c.spiderName} className="font-mono text-xs">
+                      <SelectItem key={c.spiderName} value={c.spiderName} className="font-mono">
                         {c.name} ({c.spiderName})
                       </SelectItem>
                     ))}
@@ -206,7 +206,7 @@ export function ZytePeriodicJobDialog({
                   value={spider}
                   onChange={(e) => setSpider(e.target.value)}
                   placeholder="e.g. facebook_latest"
-                  className="font-mono text-xs"
+                  className="font-mono"
                 />
               )}
             </div>
@@ -214,7 +214,7 @@ export function ZytePeriodicJobDialog({
             {/* Timing Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-lg border border-border bg-muted/20">
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">Hour (0-23 or *)</Label>
+                <Label className="text-sm font-medium text-muted-foreground">Hour (0-23 or *)</Label>
                 <Input
                   value={hour}
                   onChange={(e) => setHour(e.target.value)}
@@ -224,7 +224,7 @@ export function ZytePeriodicJobDialog({
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">Minute (0-59)</Label>
+                <Label className="text-sm font-medium text-muted-foreground">Minute (0-59)</Label>
                 <Input
                   value={minute}
                   onChange={(e) => setMinute(e.target.value)}
@@ -234,7 +234,7 @@ export function ZytePeriodicJobDialog({
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">Day of Month</Label>
+                <Label className="text-sm font-medium text-muted-foreground">Day of Month</Label>
                 <Input
                   value={dayOfMonth}
                   onChange={(e) => setDayOfMonth(e.target.value)}
@@ -244,7 +244,7 @@ export function ZytePeriodicJobDialog({
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-muted-foreground">Day of Week</Label>
+                <Label className="text-sm font-medium text-muted-foreground">Day of Week</Label>
                 <Input
                   value={day}
                   onChange={(e) => setDay(e.target.value)}
@@ -257,37 +257,36 @@ export function ZytePeriodicJobDialog({
             {/* Priority & Description */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-semibold">Job Priority (1-4)</Label>
+                <Label className="text-sm font-semibold">Job Priority (1-4)</Label>
                 <Select
                   value={String(priority)}
                   onValueChange={(val: any) => val && setPriority(parseInt(val, 10))}
                 >
-                  <SelectTrigger className="w-full h-9 text-xs">
+                  <SelectTrigger className="w-full h-9">
                     <SelectValue placeholder="Select priority" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1" className="text-xs">1 (Lowest)</SelectItem>
-                    <SelectItem value="2" className="text-xs">2 (Normal / Default)</SelectItem>
-                    <SelectItem value="3" className="text-xs">3 (High)</SelectItem>
-                    <SelectItem value="4" className="text-xs">4 (Highest)</SelectItem>
+                    <SelectItem value="1">1 (Lowest)</SelectItem>
+                    <SelectItem value="2">2 (Normal / Default)</SelectItem>
+                    <SelectItem value="3">3 (High)</SelectItem>
+                    <SelectItem value="4">4 (Highest)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-1.5 min-w-0">
-                <Label className="text-xs font-semibold">Description (Optional)</Label>
+                <Label className="text-sm font-semibold">Description (Optional)</Label>
                 <Input
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="e.g. Daily Facebook scraping at midnight"
-                  className="text-xs"
                 />
               </div>
             </div>
 
             {/* Spider Arguments JSON */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Spider Arguments (JSON format)</Label>
+              <Label className="text-sm font-semibold">Spider Arguments (JSON format)</Label>
               <textarea
                 value={spiderArgsText}
                 onChange={(e) => setSpiderArgsText(e.target.value)}

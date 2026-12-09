@@ -724,12 +724,12 @@ export function CrawlersTable({
       {/* Discovery & Assignment Modal */}
       <Dialog open={discoverOpen} onOpenChange={setDiscoverOpen}>
         <DialogContent className="sm:max-w-lg">
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <FolderGit2 className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Discover & Add Crawlers</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Select crawlers from your GitHub monorepo to assign to this project.
             </DialogDescription>
           </DialogHeader>
@@ -738,7 +738,7 @@ export function CrawlersTable({
             {/* If project has no repository, let the user select one right here */}
             {repositories.length > 0 && !initialGithubRepositoryId && (
               <div className="space-y-1.5 p-3 rounded-lg bg-muted/20 border border-border">
-                <label className="text-xs font-semibold text-foreground">
+                <label className="text-sm font-semibold text-foreground">
                   Select Monorepo Repository
                 </label>
                 <Select
@@ -750,12 +750,12 @@ export function CrawlersTable({
                     }
                   }}
                 >
-                  <SelectTrigger className="w-full h-9 text-xs font-mono">
+                  <SelectTrigger className="w-full h-9 font-mono">
                     <SelectValue placeholder="Select repository" />
                   </SelectTrigger>
                   <SelectContent>
                     {repositories.map((r) => (
-                      <SelectItem key={r.id} value={r.id} className="font-mono text-xs">
+                      <SelectItem key={r.id} value={r.id} className="font-mono">
                         {r.fullName} ({r.defaultBranch})
                       </SelectItem>
                     ))}

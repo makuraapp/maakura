@@ -104,7 +104,7 @@ export function WorkflowEdge({
               }`}
             >
               <span
-                className="text-[11px] font-semibold tracking-tight cursor-pointer text-primary"
+                className="text-xs font-semibold tracking-tight cursor-pointer text-primary"
                 title="Configured data passing (click to edit)"
               >
                 {edgeData?.label}

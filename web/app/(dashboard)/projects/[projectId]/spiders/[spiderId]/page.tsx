@@ -240,7 +240,7 @@ export default async function SpiderDetailPage({ params, searchParams }: SpiderD
                         <span className="font-semibold text-foreground text-sm">
                           Deploying {spider.name}
                         </span>
-                        <Badge variant="outline" className="text-[11px] font-mono border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10">
+                        <Badge variant="outline" className="text-xs font-mono border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10">
                           {latestSpiderDeployment.status}
                         </Badge>
                       </div>

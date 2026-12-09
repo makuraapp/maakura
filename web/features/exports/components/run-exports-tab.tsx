@@ -202,7 +202,7 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hid
     switch (status) {
       case "READY":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
             <CheckCircle2 className="size-3" />
             Ready
           </span>
@@ -210,21 +210,21 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hid
       case "PROCESSING":
       case "QUEUED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
             <Clock className="size-3" />
             {status === "PROCESSING" ? "Processing" : "Queued"}
           </span>
         )
       case "FAILED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
             <XCircle className="size-3" />
             Failed
           </span>
         )
       case "EXPIRED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground border border-border">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">
             <Clock className="size-3" />
             Expired
           </span>
@@ -311,7 +311,7 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hid
                         {job.format}
                       </span>
                       {job.isAuto && (
-                        <span className="text-[10px] text-muted-foreground font-sans bg-muted px-1.5 py-0.5 rounded border border-border/40 font-medium">
+                        <span className="text-xs text-muted-foreground font-sans bg-muted px-1.5 py-0.5 rounded border border-border/40 font-medium">
                           auto
                         </span>
                       )}
@@ -330,7 +330,7 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hid
                         <span className="font-mono font-semibold text-foreground text-xs">
                           {job.itemCount !== null ? job.itemCount.toLocaleString() : "—"}
                         </span>
-                        <span className="text-[11px] text-muted-foreground font-sans">items</span>
+                        <span className="text-xs text-muted-foreground font-sans">items</span>
                       </div>
 
                       <div className="h-3 w-px bg-border/80 hidden sm:block shrink-0" />
@@ -344,7 +344,7 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hid
 
                       <div className="h-3 w-px bg-border/80 hidden sm:block shrink-0" />
 
-                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Clock className="size-3.5 text-muted-foreground/70 shrink-0" />
                         <RelativeTime date={job.createdAt} />
                       </div>
@@ -402,7 +402,7 @@ export function RunExportsTab({ runId, runStatus, itemsTotal = 0, onRefresh, hid
 
                 {/* Failed Error Message banner if applicable */}
                 {job.errorMessage && (
-                  <p className="text-[11px] text-rose-500 font-sans bg-rose-500/10 px-3 py-1.5 rounded border border-rose-500/20 truncate" title={job.errorMessage}>
+                  <p className="text-xs text-rose-500 font-sans bg-rose-500/10 px-3 py-1.5 rounded border border-rose-500/20 truncate" title={job.errorMessage}>
                     {job.errorMessage}
                   </p>
                 )}

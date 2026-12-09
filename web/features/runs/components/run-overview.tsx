@@ -560,7 +560,7 @@ export function RunOverview({
   return (
     <div className="space-y-6 w-full">
       {/* ── 1. Top KPI Summary Strip ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         <StatTile
           label="Items Scraped"
           value={itemsScraped.toLocaleString("en-US")}
@@ -636,7 +636,7 @@ export function RunOverview({
             <AlertTriangle className="size-4 shrink-0" />
             <span>Execution Failure Diagnostics</span>
             {run.exitCode !== null && (
-              <span className="ml-auto font-mono text-[11px] opacity-90">
+              <span className="ml-auto font-mono text-xs opacity-90">
                 Exit Code: {run.exitCode}
               </span>
             )}
@@ -683,7 +683,7 @@ export function RunOverview({
                 <span>Recent Network Requests</span>
               </h3>
               {isRunning && (
-                <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
+                <Badge variant="outline" className="text-xs py-0 px-1.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
                   Live
                 </Badge>
               )}
@@ -713,29 +713,29 @@ export function RunOverview({
         {/* Status Breakdown Mini-Pills Bar */}
         {totalStatusResponses > 0 && (
           <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
-            <span className="text-muted-foreground text-[11px] font-sans">Status summary:</span>
+            <span className="text-muted-foreground text-xs font-sans">Status summary:</span>
             {status200 > 0 && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
+              <Badge variant="outline" className="text-xs px-1.5 py-0 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
                 2xx: {status200}
               </Badge>
             )}
             {status3xx > 0 && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/5">
+              <Badge variant="outline" className="text-xs px-1.5 py-0 border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/5">
                 3xx: {status3xx}
               </Badge>
             )}
             {status4xx > 0 && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5">
+              <Badge variant="outline" className="text-xs px-1.5 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5">
                 4xx: {status4xx}
               </Badge>
             )}
             {status5xx > 0 && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/5">
+              <Badge variant="outline" className="text-xs px-1.5 py-0 border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/5">
                 5xx: {status5xx}
               </Badge>
             )}
             {successRate && (
-              <span className="text-[11px] text-muted-foreground ml-auto font-sans">
+              <span className="text-xs text-muted-foreground ml-auto font-sans">
                 Success rate: <span className="font-semibold text-foreground font-mono">{successRate}%</span>
               </span>
             )}
@@ -747,7 +747,7 @@ export function RunOverview({
           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground rounded-md border border-dashed border-border p-6 bg-muted/5">
             <Radio className="size-6 text-muted-foreground/40 mb-2" />
             <p className="text-xs font-medium text-foreground">No network requests recorded yet</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 max-w-sm">
+            <p className="text-xs text-muted-foreground mt-0.5 max-w-sm">
               {isRunning
                 ? "HTTP requests will appear here in real-time as the spider crawls pages."
                 : "No HTTP requests were logged for this crawl run."}
@@ -755,7 +755,7 @@ export function RunOverview({
           </div>
         ) : (
           <div className={`${tableShell} w-full overflow-x-auto`}>
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-sm text-left">
               <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
                 <tr>
                   <th className="px-4 py-2.5 w-20">Method</th>
@@ -796,7 +796,7 @@ export function RunOverview({
                       <td className="px-4 py-2.5">
                         <Badge
                           variant={req.method === "POST" ? "info" : "outline"}
-                          className="font-mono text-[10px] px-1.5 py-0 uppercase"
+                          className="font-mono text-xs px-1.5 py-0 uppercase"
                         >
                           {req.method || "GET"}
                         </Badge>
@@ -805,7 +805,7 @@ export function RunOverview({
                       <td className="px-4 py-2.5">
                         <Badge
                           variant={statusVariant as any}
-                          className="text-[10px] font-mono px-1.5 py-0"
+                          className="text-xs font-mono px-1.5 py-0"
                         >
                           {req.status || "—"} {req.statusText ? req.statusText : ""}
                         </Badge>
@@ -820,18 +820,18 @@ export function RunOverview({
                             <CopyButton value={req.url} size="icon-xs" label="URL copied" />
                           </div>
                           {host && (
-                            <span className="text-[11px] text-muted-foreground font-mono truncate" title={req.url}>
+                            <span className="text-xs text-muted-foreground font-mono truncate" title={req.url}>
                               {host}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-[11px]">
+                      <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-xs">
                         {req.durationMs !== null && req.durationMs !== undefined ? `${req.durationMs} ms` : "—"}
                       </td>
 
-                      <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-[11px]">
+                      <td className="px-4 py-2.5 text-center font-mono text-muted-foreground text-xs">
                         {req.responseSize !== null && req.responseSize !== undefined ? formatBytes(req.responseSize) : "—"}
                       </td>
 
@@ -919,7 +919,7 @@ export function RunOverview({
               <span className="text-muted-foreground font-sans">Storage Target</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-foreground">{storageName}</span>
-                <span className="text-muted-foreground uppercase text-[10px]">({storageType})</span>
+                <span className="text-muted-foreground uppercase text-xs">({storageType})</span>
               </div>
             </div>
 
@@ -930,7 +930,7 @@ export function RunOverview({
 
             <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
               <span className="text-muted-foreground font-sans">Docker Image</span>
-              <span className="truncate max-w-[200px] text-foreground font-medium text-[11px]" title={run.deploymentImage}>
+              <span className="truncate max-w-[200px] text-foreground font-medium text-xs" title={run.deploymentImage}>
                 {run.deploymentImage || "N/A"}
               </span>
             </div>
@@ -955,7 +955,7 @@ export function RunOverview({
             {run.proxyConfig?.enabled && (
               <div className="flex items-center justify-between p-2 rounded bg-muted/30 border border-border/60">
                 <span className="text-muted-foreground font-sans">Proxy</span>
-                <span className="text-foreground text-[11px] truncate max-w-[170px]">
+                <span className="text-foreground text-xs truncate max-w-[170px]">
                   {run.proxyConfig.profileName
                     ? `${run.proxyConfig.profileName}${
                         run.proxyConfig.proxies && run.proxyConfig.proxies.length > 1
@@ -986,7 +986,7 @@ export function RunOverview({
               <ChevronDown className={cn("size-4 transition-transform duration-200", showRawStats && "rotate-180")} />
               <span>Raw Scrapy Internal Counters ({Object.keys(s).length} metrics)</span>
             </div>
-            <span className="text-[11px] text-muted-foreground hover:text-foreground">
+            <span className="text-xs text-muted-foreground hover:text-foreground">
               {showRawStats ? "Hide" : "Show JSON"}
             </span>
           </button>

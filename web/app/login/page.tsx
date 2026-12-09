@@ -252,7 +252,7 @@ export default function LoginPage() {
 									<ShieldCheck className="size-3" />
 									First-time setup
 								</div>
-								<h2 className="text-xl font-bold text-foreground tracking-tight">
+								<h2 className="text-xl font-semibold text-foreground tracking-tight">
 									Create super admin
 								</h2>
 								<p className="text-sm text-muted-foreground">
@@ -369,7 +369,7 @@ export default function LoginPage() {
 											<KeyRound className="size-3" />
 											Two-Factor Authentication
 										</div>
-										<h2 className="text-xl font-bold text-foreground tracking-tight">
+										<h2 className="text-xl font-semibold text-foreground tracking-tight">
 											Enter verification code
 										</h2>
 										<p className="text-sm text-muted-foreground">
@@ -449,7 +449,7 @@ export default function LoginPage() {
 							:	/* Normal Login */
 								<>
 									<div className="text-center space-y-1">
-										<h2 className="text-xl font-bold text-foreground tracking-tight">
+										<h2 className="text-xl font-semibold text-foreground tracking-tight">
 											Welcome back
 										</h2>
 										<p className="text-sm text-muted-foreground">

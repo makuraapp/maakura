@@ -192,12 +192,12 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
       />
       <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <FolderPlus className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Create Project</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Create a crawling project connected to your monorepo repository.
             </DialogDescription>
           </DialogHeader>
@@ -211,7 +211,7 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
 
             {/* Project Name */}
             <div className="space-y-2">
-              <label htmlFor="project-name" className="text-xs font-semibold text-foreground block">
+              <label htmlFor="project-name" className="text-sm font-semibold text-foreground block">
                 Project Name <span className="text-destructive">*</span>
               </label>
               <Input
@@ -227,7 +227,7 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
 
             {/* Project Description */}
             <div className="space-y-2">
-              <label htmlFor="project-desc" className="text-xs font-semibold text-foreground block">
+              <label htmlFor="project-desc" className="text-sm font-semibold text-foreground block">
                 Description (Optional)
               </label>
               <Textarea
@@ -243,7 +243,7 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
             {/* GITHUB MONOREPO FIELDS */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-foreground">
+                <label className="text-sm font-semibold text-foreground">
                   Monorepo Repository
                 </label>
                 <span className="text-xs text-muted-foreground">
@@ -260,7 +260,7 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
                   value={selectedRepoId}
                   onValueChange={(val: any) => setSelectedRepoId(val || "")}
                 >
-                  <SelectTrigger className="font-mono text-xs h-9">
+                  <SelectTrigger className="font-mono h-9">
                     <SelectValue placeholder="-- Select Repository --" />
                   </SelectTrigger>
                   <SelectContent className="font-mono text-xs">
@@ -290,17 +290,17 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
             {selectedRepoId && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Branch</label>
+                  <label className="text-sm font-semibold text-foreground block">Branch</label>
                   <Input
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
                     placeholder="main"
-                    className="font-mono text-xs h-9"
+                    className="font-mono h-9"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Auto-Deploy</label>
+                  <label className="text-sm font-semibold text-foreground block">Auto-Deploy</label>
                   <div className="flex items-center justify-between h-9 px-3 rounded-md border border-border bg-muted/20">
                     <span className="text-xs text-muted-foreground">Deploy on push</span>
                     <Switch
@@ -317,7 +317,7 @@ export function CreateProjectDialog({ trigger, onSuccess }: CreateProjectDialogP
             {selectedRepoId && (
               <div className="space-y-2 pt-2 border-t border-border">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground">
+                  <label className="text-sm font-semibold text-foreground">
                     Discovered Crawlers in Monorepo
                   </label>
                   <span className="text-xs text-muted-foreground">

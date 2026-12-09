@@ -122,11 +122,11 @@ export function OAuthConsentCard({
         {/* Connection Visual Header */}
         <div className="flex flex-col items-center text-center space-y-4">
           <div className="flex items-center gap-3">
-            <div className="size-12 rounded-xl border border-border bg-muted/40 text-foreground flex items-center justify-center shadow-2xs">
+            <div className="size-12 rounded-lg border border-border bg-muted/40 text-foreground flex items-center justify-center shadow-2xs">
               <ClientBrandIcon className="size-5" />
             </div>
             <ArrowLeftRight className="size-4 text-muted-foreground" />
-            <div className="size-12 rounded-xl border border-primary/20 bg-primary/10 text-primary flex items-center justify-center shadow-2xs">
+            <div className="size-12 rounded-lg border border-primary/20 bg-primary/10 text-primary flex items-center justify-center shadow-2xs">
               <McpIcon className="size-5" />
             </div>
           </div>
@@ -200,7 +200,7 @@ export function OAuthConsentCard({
                   )}
                 </div>
               </div>
-              <span className="text-[11px] font-medium text-muted-foreground bg-background border border-border/70 px-2 py-0.5 rounded shrink-0">
+              <span className="text-xs font-medium text-muted-foreground bg-background border border-border/70 px-2 py-0.5 rounded shrink-0">
                 Signed in
               </span>
             </div>

@@ -77,12 +77,12 @@ export function AddMemberDialog() {
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <UserPlus className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Add Workspace Member</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Invite an existing user to this workspace by their email address.
             </DialogDescription>
           </DialogHeader>
@@ -95,7 +95,7 @@ export function AddMemberDialog() {
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Email Address <span className="text-destructive">*</span>
               </label>
               <Input
@@ -110,24 +110,24 @@ export function AddMemberDialog() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Role
               </label>
               <Select value={role} onValueChange={(val: any) => setRole(val || "viewer")}>
-                <SelectTrigger className="font-sans text-xs">
+                <SelectTrigger className="font-sans">
                   <SelectValue placeholder="Select role..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="viewer" className="text-xs">
+                  <SelectItem value="viewer">
                     Viewer — View-only access to projects and runs
                   </SelectItem>
-                  <SelectItem value="operator" className="text-xs">
+                  <SelectItem value="operator">
                     Operator — View and execute crawlers, manage schedules
                   </SelectItem>
-                  <SelectItem value="developer" className="text-xs">
+                  <SelectItem value="developer">
                     Developer — Create and edit spiders, deployments, projects
                   </SelectItem>
-                  <SelectItem value="admin" className="text-xs">
+                  <SelectItem value="admin">
                     Admin — Full access, manage projects, members, and settings
                   </SelectItem>
                 </SelectContent>

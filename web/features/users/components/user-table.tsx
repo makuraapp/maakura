@@ -129,7 +129,7 @@ export function UserTable({ users, currentUserId, currentRole, canUpdateRole = f
   return (
     <div className={`${tableShell} w-full`}>
       <div className="overflow-x-auto w-full">
-        <table className="w-full text-xs text-left">
+        <table className="w-full text-sm text-left">
           <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
             <tr>
               <th className="px-4 py-3">User</th>
@@ -202,7 +202,7 @@ export function UserTable({ users, currentUserId, currentRole, canUpdateRole = f
                         </SelectTrigger>
                         <SelectContent>
                           {visibleRoleOptions.map((opt) => (
-                            <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                            <SelectItem key={opt.value} value={opt.value}>
                               {opt.label}
                             </SelectItem>
                           ))}

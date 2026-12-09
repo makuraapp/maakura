@@ -154,7 +154,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
       />
 
       {/* Connect & Client Setup (Single Unified Card) */}
-      <Card className="rounded-sm border-border/80">
+      <Card className="border-border/80">
         <CardHeader className="py-4 border-b">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
@@ -162,11 +162,11 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                 <McpIcon className="size-4 text-primary" />
                 <span>Connect Your AI Client</span>
               </CardTitle>
-              <CardDescription className="text-xs mt-1">
+              <CardDescription className="mt-1">
                 Paste the server URL into your client to sign in and approve access directly in your browser.
               </CardDescription>
             </div>
-            <span className="bg-muted px-2 py-0.5 rounded font-mono text-[11px] text-muted-foreground">
+            <span className="bg-muted px-2 py-0.5 rounded font-mono text-xs text-muted-foreground">
               Streamable HTTP / SSE
             </span>
           </div>
@@ -175,12 +175,12 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
         <CardContent className="pt-4 space-y-5">
           {/* Single MCP Server URL */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">MCP Server URL</label>
+            <label className="text-sm font-medium text-muted-foreground">MCP Server URL</label>
             <div className="flex items-center gap-2">
               <Input
                 readOnly
                 value={mcpEndpointUrl}
-                className="font-mono text-xs h-9 bg-muted/40"
+                className="font-mono h-9 bg-muted/40"
                 onFocus={(e) => e.target.select()}
               />
               <CopyButton value={mcpEndpointUrl} label="Server URL copied" />
@@ -230,7 +230,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
 
             {/* TAB 1: Claude */}
             {guideTab === "claude" && (
-              <ol className="list-decimal list-inside text-xs text-muted-foreground space-y-1.5 pt-1">
+              <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-1.5 pt-1">
                 <li>Open <strong>Settings &gt; Connectors</strong> in Claude.ai or Claude Desktop and click <strong>Add custom connector</strong>.</li>
                 <li>Paste the <strong>MCP Server URL</strong> above as the Remote MCP server URL.</li>
                 <li>Click <strong>Connect</strong> and approve access in your browser.</li>
@@ -240,7 +240,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
             {/* TAB 2: Cursor & IDEs */}
             {guideTab === "cursor" && (
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Add this to <code className="bg-muted px-1.5 py-0.5 rounded text-foreground font-mono">.cursor/mcp.json</code> (or <strong>Cursor Settings &gt; Tools &amp; MCP</strong>). Your IDE will prompt you to sign in via your browser:
                 </p>
                 <div className="relative">
@@ -251,7 +251,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                     <CopyButton value={oauthHttpConfig} label="Cursor config copied" />
                   </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Also works with <strong>VS Code</strong> (<code className="font-mono">.vscode/mcp.json</code>), <strong>Windsurf</strong>, and <strong>Goose</strong>.
                 </p>
               </div>
@@ -260,7 +260,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
             {/* TAB 3: Antigravity */}
             {guideTab === "antigravity" && (
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Register Maakura in <strong>Google Antigravity (AGY)</strong> with one command:
                 </p>
                 <div className="relative">
@@ -277,7 +277,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
             {/* TAB 4: ChatGPT & Codex */}
             {guideTab === "codex" && (
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   In <strong>ChatGPT</strong>, open <strong>Settings &gt; Apps &amp; Connectors &gt; Create</strong> and paste the MCP Server URL above. For <strong>Codex CLI</strong>, run:
                 </p>
                 <div className="relative">
@@ -294,7 +294,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
             {/* TAB 5: CLIs */}
             {guideTab === "clis" && (
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Add Maakura to <strong>Claude Code</strong>, then run <code className="bg-muted px-1 rounded font-mono">/mcp</code> to sign in via your browser:
                 </p>
                 <div className="relative">
@@ -310,7 +310,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
 
             {/* TAB 6: n8n & Web */}
             {guideTab === "web" && (
-              <ol className="list-decimal list-inside text-xs text-muted-foreground space-y-1.5 pt-1">
+              <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-1.5 pt-1">
                 <li>Add an <strong>MCP Client Tool</strong> node to your AI Agent workflow in <strong>n8n</strong>.</li>
                 <li>Set <strong>Server Transport</strong> to <code className="bg-muted px-1 rounded font-mono text-foreground">HTTP Streamable</code> and paste the <strong>MCP Server URL</strong> above.</li>
                 <li>Select <strong>OAuth2</strong> (or Header Auth with a key from{" "}
@@ -325,7 +325,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
             {/* TAB 7: Python SDK */}
             {guideTab === "python" && (
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Connect with <code className="font-mono">pip install mcp</code> using a token from{" "}
                   <Link href="/api-keys" className="underline underline-offset-2 text-foreground hover:text-primary">
                     API Keys
@@ -346,7 +346,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
             {/* TAB 8: Node.js SDK */}
             {guideTab === "node" && (
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Connect with <code className="font-mono">npm install @modelcontextprotocol/sdk</code> using a token from{" "}
                   <Link href="/api-keys" className="underline underline-offset-2 text-foreground hover:text-primary">
                     API Keys
@@ -368,7 +368,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
       </Card>
 
       {/* Connected Clients */}
-      <Card className="rounded-sm border-border/80">
+      <Card className="border-border/80">
         <CardHeader className="py-4 border-b">
           <CardTitle className="text-base flex items-center justify-between gap-2">
             <span>Connected Clients</span>
@@ -376,18 +376,18 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
               {connections.length}
             </Badge>
           </CardTitle>
-          <CardDescription className="text-xs">
+          <CardDescription>
             AI clients currently authorized via browser sign-in.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
           {connections.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border/80 px-4 py-4 text-xs text-muted-foreground">
+            <div className="rounded-md border border-dashed border-border/80 px-4 py-4 text-sm text-muted-foreground">
               No clients connected yet. Add the Server URL above in your AI client to connect.
             </div>
           ) : (
             <div className="overflow-x-auto border rounded-md">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40 text-muted-foreground font-medium">
                     <th className="py-2.5 px-3">Client</th>
@@ -406,7 +406,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                         {c.userEmail || c.userName || "User"}
                       </td>
                       <td className="py-2.5 px-3">
-                        <Badge variant="outline" className="capitalize text-[11px]">
+                        <Badge variant="outline" className="capitalize text-xs">
                           {c.role}
                         </Badge>
                       </td>
@@ -423,7 +423,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                             size="xs"
                             disabled={revokingConnId === c.id}
                             onClick={() => handleRevokeConnection(c.id, c.clientName)}
-                            className="text-xs text-muted-foreground hover:text-destructive cursor-pointer"
+                            className="text-muted-foreground hover:text-destructive cursor-pointer"
                           >
                             Disconnect
                           </Button>
@@ -439,7 +439,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
       </Card>
 
       {/* Available Tools Catalog (Collapsible) */}
-      <Card className="rounded-sm border-border/80">
+      <Card className="border-border/80">
         <button
           type="button"
           onClick={() => setToolsOpen((prev) => !prev)}
@@ -460,7 +460,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                 {tools.length} Tools
               </Badge>
             </CardTitle>
-            <CardDescription className="text-xs pl-6">
+            <CardDescription className="pl-6">
               Tools exposed to connected AI agents for project management, spider inspection, crawl runs, and item retrieval.
             </CardDescription>
           </CardHeader>
@@ -486,11 +486,11 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                         ) : (
                           <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
                         )}
-                        <span className="font-mono font-medium text-xs text-foreground truncate">
+                        <span className="font-mono font-medium text-sm text-foreground truncate">
                           {tool.name}
                         </span>
                       </span>
-                      <span className="text-[10px] text-muted-foreground font-mono shrink-0">
+                      <span className="text-xs text-muted-foreground font-mono shrink-0">
                         {requiredList.length > 0
                           ? `required: ${requiredList.join(", ")}`
                           : propEntries.length > 0
@@ -500,13 +500,13 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                     </button>
                     {isExpanded && (
                       <div className="px-3 pb-3 pl-8 space-y-2 border-t border-border/40 bg-muted/10 pt-2">
-                        <p className="text-xs text-muted-foreground">{tool.description}</p>
+                        <p className="text-sm text-muted-foreground">{tool.description}</p>
                         {propEntries.length > 0 && (
                           <div className="space-y-1">
                             {propEntries.map(([prop, schema]) => {
                               const isReq = requiredList.includes(prop)
                               return (
-                                <div key={prop} className="flex items-baseline gap-2 text-[11px]">
+                                <div key={prop} className="flex items-baseline gap-2 text-xs">
                                   <span
                                     className={`font-mono px-1.5 py-0.5 rounded shrink-0 ${
                                       isReq
@@ -518,7 +518,7 @@ console.log("Tools available:", tools.tools.map((t) => t.name));`
                                     {isReq ? "*" : ""}
                                   </span>
                                   {schema?.type && (
-                                    <span className="font-mono text-[10px] text-muted-foreground/80 shrink-0">
+                                    <span className="font-mono text-xs text-muted-foreground/80 shrink-0">
                                       {schema.type}
                                     </span>
                                   )}

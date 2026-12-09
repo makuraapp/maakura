@@ -253,7 +253,7 @@ export default function WorkflowsPage() {
             placeholder="Search workflows by name, project, description..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground font-mono"
+            className="pl-9 pr-8 h-9 bg-background border-border placeholder:font-sans placeholder: placeholder:text-muted-foreground font-mono"
           />
           {search && (
             <button
@@ -274,16 +274,16 @@ export default function WorkflowsPage() {
             value={selectedProjectId}
             onValueChange={(val) => setSelectedProjectId(val)}
           >
-            <SelectTrigger className="w-[155px] text-xs h-9 shrink-0">
+            <SelectTrigger className="w-[155px] h-9 shrink-0">
               <FolderGit2 className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="All Projects" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">
+              <SelectItem value="all">
                 All Projects
               </SelectItem>
               {projects.map((p) => (
-                <SelectItem key={p.id} value={p.id} className="text-xs">
+                <SelectItem key={p.id} value={p.id}>
                   {p.name}
                 </SelectItem>
               ))}
@@ -295,14 +295,14 @@ export default function WorkflowsPage() {
             value={statusFilter}
             onValueChange={(val: any) => setStatusFilter(val)}
           >
-            <SelectTrigger className="w-[130px] text-xs h-9 shrink-0">
+            <SelectTrigger className="w-[130px] h-9 shrink-0">
               <Filter className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="All Status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-xs">All Status</SelectItem>
-              <SelectItem value="enabled" className="text-xs">Active</SelectItem>
-              <SelectItem value="disabled" className="text-xs">Inactive</SelectItem>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="enabled">Active</SelectItem>
+              <SelectItem value="disabled">Inactive</SelectItem>
             </SelectContent>
           </Select>
 
@@ -311,14 +311,14 @@ export default function WorkflowsPage() {
             value={sortBy}
             onValueChange={(val: any) => setSortBy(val)}
           >
-            <SelectTrigger className="w-[145px] text-xs h-9 shrink-0">
+            <SelectTrigger className="w-[145px] h-9 shrink-0">
               <ArrowUpDown className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="updated" className="text-xs">Last Updated</SelectItem>
-              <SelectItem value="name" className="text-xs">Name (A-Z)</SelectItem>
-              <SelectItem value="steps" className="text-xs">Most Steps</SelectItem>
+              <SelectItem value="updated">Last Updated</SelectItem>
+              <SelectItem value="name">Name (A-Z)</SelectItem>
+              <SelectItem value="steps">Most Steps</SelectItem>
             </SelectContent>
           </Select>
 
@@ -327,7 +327,7 @@ export default function WorkflowsPage() {
               variant="ghost"
               size="xs"
               onClick={handleClearFilters}
-              className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              className="h-9 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
             >
               Reset
             </Button>
@@ -362,7 +362,7 @@ export default function WorkflowsPage() {
       ) : (
         <div className="space-y-4">
           <div className={`${tableShell} w-full overflow-x-auto`}>
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-sm text-left">
               <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
                 <tr>
                   <th className="px-4 py-3">Workflow</th>

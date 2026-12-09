@@ -175,7 +175,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                           imgCheck.exists === true ? (
                             <Badge
                               variant={imgCheck.location === "local" ? "success" : "info"}
-                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
+                              className="text-xs h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
                               title={
                                 imgCheck.location === "local"
                                   ? "Image verified present in local Docker engine"
@@ -188,7 +188,7 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                           ) : imgCheck.exists === false ? (
                             <Badge
                               variant="destructive"
-                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
+                              className="text-xs h-4 px-1.5 font-sans font-medium shrink-0 gap-1"
                               title={imgCheck.error || "Image not found in local Docker or connected registry"}
                             >
                               <AlertTriangle className="size-2.5 text-current shrink-0" />
@@ -197,14 +197,14 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
                           ) : (
                             <Badge
                               variant="outline"
-                              className="text-[10px] h-4 px-1.5 font-sans font-medium shrink-0 gap-1 text-muted-foreground"
+                              className="text-xs h-4 px-1.5 font-sans font-medium shrink-0 gap-1 text-muted-foreground"
                               title={imgCheck.error || "Image availability unverified (Docker engine check unavailable)"}
                             >
                               <span>Unverified</span>
                             </Badge>
                           )
                         ) : loadingImages ? (
-                          <span className="text-[10px] font-sans text-muted-foreground flex items-center gap-1">
+                          <span className="text-xs font-sans text-muted-foreground flex items-center gap-1">
                             <Loader2 className="size-2.5 animate-spin text-muted-foreground" />
                             <span>checking image...</span>
                           </span>
@@ -332,13 +332,13 @@ export function DeploymentTable({ deployments, projectId, onRunSpider }: Deploym
         open={!!selectedLogsDeployment}
         onOpenChange={(open) => !open && setSelectedLogsDeployment(null)}
       >
-        <DialogContent className="sm:max-w-2xl rounded-sm p-5">
-          <DialogHeader className="space-y-1 pb-1">
+        <DialogContent className="sm:max-w-2xl rounded-lg">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <FileText className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Deployment Build Logs</DialogTitle>
             </div>
-            <DialogDescription className="font-mono text-xs truncate">
+            <DialogDescription className="font-mono truncate">
               {selectedLogsDeployment?.image}
             </DialogDescription>
           </DialogHeader>

@@ -18,24 +18,24 @@ export function QaResultsView({ qaRun }: QaResultsViewProps) {
       {/* Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="rounded-md border border-border p-3 text-center">
-          <div className="text-lg font-bold text-foreground">{qaRun.checkedCount}</div>
-          <div className="text-[10px] text-muted-foreground">Checked</div>
+          <div className="text-lg font-bold tabular-nums text-foreground">{qaRun.checkedCount}</div>
+          <div className="text-xs text-muted-foreground">Checked</div>
         </div>
         <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
-          <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{qaRun.passedCount}</div>
-          <div className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 font-medium">Passed</div>
+          <div className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{qaRun.passedCount}</div>
+          <div className="text-xs text-emerald-600/80 dark:text-emerald-400/80 font-medium">Passed</div>
         </div>
         <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-center">
-          <div className="text-lg font-bold text-destructive">{qaRun.failedCount}</div>
-          <div className="text-[10px] text-destructive/80 font-medium">Failed</div>
+          <div className="text-lg font-bold tabular-nums text-destructive">{qaRun.failedCount}</div>
+          <div className="text-xs text-destructive/80 font-medium">Failed</div>
         </div>
         <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-center">
-          <div className="text-lg font-bold text-amber-600 dark:text-amber-400">{qaRun.warningCount}</div>
-          <div className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-medium">Warnings</div>
+          <div className="text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">{qaRun.warningCount}</div>
+          <div className="text-xs text-amber-600/80 dark:text-amber-400/80 font-medium">Warnings</div>
         </div>
         <div className="rounded-md border border-border p-3 text-center">
-          <div className="text-lg font-bold text-foreground">{qaRun.failureRate.toFixed(1)}%</div>
-          <div className="text-[10px] text-muted-foreground">Failure Rate</div>
+          <div className="text-lg font-bold tabular-nums text-foreground">{qaRun.failureRate.toFixed(1)}%</div>
+          <div className="text-xs text-muted-foreground">Failure Rate</div>
         </div>
       </div>
 
@@ -50,7 +50,7 @@ export function QaResultsView({ qaRun }: QaResultsViewProps) {
             <span>Finished <RelativeTime date={qaRun.finishedAt} fallback="—" /></span>
           </div>
         )}
-        <Badge variant="outline" className="text-[10px] font-mono">
+        <Badge variant="outline" className="text-xs font-mono">
           Config v{qaRun.configVersion}
         </Badge>
       </div>
@@ -120,7 +120,7 @@ function RuleResultRow({ result }: { result: QaRuleResult }) {
         <X className="size-4 text-destructive shrink-0" />
       )}
       <span className="font-medium text-foreground flex-1">{result.ruleName}</span>
-      <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono">
+      <Badge variant="outline" className="text-xs px-1 py-0 font-mono">
         {result.ruleOperator}
       </Badge>
       <span className="text-muted-foreground tabular-nums">

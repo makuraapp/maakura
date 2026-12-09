@@ -163,7 +163,7 @@ export function CustomDatePicker({
             id={id}
             disabled={disabled}
             className={cn(
-              "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-xs text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 hover:bg-muted/30",
+              "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 hover:bg-muted/30",
               !value && "text-muted-foreground",
               isOpen && "border-ring ring-1 ring-ring",
               className

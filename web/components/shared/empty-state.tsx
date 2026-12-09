@@ -19,14 +19,14 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center p-8 sm:p-10 text-center rounded-md border border-border bg-card/60 w-full",
+        "flex flex-col items-center justify-center p-8 sm:p-10 text-center rounded-lg border border-border bg-card/60 w-full",
         className
       )}
     >
       <Icon className="size-5 text-muted-foreground mb-3.5" />
-      <h3 className="text-sm font-semibold text-foreground tracking-tight">{title}</h3>
+      <h3 className="text-base font-semibold text-foreground tracking-tight">{title}</h3>
       {description && (
-        <p className="text-xs text-muted-foreground max-w-sm mt-1.5 mb-4 leading-relaxed">
+        <p className="text-sm text-muted-foreground max-w-sm mt-1.5 mb-4 leading-relaxed">
           {description}
         </p>
       )}

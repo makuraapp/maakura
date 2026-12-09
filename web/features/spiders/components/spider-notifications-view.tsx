@@ -68,7 +68,7 @@ function EventSwitchRow({
     <div className="flex items-center justify-between gap-3 py-2">
       <div className="min-w-0 pr-2">
         <div className="text-xs font-medium text-foreground">{label}</div>
-        <div className="text-[11px] text-muted-foreground truncate">{description}</div>
+        <div className="text-xs text-muted-foreground truncate">{description}</div>
       </div>
       <Switch
         checked={checked}
@@ -294,9 +294,9 @@ export function SpiderNotificationsView({
                   }
                   placeholder="alerts@example.com, ops@example.com"
                   rows={2}
-                  className="text-xs font-mono"
+                  className="font-mono"
                 />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Leave empty to use the platform default recipient.
                 </p>
               </div>
@@ -364,7 +364,7 @@ export function SpiderNotificationsView({
                   placeholder="-1001234567890, 987654321"
                   className="text-xs font-mono h-8.5"
                 />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Group chat IDs typically start with a minus sign.
                 </p>
               </div>
@@ -496,7 +496,7 @@ export function SpiderNotificationsView({
               size="sm"
               disabled={testingChannel === "email"}
               onClick={() => handleTest("email")}
-              className="gap-1.5 text-xs cursor-pointer"
+              className="gap-1.5 cursor-pointer"
             >
               {testingChannel === "email" ? (
                 <Loader2 className="size-3 animate-spin" />
@@ -514,7 +514,7 @@ export function SpiderNotificationsView({
               size="sm"
               disabled={testingChannel === "telegram"}
               onClick={() => handleTest("telegram")}
-              className="gap-1.5 text-xs cursor-pointer"
+              className="gap-1.5 cursor-pointer"
             >
               {testingChannel === "telegram" ? (
                 <Loader2 className="size-3 animate-spin" />

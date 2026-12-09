@@ -250,9 +250,9 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 						</div>
 					</CardHeader>
 					<CardContent className="space-y-6">
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div className="space-y-2">
-								<label className="text-xs font-semibold text-foreground block">
+								<label className="text-sm font-semibold text-foreground block">
 									Registry Host <span className="text-destructive">*</span>
 								</label>
 								<Input
@@ -265,7 +265,7 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 							</div>
 
 							<div className="space-y-2">
-								<label className="text-xs font-semibold text-foreground block">
+								<label className="text-sm font-semibold text-foreground block">
 									Image Namespace / Organization{" "}
 									<span className="text-destructive">*</span>
 								</label>
@@ -279,9 +279,9 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 							</div>
 						</div>
 
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div className="space-y-2">
-								<label className="text-xs font-semibold text-foreground block">
+								<label className="text-sm font-semibold text-foreground block">
 									Registry Username
 								</label>
 								<Input
@@ -293,7 +293,7 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 							</div>
 
 							<div className="space-y-2">
-								<label className="text-xs font-semibold text-foreground block">
+								<label className="text-sm font-semibold text-foreground block">
 									Registry Password / Token
 								</label>
 								<PasswordInput
@@ -349,7 +349,7 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 						<div className="max-w-xs space-y-2">
 							<label
 								htmlFor="max-concurrent-runs"
-								className="text-xs font-semibold text-foreground block">
+								className="text-sm font-semibold text-foreground block">
 								Max Concurrent Runs
 							</label>
 							<Input
@@ -359,7 +359,7 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 								step={1}
 								value={maxConcurrentRuns}
 								onChange={(e) => setMaxConcurrentRuns(e.target.value)}
-								className="h-9 text-xs font-mono"
+								className="h-9 font-mono"
 							/>
 							<p className="text-xs text-muted-foreground">
 								Takes effect live within ~10 seconds without restarting the
@@ -404,13 +404,13 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 							<span>Loading...</span>
 						</div>
 					:	<>
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 								<div className="space-y-2">
-									<label className="text-xs font-semibold text-foreground block">
+									<label className="text-sm font-semibold text-foreground block">
 										Logs Retention
 									</label>
 									<Select value={logRetention} onValueChange={setLogRetention}>
-										<SelectTrigger className="h-9 text-xs">
+										<SelectTrigger className="h-9">
 											<SelectValue />
 										</SelectTrigger>
 										<SelectContent>
@@ -430,13 +430,13 @@ export function SettingsView({ initialSettings }: SettingsViewProps) {
 								</div>
 
 								<div className="space-y-2">
-									<label className="text-xs font-semibold text-foreground block">
+									<label className="text-sm font-semibold text-foreground block">
 										Items Retention
 									</label>
 									<Select
 										value={itemRetention}
 										onValueChange={setItemRetention}>
-										<SelectTrigger className="h-9 text-xs">
+										<SelectTrigger className="h-9">
 											<SelectValue />
 										</SelectTrigger>
 										<SelectContent>

@@ -54,13 +54,13 @@ export function DeleteWorkflowDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-5">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader className="space-y-2">
           <div className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="size-4 shrink-0" />
             <DialogTitle className="text-base font-semibold">Delete Workflow</DialogTitle>
           </div>
-          <DialogDescription className="text-xs leading-relaxed">
+          <DialogDescription className="leading-relaxed">
             Are you sure you want to permanently delete{" "}
             <span className="font-semibold text-foreground">"{workflow.name}"</span>?
             This will delete all node definitions, configurations, and past execution history. This action cannot be undone.
@@ -74,7 +74,7 @@ export function DeleteWorkflowDialog({
             size="sm"
             onClick={() => onOpenChange(false)}
             disabled={loading}
-            className="cursor-pointer text-xs"
+            className="cursor-pointer"
           >
             Cancel
           </Button>
@@ -84,7 +84,7 @@ export function DeleteWorkflowDialog({
             size="sm"
             onClick={handleDelete}
             disabled={loading}
-            className="gap-1.5 cursor-pointer text-xs"
+            className="gap-1.5 cursor-pointer"
           >
             {loading && <Loader2 className="size-3.5 animate-spin" />}
             <span>Delete Workflow</span>

@@ -157,12 +157,12 @@ export function TelegramIntegrationView({ canManage = true }: { canManage?: bool
           ) : (
             <>
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">Bot Token</label>
+                <label className="text-sm font-semibold text-foreground block">Bot Token</label>
                 <Input
                   value={telegram.botToken || ""}
                   onChange={(e) => setTelegram((t) => ({ ...t, botToken: e.target.value }))}
                   placeholder="123456789:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
-                  className="h-9 text-xs font-mono"
+                  className="h-9 font-mono"
                 />
                 <p className="text-xs text-muted-foreground">
                   Obtain a bot token by talking to{" "}
@@ -179,37 +179,37 @@ export function TelegramIntegrationView({ canManage = true }: { canManage?: bool
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">Chat ID</label>
+                <label className="text-sm font-semibold text-foreground block">Chat ID</label>
                 <Input
                   value={telegram.chatId || ""}
                   onChange={(e) => setTelegram((t) => ({ ...t, chatId: e.target.value.trim() }))}
                   placeholder="e.g. 123456789 or -100123456789"
-                  className="h-9 text-xs font-mono"
+                  className="h-9 font-mono"
                 />
 
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Message Thread ID <span className="text-muted-foreground font-normal">(optional)</span>
                 </label>
                 <Input
                   value={telegram.messageThreadId || ""}
                   onChange={(e) => setTelegram((t) => ({ ...t, messageThreadId: e.target.value }))}
                   placeholder="e.g. 123 (for forum topics)"
-                  className="h-9 text-xs font-mono"
+                  className="h-9 font-mono"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Platform Public URL <span className="text-muted-foreground font-normal">(optional)</span>
                 </label>
                 <Input
                   value={publicUrl}
                   onChange={(e) => setPublicUrl(e.target.value)}
                   placeholder="e.g. http://localhost:3000 or https://platform.example.com"
-                  className="h-9 text-xs font-mono"
+                  className="h-9 font-mono"
                 />
                 <p className="text-xs text-muted-foreground">
                   Base URL used to generate clickable &quot;View run ↗&quot; and &quot;View deployment ↗&quot; buttons in Telegram messages.
@@ -227,7 +227,7 @@ export function TelegramIntegrationView({ canManage = true }: { canManage?: bool
                     size="sm"
                     disabled={testing || !telegram.botToken || !(telegram.chatId || "").trim()}
                     onClick={handleTest}
-                    className="h-8 text-xs gap-1.5 cursor-pointer shrink-0"
+                    className="h-8 gap-1.5 cursor-pointer shrink-0"
                   >
                     {testing && <Loader2 className="size-3 animate-spin" />}
                     <span>Send Test Message</span>

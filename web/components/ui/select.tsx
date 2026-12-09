@@ -133,7 +133,7 @@ function SelectValue({
       data-slot="select-value"
       placeholder={placeholder}
       className={cn(
-        "inline-flex items-center flex-1 min-w-0 max-w-full overflow-hidden text-left truncate text-xs sm:text-sm font-medium",
+        "inline-flex items-center flex-1 min-w-0 max-w-full overflow-hidden text-left truncate font-normal",
         className
       )}
       {...props}
@@ -174,7 +174,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-xs text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 overflow-hidden",
+        "flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-sm text-foreground shadow-2xs transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 overflow-hidden",
         size === "sm" && "h-8 px-2.5 text-xs",
         className
       )}
@@ -284,7 +284,7 @@ function SelectItem({
       value={value}
       label={label || (typeof children === "string" ? children : undefined)}
       className={cn(
-        "group/select-item relative flex w-full min-w-0 max-w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-1.5 text-xs text-foreground outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors overflow-hidden",
+        "group/select-item relative flex w-full min-w-0 max-w-full cursor-pointer items-center justify-between rounded-sm px-2.5 py-1.5 text-sm text-foreground outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors overflow-hidden",
         className
       )}
       {...props}

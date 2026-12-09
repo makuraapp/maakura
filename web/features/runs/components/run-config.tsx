@@ -107,12 +107,12 @@ export function RunConfig({ run }: RunConfigProps) {
                 </div>
                 <div className="pt-1 border-t border-border/60 space-y-0.5">
                   {run.proxyConfig.proxies.slice(0, 4).map((p, idx) => (
-                    <div key={idx} className="truncate text-[11px] text-foreground/90">
+                    <div key={idx} className="truncate text-xs text-foreground/90">
                       {maskProxyUrl(p)}
                     </div>
                   ))}
                   {run.proxyConfig.proxies.length > 4 && (
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       +{run.proxyConfig.proxies.length - 4} more
                     </div>
                   )}

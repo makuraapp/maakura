@@ -107,11 +107,11 @@ export function SchedulesView({
     <div className="space-y-4 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <h3 className="text-base font-semibold text-foreground tracking-tight flex items-center gap-2">
             <Clock className="size-4 text-primary" />
             <span>Schedules ({schedules.length})</span>
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Automated recurring crawler executions and periodic cron jobs.
           </p>
         </div>
@@ -122,7 +122,7 @@ export function SchedulesView({
             setScheduleToEdit(null)
             setDialogOpen(true)
           }}
-          className="gap-1.5 cursor-pointer text-xs font-semibold"
+          className="gap-1.5 cursor-pointer font-semibold"
         >
           <Plus className="size-3.5" />
           <span>New Schedule</span>
@@ -195,7 +195,7 @@ export function SchedulesView({
                           size="xs"
                           onClick={() => handleRunNow(s)}
                           disabled={runningId === s.id}
-                          className="gap-1 cursor-pointer text-xs"
+                          className="gap-1 cursor-pointer"
                           title="Trigger Run Now"
                         >
                           {runningId === s.id ? (

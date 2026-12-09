@@ -122,12 +122,12 @@ export function DeploySpiderButton({
 
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Rocket className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Deploy {spiderName}</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Trigger an automated container build and deployment from a Git branch and commit.
             </DialogDescription>
           </DialogHeader>
@@ -135,7 +135,7 @@ export function DeploySpiderButton({
           <div className="space-y-4 py-3">
             {/* Git Branch */}
             <div className="space-y-1.5">
-              <label htmlFor="deploy-branch" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <label htmlFor="deploy-branch" className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <GitBranch className="size-3.5 text-muted-foreground" />
                 <span>Git Branch</span>
               </label>
@@ -144,14 +144,14 @@ export function DeploySpiderButton({
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
                 placeholder="main"
-                className="font-mono text-xs h-9"
+                className="font-mono h-9"
                 required
               />
             </div>
 
             {/* Commit Version Select */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                 <GitCommit className="size-3.5 text-muted-foreground" />
                 <span>Commit Version</span>
               </label>
@@ -166,7 +166,7 @@ export function DeploySpiderButton({
                   value={selectedSha}
                   onValueChange={(val: any) => setSelectedSha(val || "latest")}
                 >
-                  <SelectTrigger className="text-xs h-9 font-sans w-full">
+                  <SelectTrigger className="h-9 font-sans w-full">
                     <SelectValue placeholder="Select commit to deploy..." />
                   </SelectTrigger>
                   <SelectContent className="max-h-64">
@@ -190,7 +190,7 @@ export function DeploySpiderButton({
                         >
                           <div className="flex flex-col gap-0.5 text-xs py-0.5 w-full min-w-0">
                             <div className="flex items-center gap-2 w-full min-w-0">
-                              <span className="font-mono font-semibold text-primary shrink-0 bg-primary/10 px-1.5 py-0.5 rounded text-[11px]">
+                              <span className="font-mono font-semibold text-primary shrink-0 bg-primary/10 px-1.5 py-0.5 rounded text-xs">
                                 {c.shortSha}
                               </span>
                               <span className="truncate text-foreground font-medium min-w-0 flex-1">
@@ -198,7 +198,7 @@ export function DeploySpiderButton({
                               </span>
                             </div>
                             {(c.author || c.date) && (
-                              <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 pl-0.5 truncate min-w-0">
+                              <div className="text-xs text-muted-foreground flex items-center gap-1.5 pl-0.5 truncate min-w-0">
                                 {c.author && <span className="truncate max-w-[140px]">{c.author}</span>}
                                 {c.author && c.date && <span>•</span>}
                                 {c.date && <span>{new Date(c.date).toLocaleDateString()}</span>}
@@ -215,12 +215,12 @@ export function DeploySpiderButton({
                   value={customCommit}
                   onChange={(e) => setCustomCommit(e.target.value)}
                   placeholder="Leave blank for HEAD, or enter commit SHA"
-                  className="font-mono text-xs h-9"
+                  className="font-mono h-9"
                 />
               )}
 
               {commitsError && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {commitsError} — leave blank to build HEAD or enter a specific commit SHA.
                 </p>
               )}

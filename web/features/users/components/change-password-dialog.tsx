@@ -88,12 +88,12 @@ export function ChangePasswordDialog({ user }: ChangePasswordDialogProps) {
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <KeyRound className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Change Password</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Set a new password for {user.name} ({user.email}).
             </DialogDescription>
           </DialogHeader>
@@ -106,7 +106,7 @@ export function ChangePasswordDialog({ user }: ChangePasswordDialogProps) {
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 New Password <span className="text-destructive">*</span>
               </label>
               <PasswordInput
@@ -135,7 +135,7 @@ export function ChangePasswordDialog({ user }: ChangePasswordDialogProps) {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Confirm Password <span className="text-destructive">*</span>
               </label>
               <PasswordInput

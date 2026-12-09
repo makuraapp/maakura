@@ -192,10 +192,10 @@ export function SpiderSettingsView({
   return (
     <div className="space-y-6 w-full">
       {/* General Settings Card */}
-      <form onSubmit={handleSave} className="p-6 rounded-sm border border-border bg-card space-y-6 shadow-xs">
+      <form onSubmit={handleSave} className="p-6 rounded-lg border border-border bg-card space-y-6 shadow-xs">
         <div className="pb-4 border-b border-border">
-          <h2 className="text-base font-bold text-foreground">Spider Configuration</h2>
-          <p className="text-xs text-muted-foreground">
+          <h2 className="text-base font-semibold text-foreground tracking-tight">Spider Configuration</h2>
+          <p className="text-sm text-muted-foreground">
             Define the identity, scraper identifier, and file location for this spider.
           </p>
         </div>
@@ -240,7 +240,7 @@ export function SpiderSettingsView({
 
           <div className="space-y-2 pt-2">
             <div>
-              <Label className="text-xs font-semibold text-foreground">
+              <Label className="text-sm font-semibold text-foreground">
                 Default Dataset Export Format
               </Label>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -267,11 +267,11 @@ export function SpiderSettingsView({
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="font-semibold text-xs text-foreground uppercase">{fmt.label}</span>
-                    <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
+                    <Badge variant="outline" className="text-xs font-mono px-1.5 py-0">
                       {fmt.ext}
                     </Badge>
                   </div>
-                  <span className="text-[11px] text-muted-foreground mt-1.5">{fmt.desc}</span>
+                  <span className="text-xs text-muted-foreground mt-1.5">{fmt.desc}</span>
                 </button>
               ))}
             </div>
@@ -283,7 +283,7 @@ export function SpiderSettingsView({
               <div>
                 <div className="flex items-center gap-1.5">
                   <Sliders className="size-3.5 text-primary" />
-                  <Label className="text-xs font-semibold text-foreground">
+                  <Label className="text-sm font-semibold text-foreground">
                     Default Spider Arguments
                   </Label>
                 </div>
@@ -379,7 +379,7 @@ export function SpiderSettingsView({
 
             {/* Mode selection */}
             <div className="space-y-2">
-              <Label className="text-xs font-medium text-foreground">
+              <Label className="text-sm font-medium text-foreground">
                 Telemetry Capture Mode
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -429,11 +429,11 @@ export function SpiderSettingsView({
                   >
                     <div className="flex items-center justify-between w-full">
                       <span className="font-semibold text-xs text-foreground">{mode.label}</span>
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+                      <Badge variant="outline" className="text-xs px-1.5 py-0 font-normal">
                         {mode.badge}
                       </Badge>
                     </div>
-                    <span className="text-[11px] text-muted-foreground mt-1.5">{mode.desc}</span>
+                    <span className="text-xs text-muted-foreground mt-1.5">{mode.desc}</span>
                   </button>
                 ))}
               </div>
@@ -444,14 +444,14 @@ export function SpiderSettingsView({
               {/* Max Requests Cap */}
               <div className="space-y-2 p-3.5 rounded-md border border-border bg-muted/10">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground">
+                  <Label className="text-sm font-semibold text-foreground">
                     Max Requests Captured per Run
                   </Label>
                   <span className="text-xs font-mono font-medium text-foreground">
                     {maxRequests === 0 || maxRequests === null ? "Unlimited" : `${maxRequests.toLocaleString()} reqs`}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Caps recorded requests per crawl to prevent storage exhaustion on large scraping jobs.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -485,7 +485,7 @@ export function SpiderSettingsView({
               {/* Retention Policy Override */}
               <div className="space-y-2 p-3.5 rounded-md border border-border bg-muted/10">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <Clock className="size-3.5 text-muted-foreground" />
                     <span>Data Retention Override</span>
                   </Label>
@@ -493,7 +493,7 @@ export function SpiderSettingsView({
                     {retentionDays ? `${retentionDays} days` : "Inherit Global"}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Purge requests, logs, and items for this spider after a custom period.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -530,11 +530,11 @@ export function SpiderSettingsView({
               <div className="space-y-0.5 pr-4">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="size-4 text-emerald-500" />
-                  <Label htmlFor="redact-headers-toggle" className="text-xs font-semibold text-foreground cursor-pointer">
+                  <Label htmlFor="redact-headers-toggle" className="text-sm font-semibold text-foreground cursor-pointer">
                     Redact Sensitive Headers & Cookies
                   </Label>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Automatically replaces sensitive values (<code className="font-mono text-xs">Authorization</code>, <code className="font-mono text-xs">Cookie</code>, <code className="font-mono text-xs">X-Api-Key</code>) with <code className="font-mono text-xs">[REDACTED]</code> in request and response telemetry.
                 </p>
               </div>
@@ -569,7 +569,7 @@ export function SpiderSettingsView({
           </div>
 
           <div className="max-w-md space-y-1.5">
-            <Label htmlFor="spider-default-proxy" className="text-xs">
+            <Label htmlFor="spider-default-proxy" className="text-sm">
               Proxy Pool Profile
             </Label>
             <Select
@@ -577,7 +577,7 @@ export function SpiderSettingsView({
               onValueChange={(val: any) => setDefaultProxyProfileId(val || "__none__")}
               disabled={loading}
             >
-              <SelectTrigger id="spider-default-proxy" className="h-9 text-xs">
+              <SelectTrigger id="spider-default-proxy" className="h-9">
                 <SelectValue placeholder="No Proxy (Direct)">
                   {(value: any) => {
                     if (!value || value === "__none__") return "No Proxy (Direct)"
@@ -588,11 +588,11 @@ export function SpiderSettingsView({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__" className="text-xs">
+                <SelectItem value="__none__">
                   No Proxy (Direct)
                 </SelectItem>
                 {proxyProfiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id} className="text-xs">
+                  <SelectItem key={p.id} value={p.id}>
                     {p.name} ({p.activeProxies} {p.activeProxies === 1 ? "proxy" : "proxies"} · {p.rotationStrategy})
                   </SelectItem>
                 ))}
@@ -622,7 +622,7 @@ export function SpiderSettingsView({
           </div>
 
           <div className="max-w-md space-y-1.5">
-            <Label htmlFor="spider-default-compute" className="text-xs">
+            <Label htmlFor="spider-default-compute" className="text-sm">
               Execution Runner
             </Label>
             <Select
@@ -630,7 +630,7 @@ export function SpiderSettingsView({
               onValueChange={(val: any) => setDefaultComputeTargetId(val || "__local__")}
               disabled={loading}
             >
-              <SelectTrigger id="spider-default-compute" className="h-9 text-xs">
+              <SelectTrigger id="spider-default-compute" className="h-9">
                 <SelectValue placeholder="Local Docker (Default)">
                   {(value: any) => {
                     if (!value || value === "__local__") return "Local Docker (Default)"
@@ -642,13 +642,13 @@ export function SpiderSettingsView({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__local__" className="text-xs">
+                <SelectItem value="__local__">
                   Local Docker (Default)
                 </SelectItem>
                 {computeTargets.map((ct) => {
                   const providerLabel = ct.type === "aws_ecs" ? "AWS ECS" : "GCP Cloud Run"
                   return (
-                    <SelectItem key={ct.id} value={ct.id} className="text-xs">
+                    <SelectItem key={ct.id} value={ct.id}>
                       {ct.name} ({providerLabel}{ct.region ? ` · ${ct.region}` : ""})
                     </SelectItem>
                   )

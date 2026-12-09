@@ -105,7 +105,7 @@ export function RunRequestsToolbar({
           placeholder="Filter by URL, path, or param..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="h-8 pl-8 text-xs placeholder:text-[11px]"
+          className="h-8 pl-8 text-xs placeholder:text-xs"
         />
       </div>
 
@@ -136,7 +136,7 @@ export function RunRequestsToolbar({
       </Select>
 
       {onRefresh && (
-        <Button variant="outline" size="sm" onClick={onRefresh} className="h-8 gap-1.5 text-xs">
+        <Button variant="outline" size="sm" onClick={onRefresh} className="h-8 gap-1.5">
           <RotateCcw className="size-3.5" />
           <span>Refresh</span>
         </Button>
@@ -225,7 +225,7 @@ export function RunRequests({
       {/* Main Table */}
       <div className="rounded-md border border-border bg-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-sm text-left">
             <thead className="bg-muted/50 border-b border-border text-muted-foreground font-medium">
               <tr>
                 <th className="px-3.5 py-2.5 w-24">Method</th>
@@ -243,7 +243,7 @@ export function RunRequests({
                   <td colSpan={7} className="px-4 py-12 text-center">
                     <Globe className="size-8 mx-auto text-muted-foreground/40 mb-2" />
                     <p className="text-xs font-medium text-foreground">No requests found</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       {requests.length === 0
                         ? isLive
                           ? "Waiting for crawler HTTP requests..."
@@ -272,7 +272,7 @@ export function RunRequests({
                       <td className="px-3.5 py-2.5 align-middle">
                         <Badge
                           variant="outline"
-                          className={`font-mono text-[10px] font-semibold px-1.5 py-0.2 ${getMethodBadgeClass(
+                          className={`font-mono text-xs font-semibold px-1.5 py-0.2 ${getMethodBadgeClass(
                             req.method
                           )}`}
                         >
@@ -284,7 +284,7 @@ export function RunRequests({
                       <td className="px-3.5 py-2.5 align-middle">
                         <Badge
                           variant="outline"
-                          className={`font-mono text-[10px] font-semibold px-1.5 py-0.2 ${getStatusBadgeClass(
+                          className={`font-mono text-xs font-semibold px-1.5 py-0.2 ${getStatusBadgeClass(
                             req.status
                           )}`}
                         >
@@ -299,7 +299,7 @@ export function RunRequests({
                             {path}
                           </span>
                           {paramsCount > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-muted text-muted-foreground font-mono shrink-0">
+                            <span className="text-xs px-1.5 py-0.2 rounded bg-muted text-muted-foreground font-mono shrink-0">
                               {paramsCount} param{paramsCount === 1 ? "" : "s"}
                             </span>
                           )}
@@ -316,17 +316,17 @@ export function RunRequests({
                       </td>
 
                       {/* Duration */}
-                      <td className="px-3.5 py-2.5 align-middle text-center font-mono text-[11px] text-muted-foreground">
+                      <td className="px-3.5 py-2.5 align-middle text-center font-mono text-xs text-muted-foreground">
                         {req.durationMs !== null && req.durationMs !== undefined ? `${req.durationMs} ms` : "-"}
                       </td>
 
                       {/* Size */}
-                      <td className="px-3.5 py-2.5 align-middle text-center font-mono text-[11px] text-muted-foreground">
+                      <td className="px-3.5 py-2.5 align-middle text-center font-mono text-xs text-muted-foreground">
                         {formatBytes(req.responseSize)}
                       </td>
 
                       {/* Time */}
-                      <td className="px-3.5 py-2.5 align-middle text-right font-mono text-[11px] text-muted-foreground">
+                      <td className="px-3.5 py-2.5 align-middle text-right font-mono text-xs text-muted-foreground">
                         {req.createdAt ? new Date(req.createdAt).toLocaleTimeString() : "-"}
                       </td>
 
@@ -339,7 +339,7 @@ export function RunRequests({
                             e.stopPropagation()
                             handleInspect(req)
                           }}
-                          className="h-6 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+                          className="h-6 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
                         >
                           <span>Inspect</span>
                           <Maximize2 className="size-3" />

@@ -47,10 +47,10 @@ export default async function UsersPage() {
 
       <div className="space-y-3 w-full">
         <div>
-          <h2 className="text-sm font-semibold text-foreground tracking-tight">
+          <h2 className="text-base font-semibold text-foreground tracking-tight">
             Registered Platform Users ({users.length})
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Members can execute spiders, inspect telemetry, and download yielded items.
           </p>
         </div>

@@ -94,7 +94,7 @@ export function SpiderTabs({
                 <Icon className="size-3.5" />
                 <span>{tab.label}</span>
                 {count !== undefined && count > 0 && (
-                  <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
+                  <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
                     {count}
                   </span>
                 )}

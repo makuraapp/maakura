@@ -306,7 +306,7 @@ export function ProjectNotificationsForm({ projectId }: { projectId: string }) {
                   }
                   placeholder="alerts@example.com, ops@example.com"
                   rows={2}
-                  className="text-xs font-mono"
+                  className="font-mono"
                 />
                 <p className="text-xs text-muted-foreground">
                   Leave empty to use the platform default recipient.
@@ -520,7 +520,7 @@ export function ProjectNotificationsForm({ projectId }: { projectId: string }) {
               size="sm"
               disabled={testingChannel === "email"}
               onClick={() => handleTest("email")}
-              className="gap-1.5 text-xs cursor-pointer"
+              className="gap-1.5 cursor-pointer"
             >
               {testingChannel === "email" ? (
                 <Loader2 className="size-3 animate-spin" />
@@ -537,7 +537,7 @@ export function ProjectNotificationsForm({ projectId }: { projectId: string }) {
               size="sm"
               disabled={testingChannel === "telegram"}
               onClick={() => handleTest("telegram")}
-              className="gap-1.5 text-xs cursor-pointer"
+              className="gap-1.5 cursor-pointer"
             >
               {testingChannel === "telegram" ? (
                 <Loader2 className="size-3 animate-spin" />

@@ -491,7 +491,7 @@ export function ProxyProfilesView({
       />
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile
           label="Total Proxies"
           value={totalProxies}
@@ -538,14 +538,14 @@ export function ProxyProfilesView({
             <TabsTrigger value="proxies" className="gap-1.5">
               <Table2 className="size-3.5" />
               <span>Proxies</span>
-              <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
+              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
                 {totalProxies}
               </span>
             </TabsTrigger>
             <TabsTrigger value="profiles" className="gap-1.5">
               <Layers className="size-3.5" />
               <span>Profiles</span>
-              <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
+              <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
                 {initialProfiles.length}
               </span>
             </TabsTrigger>
@@ -570,7 +570,7 @@ export function ProxyProfilesView({
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                className="pl-9 pr-8 h-9 text-xs bg-background"
+                className="pl-9 pr-8 h-9 bg-background"
               />
               {search && (
                 <button
@@ -592,7 +592,7 @@ export function ProxyProfilesView({
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="h-9 w-[150px] text-xs">
+                <SelectTrigger className="h-9 w-[150px]">
                   <SelectValue placeholder="All Profiles">
                     {profileFilter === "all"
                       ? "All Profiles"
@@ -600,9 +600,9 @@ export function ProxyProfilesView({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Profiles</SelectItem>
+                  <SelectItem value="all">All Profiles</SelectItem>
                   {initialProfiles.map((p) => (
-                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                    <SelectItem key={p.id} value={p.id}>
                       {p.name} ({p.proxies.length})
                     </SelectItem>
                   ))}
@@ -617,15 +617,15 @@ export function ProxyProfilesView({
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="h-9 w-[130px] text-xs">
+                <SelectTrigger className="h-9 w-[130px]">
                   <SelectValue placeholder="All Protocols">
                     {protocolFilter === "all" ? "All Protocols" : protocolFilter.toUpperCase()}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Protocols</SelectItem>
+                  <SelectItem value="all">All Protocols</SelectItem>
                   {PROXY_PROTOCOLS.map((p) => (
-                    <SelectItem key={p.value} value={p.value} className="text-xs">
+                    <SelectItem key={p.value} value={p.value}>
                       {p.label}
                     </SelectItem>
                   ))}
@@ -640,7 +640,7 @@ export function ProxyProfilesView({
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="h-9 w-[130px] text-xs">
+                <SelectTrigger className="h-9 w-[130px]">
                   <SelectValue placeholder="All Countries">
                     {countryFilter === "all"
                       ? "All Countries"
@@ -650,13 +650,13 @@ export function ProxyProfilesView({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Countries</SelectItem>
+                  <SelectItem value="all">All Countries</SelectItem>
                   {uniqueCountries.map((c) => (
-                    <SelectItem key={c} value={c} className="text-xs font-mono">
+                    <SelectItem key={c} value={c} className="font-mono">
                       {c}
                     </SelectItem>
                   ))}
-                  <SelectItem value="__none__" className="text-xs">Unspecified</SelectItem>
+                  <SelectItem value="__none__">Unspecified</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -668,7 +668,7 @@ export function ProxyProfilesView({
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="h-9 w-[130px] text-xs">
+                <SelectTrigger className="h-9 w-[130px]">
                   <SelectValue placeholder="All Types">
                     {typeFilter === "all"
                       ? "All Types"
@@ -678,13 +678,13 @@ export function ProxyProfilesView({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Types</SelectItem>
+                  <SelectItem value="all">All Types</SelectItem>
                   {PROXY_CATEGORIES.map((c) => (
-                    <SelectItem key={c.value} value={c.value} className="text-xs">
+                    <SelectItem key={c.value} value={c.value}>
                       {c.label}
                     </SelectItem>
                   ))}
-                  <SelectItem value="__none__" className="text-xs">Unspecified</SelectItem>
+                  <SelectItem value="__none__">Unspecified</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -696,7 +696,7 @@ export function ProxyProfilesView({
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="h-9 w-[120px] text-xs">
+                <SelectTrigger className="h-9 w-[120px]">
                   <SelectValue placeholder="All Status">
                     {statusFilter === "all"
                       ? "All Status"
@@ -706,9 +706,9 @@ export function ProxyProfilesView({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Status</SelectItem>
-                  <SelectItem value="enabled" className="text-xs">Enabled</SelectItem>
-                  <SelectItem value="disabled" className="text-xs">Disabled</SelectItem>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="enabled">Enabled</SelectItem>
+                  <SelectItem value="disabled">Disabled</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -718,7 +718,7 @@ export function ProxyProfilesView({
                   variant="ghost"
                   size="sm"
                   onClick={clearFilters}
-                  className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
+                  className="h-9 px-2.5 text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
                 >
                   <X className="size-3.5" />
                   <span>Reset</span>
@@ -729,7 +729,7 @@ export function ProxyProfilesView({
 
           {/* Bulk Selection Action Bar (Playlist-style Add to / Remove from Profile) */}
           {canManage && selectedIdList.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5">
               <span className="text-xs font-medium">
                 {selectedIdList.length} {selectedIdList.length === 1 ? "proxy" : "proxies"} selected
               </span>
@@ -744,7 +744,7 @@ export function ProxyProfilesView({
                   </SelectTrigger>
                   <SelectContent>
                     {initialProfiles.map((p) => (
-                      <SelectItem key={p.id} value={p.id} className="text-xs">
+                      <SelectItem key={p.id} value={p.id}>
                         {p.name}
                         {p.isDefault ? " (Default)" : ""}
                       </SelectItem>
@@ -757,7 +757,7 @@ export function ProxyProfilesView({
                   variant="secondary"
                   disabled={!assignProfileId || busyId === "bulk-add"}
                   onClick={handleBulkAddToProfile}
-                  className="h-8 gap-1.5 text-xs cursor-pointer"
+                  className="h-8 gap-1.5 cursor-pointer"
                 >
                   {busyId === "bulk-add" ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -774,7 +774,7 @@ export function ProxyProfilesView({
                     variant="outline"
                     disabled={busyId === "bulk-remove"}
                     onClick={handleBulkRemoveFromFilteredProfile}
-                    className="h-8 gap-1.5 text-xs cursor-pointer"
+                    className="h-8 gap-1.5 cursor-pointer"
                   >
                     {busyId === "bulk-remove" ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -791,7 +791,7 @@ export function ProxyProfilesView({
                   variant="destructive"
                   disabled={busyId === "bulk-delete"}
                   onClick={handleBulkDelete}
-                  className="h-8 gap-1.5 text-xs cursor-pointer"
+                  className="h-8 gap-1.5 cursor-pointer"
                 >
                   {busyId === "bulk-delete" ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -810,7 +810,7 @@ export function ProxyProfilesView({
               icon={Globe}
               title="No proxies added yet"
               description="Add proxies individually or paste a bulk list with protocol, country, and type. Every proxy is automatically included in the Default profile and can be added to multiple profiles."
-              className="rounded-2xl border-border/70 bg-card shadow-xs"
+              className="rounded-lg border-border/70 bg-card shadow-xs"
               action={
                 canManage ? (
                   <Button size="sm" onClick={() => openAddProxies()} className={addTriggerButton}>
@@ -825,7 +825,7 @@ export function ProxyProfilesView({
               icon={Search}
               title="No proxies match your filters"
               description="Try clearing one or more filters to view all saved proxy endpoints."
-              className="rounded-2xl border-border/70 bg-card shadow-xs"
+              className="rounded-lg border-border/70 bg-card shadow-xs"
               action={
                 <Button size="sm" variant="outline" onClick={clearFilters} className="cursor-pointer">
                   Clear Filters
@@ -835,7 +835,7 @@ export function ProxyProfilesView({
           ) : (
             <div className={`${tableShell} w-full`}>
               <div className="overflow-x-auto w-full">
-                <table className="w-full text-xs text-left">
+                <table className="w-full text-sm text-left">
                   <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
                     <tr>
                       {canManage && (
@@ -899,14 +899,14 @@ export function ProxyProfilesView({
                               </div>
                               <div className="flex items-center gap-2">
                                 {row.label && (
-                                  <span className="text-[11px] text-muted-foreground">
+                                  <span className="text-xs text-muted-foreground">
                                     {row.label}
                                   </span>
                                 )}
                                 {tr && !tr.testing && (
                                   <span
                                     className={cn(
-                                      "text-[10px] font-mono",
+                                      "text-xs font-mono",
                                       tr.ok
                                         ? "text-emerald-600 dark:text-emerald-400"
                                         : "text-destructive"
@@ -922,7 +922,7 @@ export function ProxyProfilesView({
                             <Badge
                               variant="secondary"
                               className={cn(
-                                "text-[10px] font-mono uppercase border",
+                                "text-xs font-mono uppercase border",
                                 PROTOCOL_BADGE_CLASS[row.protocol] || PROTOCOL_BADGE_CLASS.http
                               )}
                             >
@@ -931,7 +931,7 @@ export function ProxyProfilesView({
                           </td>
                           <td className="px-4 py-3">
                             {row.country ? (
-                              <Badge variant="outline" className="text-[10px] font-mono gap-1">
+                              <Badge variant="outline" className="text-xs font-mono gap-1">
                                 <MapPin className="size-2.5 text-muted-foreground" />
                                 {row.country}
                               </Badge>
@@ -961,7 +961,7 @@ export function ProxyProfilesView({
                                 >
                                   <Badge
                                     variant={prof.isDefault ? "secondary" : "outline"}
-                                    className="text-[10px] gap-1 hover:border-primary/50 transition-colors"
+                                    className="text-xs gap-1 hover:border-primary/50 transition-colors"
                                   >
                                     <Shield className="size-2.5" />
                                     {prof.name}
@@ -979,7 +979,7 @@ export function ProxyProfilesView({
                                 size="sm"
                               />
                             ) : (
-                              <Badge variant={isRowEnabled ? "secondary" : "outline"} className="text-[10px]">
+                              <Badge variant={isRowEnabled ? "secondary" : "outline"} className="text-xs">
                                 {isRowEnabled ? "Enabled" : "Disabled"}
                               </Badge>
                             )}
@@ -1064,7 +1064,7 @@ export function ProxyProfilesView({
                 placeholder="Search profiles by name, description, country..."
                 value={profileSearch}
                 onChange={(e) => setProfileSearch(e.target.value)}
-                className="pl-9 pr-8 h-9 text-xs bg-background"
+                className="pl-9 pr-8 h-9 bg-background"
               />
               {profileSearch && (
                 <button
@@ -1082,7 +1082,7 @@ export function ProxyProfilesView({
                 value={profileStrategyFilter}
                 onValueChange={(v) => setProfileStrategyFilter(v || "all")}
               >
-                <SelectTrigger className="h-9 w-[150px] text-xs">
+                <SelectTrigger className="h-9 w-[150px]">
                   <SelectValue placeholder="All Strategies">
                     {profileStrategyFilter === "all"
                       ? "All Strategies"
@@ -1091,10 +1091,10 @@ export function ProxyProfilesView({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Strategies</SelectItem>
-                  <SelectItem value="round_robin" className="text-xs">Round Robin</SelectItem>
-                  <SelectItem value="random" className="text-xs">Random</SelectItem>
-                  <SelectItem value="sticky" className="text-xs">Sticky</SelectItem>
+                  <SelectItem value="all">All Strategies</SelectItem>
+                  <SelectItem value="round_robin">Round Robin</SelectItem>
+                  <SelectItem value="random">Random</SelectItem>
+                  <SelectItem value="sticky">Sticky</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -1104,7 +1104,7 @@ export function ProxyProfilesView({
                   setProfileStatusFilter((v as "all" | "enabled" | "disabled") || "all")
                 }
               >
-                <SelectTrigger className="h-9 w-[120px] text-xs">
+                <SelectTrigger className="h-9 w-[120px]">
                   <SelectValue placeholder="All Status">
                     {profileStatusFilter === "all"
                       ? "All Status"
@@ -1114,9 +1114,9 @@ export function ProxyProfilesView({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">All Status</SelectItem>
-                  <SelectItem value="enabled" className="text-xs">Enabled</SelectItem>
-                  <SelectItem value="disabled" className="text-xs">Disabled</SelectItem>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="enabled">Enabled</SelectItem>
+                  <SelectItem value="disabled">Disabled</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -1126,7 +1126,7 @@ export function ProxyProfilesView({
                   variant="ghost"
                   size="sm"
                   onClick={clearProfileFilters}
-                  className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
+                  className="h-9 px-2.5 text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
                 >
                   <X className="size-3.5" />
                   <span>Reset</span>
@@ -1140,7 +1140,7 @@ export function ProxyProfilesView({
               icon={Shield}
               title="No profiles match your filters"
               description="Try clearing your search or filters to view all proxy profiles."
-              className="rounded-2xl border-border/70 bg-card shadow-xs"
+              className="rounded-lg border-border/70 bg-card shadow-xs"
               action={
                 <Button size="sm" variant="outline" onClick={clearProfileFilters} className="cursor-pointer">
                   Clear Filters
@@ -1150,7 +1150,7 @@ export function ProxyProfilesView({
           ) : (
             <div className={`${tableShell} w-full`}>
               <div className="overflow-x-auto w-full">
-                <table className="w-full text-xs text-left">
+                <table className="w-full text-sm text-left">
                   <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
                     <tr>
                       <th className="px-4 py-3">Profile</th>
@@ -1199,14 +1199,14 @@ export function ProxyProfilesView({
                                   {profile.isDefault && (
                                     <Badge
                                       variant="secondary"
-                                      className="text-[10px] px-1.5 py-0 h-4 bg-primary/15 text-primary border-primary/30"
+                                      className="text-xs px-1.5 py-0 h-4 bg-primary/15 text-primary border-primary/30"
                                     >
                                       Default
                                     </Badge>
                                   )}
                                 </div>
                                 {profile.description && (
-                                  <p className="text-[11px] text-muted-foreground line-clamp-1 max-w-[260px] mt-0.5">
+                                  <p className="text-xs text-muted-foreground line-clamp-1 max-w-[260px] mt-0.5">
                                     {profile.description}
                                   </p>
                                 )}
@@ -1222,7 +1222,7 @@ export function ProxyProfilesView({
                             >
                               <Badge
                                 variant="outline"
-                                className="text-[10px] font-mono gap-1 hover:border-primary/50 transition-colors"
+                                className="text-xs font-mono gap-1 hover:border-primary/50 transition-colors"
                               >
                                 <Globe className="size-2.5 text-muted-foreground" />
                                 {activeCount}/{totalCount}
@@ -1237,7 +1237,7 @@ export function ProxyProfilesView({
                                     key={proto}
                                     variant="secondary"
                                     className={cn(
-                                      "text-[10px] font-mono uppercase border",
+                                      "text-xs font-mono uppercase border",
                                       PROTOCOL_BADGE_CLASS[proto] || PROTOCOL_BADGE_CLASS.http
                                     )}
                                   >
@@ -1253,13 +1253,13 @@ export function ProxyProfilesView({
                             {profileCountries.length > 0 ? (
                               <div className="flex items-center gap-1 flex-wrap max-w-[160px]">
                                 {profileCountries.slice(0, 3).map((c) => (
-                                  <Badge key={c} variant="outline" className="text-[10px] font-mono gap-0.5">
+                                  <Badge key={c} variant="outline" className="text-xs font-mono gap-0.5">
                                     <MapPin className="size-2.5 text-muted-foreground" />
                                     {c}
                                   </Badge>
                                 ))}
                                 {profileCountries.length > 3 && (
-                                  <span className="text-[10px] text-muted-foreground font-mono">
+                                  <span className="text-xs text-muted-foreground font-mono">
                                     +{profileCountries.length - 3}
                                   </span>
                                 )}
@@ -1270,12 +1270,12 @@ export function ProxyProfilesView({
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-col gap-0.5">
-                              <Badge variant="outline" className="text-[10px] gap-1 font-mono w-fit">
+                              <Badge variant="outline" className="text-xs gap-1 font-mono w-fit">
                                 <StratIcon className="size-2.5" />
                                 {strat.label}
                               </Badge>
                               {profile.rotateOnStatus.length > 0 && (
-                                <span className="text-[10px] text-muted-foreground font-mono">
+                                <span className="text-xs text-muted-foreground font-mono">
                                   On {profile.rotateOnStatus.join(", ")}
                                 </span>
                               )}
@@ -1285,7 +1285,7 @@ export function ProxyProfilesView({
                             {(profile.assignedSpidersCount || 0) > 0 ? (
                               <Badge
                                 variant="secondary"
-                                className="text-[10px] gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                className="text-xs gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
                               >
                                 <Bug className="size-2.5" />
                                 {profile.assignedSpidersCount}
@@ -1303,7 +1303,7 @@ export function ProxyProfilesView({
                                 size="sm"
                               />
                             ) : (
-                              <Badge variant={profile.enabled ? "secondary" : "outline"} className="text-[10px]">
+                              <Badge variant={profile.enabled ? "secondary" : "outline"} className="text-xs">
                                 {profile.enabled ? "Enabled" : "Disabled"}
                               </Badge>
                             )}

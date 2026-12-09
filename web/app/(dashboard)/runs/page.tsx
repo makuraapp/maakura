@@ -57,7 +57,7 @@ export default async function RunsPage() {
         description="Comprehensive execution history and real-time telemetry across all projects."
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatTile
           label="Total Crawls"
           value={totalCrawls.toLocaleString("en-US")}

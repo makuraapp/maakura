@@ -185,7 +185,7 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Project Name <span className="text-destructive">*</span>
               </label>
               <Input
@@ -197,7 +197,7 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Description
               </label>
               <Textarea
@@ -211,7 +211,7 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
             {/* GitHub Monorepo Association */}
             <div className="space-y-2 pt-3 border-t border-border">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-foreground">
+                <label className="text-sm font-semibold text-foreground">
                   Connected GitHub Repository
                 </label>
                 {project.githubRepositoryFullName && (
@@ -232,15 +232,15 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
                   value={githubRepositoryId || "__none__"}
                   onValueChange={(val: any) => setGithubRepositoryId(val === "__none__" ? "" : val)}
                 >
-                  <SelectTrigger className="w-full h-10 font-mono text-xs">
+                  <SelectTrigger className="w-full h-10 font-mono">
                     <SelectValue placeholder="Select repository" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__" className="font-mono text-xs text-muted-foreground">
+                    <SelectItem value="__none__" className="font-mono text-muted-foreground">
                       -- Disconnected (No GitHub Repository) --
                     </SelectItem>
                     {repositories.map((r) => (
-                      <SelectItem key={r.id} value={r.id} className="font-mono text-xs">
+                      <SelectItem key={r.id} value={r.id} className="font-mono">
                         {r.fullName} ({r.defaultBranch})
                       </SelectItem>
                     ))}
@@ -253,9 +253,9 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
             </div>
 
             {/* Branch & Auto Deploy */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Target Branch
                 </label>
                 <Input
@@ -267,7 +267,7 @@ export function ProjectSettingsForm({ project }: { project: ProjectWithCounts })
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Auto Deploy on Push
                 </label>
                 <div className="flex items-center justify-between h-10 px-3 rounded-md border border-border bg-muted/20">

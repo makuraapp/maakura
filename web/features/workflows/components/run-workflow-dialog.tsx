@@ -92,14 +92,14 @@ export function RunWorkflowDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-5">
+      <DialogContent className="sm:max-w-md">
         <form onSubmit={handleRun} className="space-y-4">
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Play className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Run Workflow</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Execute this workflow automation pipeline with execution parameters.
             </DialogDescription>
           </DialogHeader>
@@ -111,10 +111,10 @@ export function RunWorkflowDialog({
               <span className="font-semibold truncate">{workflow.name}</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-mono">
+              <Badge variant="outline" className="text-xs px-1.5 py-0 font-mono">
                 v{workflow.currentVersion}
               </Badge>
-              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+              <Badge variant="secondary" className="text-xs px-1.5 py-0">
                 {normalizeWorkflowSteps(workflow.definition).length} {normalizeWorkflowSteps(workflow.definition).length === 1 ? "step" : "steps"}
               </Badge>
             </div>
@@ -145,11 +145,11 @@ export function RunWorkflowDialog({
                       className="flex items-center justify-between p-2.5 border rounded-md"
                     >
                       <div>
-                        <Label className="text-xs font-medium block">
+                        <Label className="text-sm font-medium block">
                           {inp.label || inp.name}
                           {inp.required && <span className="text-destructive ml-1">*</span>}
                         </Label>
-                        <p className="text-[10px] text-muted-foreground font-mono">{inp.name}</p>
+                        <p className="text-xs text-muted-foreground font-mono">{inp.name}</p>
                       </div>
                       <Switch
                         checked={checked}
@@ -162,7 +162,7 @@ export function RunWorkflowDialog({
 
                 return (
                   <div key={inp.name} className="space-y-1.5">
-                    <Label className="text-xs font-medium block">
+                    <Label className="text-sm font-medium block">
                       {inp.label || inp.name}
                       {inp.required && <span className="text-destructive ml-1">*</span>}
                     </Label>
@@ -172,7 +172,7 @@ export function RunWorkflowDialog({
                       value={String(inputs[inp.name] ?? "")}
                       onChange={(e) => handleInputChange(inp.name, e.target.value)}
                       disabled={running}
-                      className="h-9 text-xs"
+                      className="h-9"
                       required={inp.required}
                     />
                   </div>
@@ -188,7 +188,7 @@ export function RunWorkflowDialog({
               size="sm"
               onClick={() => onOpenChange(false)}
               disabled={running}
-              className="cursor-pointer text-xs"
+              className="cursor-pointer"
             >
               Cancel
             </Button>
@@ -196,7 +196,7 @@ export function RunWorkflowDialog({
               type="submit"
               size="sm"
               disabled={running}
-              className="gap-1.5 cursor-pointer text-xs"
+              className="gap-1.5 cursor-pointer"
             >
               {running ? (
                 <Loader2 className="size-3.5 animate-spin" />

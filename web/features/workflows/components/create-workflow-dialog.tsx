@@ -167,14 +167,14 @@ export function CreateWorkflowDialog({
         <DialogTrigger render={trigger as any} />
       )}
 
-      <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto p-5">
+      <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Zap className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Create Workflow</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Build automated pipelines to chain spiders sequentially and pass extracted data from one spider to the next.
             </DialogDescription>
           </DialogHeader>
@@ -187,7 +187,7 @@ export function CreateWorkflowDialog({
 
           {/* Project Selector */}
           <div className="space-y-1.5">
-            <Label htmlFor="workflow-project" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+            <Label htmlFor="workflow-project" className="text-sm font-semibold text-foreground flex items-center gap-1.5">
               <FolderGit2 className="size-3.5 text-primary" />
               <span>Project</span>
               <span className="text-destructive">*</span>
@@ -203,12 +203,12 @@ export function CreateWorkflowDialog({
               </p>
             ) : (
               <Select value={projectId} onValueChange={(val) => setProjectId(val || "")}>
-                <SelectTrigger id="workflow-project" className="h-9 text-xs">
+                <SelectTrigger id="workflow-project" className="h-9">
                   <SelectValue placeholder="Select target project..." />
                 </SelectTrigger>
                 <SelectContent>
                   {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                    <SelectItem key={p.id} value={p.id}>
                       {p.name}
                     </SelectItem>
                   ))}
@@ -219,7 +219,7 @@ export function CreateWorkflowDialog({
 
           {/* Workflow Name */}
           <div className="space-y-1.5">
-            <Label htmlFor="workflow-name" className="text-xs font-semibold text-foreground block">
+            <Label htmlFor="workflow-name" className="text-sm font-semibold text-foreground block">
               Workflow Name <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -228,7 +228,7 @@ export function CreateWorkflowDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={loading}
-              className="h-9 text-xs"
+              className="h-9"
               autoFocus
               required
             />
@@ -236,7 +236,7 @@ export function CreateWorkflowDialog({
 
           {/* Workflow Description */}
           <div className="space-y-1.5">
-            <Label htmlFor="workflow-desc" className="text-xs font-semibold text-foreground block">
+            <Label htmlFor="workflow-desc" className="text-sm font-semibold text-foreground block">
               Description (Optional)
             </Label>
             <Textarea
@@ -246,13 +246,12 @@ export function CreateWorkflowDialog({
               onChange={(e) => setDescription(e.target.value)}
               disabled={loading}
               rows={2}
-              className="text-xs"
             />
           </div>
 
           {/* Starter Template Selection */}
           <div className="space-y-2 pt-1">
-            <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+            <Label className="text-sm font-semibold text-foreground flex items-center gap-1.5">
               <Sparkles className="size-3.5 text-primary" />
               <span>Starter Template</span>
             </Label>
@@ -272,12 +271,12 @@ export function CreateWorkflowDialog({
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-semibold text-foreground">{tmpl.name}</span>
                       {isSelected && (
-                        <Badge variant="info" className="text-[10px] h-4 px-1.5 font-medium">
+                        <Badge variant="info" className="text-xs h-4 px-1.5 font-medium">
                           Selected
                         </Badge>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">{tmpl.description}</p>
+                    <p className="text-xs text-muted-foreground">{tmpl.description}</p>
                   </div>
                 )
               })}
@@ -291,7 +290,7 @@ export function CreateWorkflowDialog({
               size="sm"
               onClick={() => setOpen(false)}
               disabled={loading}
-              className="cursor-pointer text-xs"
+              className="cursor-pointer"
             >
               Cancel
             </Button>
@@ -299,7 +298,7 @@ export function CreateWorkflowDialog({
               type="submit"
               size="sm"
               disabled={loading || !name.trim() || !projectId}
-              className="gap-1.5 cursor-pointer text-xs"
+              className="gap-1.5 cursor-pointer"
             >
               {loading && <Loader2 className="size-3.5 animate-spin" />}
               <span>Create Workflow</span>

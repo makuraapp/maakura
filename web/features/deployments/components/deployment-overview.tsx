@@ -123,7 +123,7 @@ export function DeploymentOverview({
                 )}
               >
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-mono uppercase tracking-wider font-semibold opacity-70">
+                  <span className="text-xs font-mono uppercase tracking-wider font-semibold opacity-70">
                     Step {idx + 1}
                   </span>
                   {isFailedStage ? (
@@ -139,7 +139,7 @@ export function DeploymentOverview({
                 <span className="font-semibold text-xs truncate">
                   {stage.key === "READY" && isFailed ? "Failed" : stage.label}
                 </span>
-                <span className="text-[10px] opacity-75 mt-0.5">
+                <span className="text-xs opacity-75 mt-0.5">
                   {isFailedStage
                     ? "Build failed"
                     : isCompleted
@@ -210,7 +210,7 @@ export function DeploymentOverview({
                 variant="outline"
                 size="xs"
                 onClick={() => onSelectTab("logs")}
-                className="gap-1.5 text-xs cursor-pointer border-destructive/30 hover:bg-destructive/15 text-destructive"
+                className="gap-1.5 cursor-pointer border-destructive/30 hover:bg-destructive/15 text-destructive"
               >
                 <Terminal className="size-3" />
                 <span>Inspect Full Build Logs →</span>
@@ -221,7 +221,7 @@ export function DeploymentOverview({
       )}
 
       {/* 4. Two-Column Detailed Specs Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Column 1: Image & Runtime Specs */}
         <div className={cn(cardPanel, "p-5 space-y-4")}>
           <h3 className={sectionHeader}>
@@ -348,18 +348,18 @@ export function DeploymentOverview({
                     <FileCode className="size-3.5 text-primary" />
                     <span>Changed Files</span>
                   </span>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     {changedFiles.length} files
                   </Badge>
                 </div>
-                <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-[11px] rounded bg-muted/30 p-2 border border-border">
+                <div className="max-h-28 overflow-y-auto space-y-1 font-mono text-xs rounded bg-muted/30 p-2 border border-border">
                   {changedFiles.slice(0, 8).map((file, idx) => (
                     <div key={idx} className="text-muted-foreground truncate">
                       • {file}
                     </div>
                   ))}
                   {changedFiles.length > 8 && (
-                    <div className="text-[10px] text-muted-foreground italic pt-0.5">
+                    <div className="text-xs text-muted-foreground italic pt-0.5">
                       + {changedFiles.length - 8} more files
                     </div>
                   )}
@@ -401,13 +401,13 @@ export function DeploymentOverview({
                     >
                       {run.spiderName}
                     </Link>
-                    <span className="text-[10px] font-mono text-muted-foreground">
+                    <span className="text-xs font-mono text-muted-foreground">
                       ID: {run.id.slice(0, 8)}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 text-muted-foreground font-mono text-[11px] shrink-0">
+                <div className="flex items-center gap-4 text-muted-foreground font-mono text-xs shrink-0">
                   <span className="flex items-center gap-1">
                     <Database className="size-3 text-primary" />
                     <span className="font-semibold text-foreground">

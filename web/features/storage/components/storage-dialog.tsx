@@ -167,14 +167,14 @@ export function StorageDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="space-y-1 pb-1">
+        <DialogHeader>
           <div className="flex items-center gap-2">
             <Database className="size-4 text-primary shrink-0" />
             <DialogTitle className="text-base font-semibold">
               {isEditing ? "Edit Storage Destination" : "Add Storage Destination"}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs">
+          <DialogDescription>
             Configure where Scrapy crawler output items are automatically streamed and stored.
           </DialogDescription>
         </DialogHeader>
@@ -244,17 +244,17 @@ export function StorageDialog({
               value={format}
               onValueChange={(val: any) => val && setFormat(val as OutputFormat)}
             >
-              <SelectTrigger id="output-format" className="w-full h-9 text-xs font-sans">
+              <SelectTrigger id="output-format" className="w-full h-9 font-sans">
                 <SelectValue placeholder="Select format" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="JSONL" className="text-xs">
+                <SelectItem value="JSONL">
                   JSON Lines (.jsonl) — Recommended for large streams
                 </SelectItem>
-                <SelectItem value="JSON" className="text-xs">
+                <SelectItem value="JSON">
                   Standard JSON Array (.json)
                 </SelectItem>
-                <SelectItem value="CSV" className="text-xs">
+                <SelectItem value="CSV">
                   CSV Tabular (.csv)
                 </SelectItem>
               </SelectContent>
@@ -271,7 +271,7 @@ export function StorageDialog({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="s3-bucket" className="text-xs">
+                  <Label htmlFor="s3-bucket" className="text-sm">
                     Bucket Name *
                   </Label>
                   <Input
@@ -284,7 +284,7 @@ export function StorageDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="s3-region" className="text-xs">
+                  <Label htmlFor="s3-region" className="text-sm">
                     Region
                   </Label>
                   <Input
@@ -298,7 +298,7 @@ export function StorageDialog({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="s3-endpoint" className="text-xs">
+                  <Label htmlFor="s3-endpoint" className="text-sm">
                     Endpoint URL (Optional)
                   </Label>
                   <Input
@@ -310,7 +310,7 @@ export function StorageDialog({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="s3-prefix" className="text-xs">
+                  <Label htmlFor="s3-prefix" className="text-sm">
                     Object Key Prefix (Optional)
                   </Label>
                   <Input
@@ -328,7 +328,7 @@ export function StorageDialog({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="s3-access-key" className="text-xs">
+                    <Label htmlFor="s3-access-key" className="text-sm">
                       Access Key ID
                     </Label>
                     <Input
@@ -339,7 +339,7 @@ export function StorageDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="s3-secret-key" className="text-xs">
+                    <Label htmlFor="s3-secret-key" className="text-sm">
                       Secret Access Key
                     </Label>
                     <PasswordInput
@@ -362,7 +362,7 @@ export function StorageDialog({
                 <span>Local Filesystem Settings</span>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="fs-base-path" className="text-xs">
+                <Label htmlFor="fs-base-path" className="text-sm">
                   Base Storage Directory
                 </Label>
                 <Input

@@ -39,7 +39,7 @@ export function UserMenu() {
         variant="outline"
         size="sm"
         onClick={() => signIn()}
-        className="gap-1.5 cursor-pointer font-medium text-xs h-8"
+        className="gap-1.5 cursor-pointer font-medium h-8"
       >
         <LogIn className="size-3.5" />
         <span>Sign In</span>
@@ -76,14 +76,14 @@ export function UserMenu() {
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="font-normal p-2">
           <div className="flex flex-col space-y-1.5">
-            <p className="text-xs font-semibold leading-none text-foreground">
+            <p className="text-sm font-semibold leading-none text-foreground">
               {session.user.name || "Developer"}
             </p>
             <p className="text-xs leading-none text-muted-foreground font-mono truncate">
               {session.user.email}
             </p>
-            <Badge variant={roleCfg.variant} className="gap-1 w-fit text-[10px] px-1.5 py-0">
-              <RoleIcon className="size-2.5" />
+            <Badge variant={roleCfg.variant} className="gap-1 w-fit px-1.5 py-0">
+              <RoleIcon className="size-3" />
               {roleCfg.label}
             </Badge>
           </div>
@@ -91,7 +91,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => signOut({ callbackUrl: "/login" })}
-          className="text-xs text-destructive focus:text-destructive gap-2 cursor-pointer p-2"
+          className="text-destructive focus:text-destructive gap-2 cursor-pointer p-2"
         >
           <LogOut className="size-3.5" />
           <span>Sign Out</span>

@@ -168,7 +168,7 @@ export function SpidersList({
             placeholder="Search spiders by name, path, cron..."
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="pl-9 pr-8 h-9 text-xs bg-background border-border placeholder:font-sans placeholder:text-xs placeholder:text-muted-foreground font-mono"
+            className="pl-9 pr-8 h-9 bg-background border-border placeholder:font-sans placeholder: placeholder:text-muted-foreground font-mono"
           />
           {search && (
             <button
@@ -186,29 +186,29 @@ export function SpidersList({
         <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
           {/* Status Filter */}
           <Select value={statusFilter} onValueChange={handleStatusChange}>
-            <SelectTrigger className="h-9 text-xs w-[150px] shrink-0">
+            <SelectTrigger className="h-9 w-[150px] shrink-0">
               <Filter className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL" className="text-xs">All Status</SelectItem>
-              <SelectItem value="ready" className="text-xs">Ready</SelectItem>
-              <SelectItem value="building" className="text-xs">Building</SelectItem>
+              <SelectItem value="ALL">All Status</SelectItem>
+              <SelectItem value="ready">Ready</SelectItem>
+              <SelectItem value="building">Building</SelectItem>
             </SelectContent>
           </Select>
 
           {/* Sort Select */}
           <Select value={sortBy} onValueChange={handleSortChange}>
-            <SelectTrigger className="h-9 text-xs w-[160px] shrink-0">
+            <SelectTrigger className="h-9 w-[160px] shrink-0">
               <ArrowUpDown className="size-3.5 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="name" className="text-xs">Name (A-Z)</SelectItem>
-              <SelectItem value="items" className="text-xs">Most Items</SelectItem>
-              <SelectItem value="runs" className="text-xs">Most Runs</SelectItem>
-              <SelectItem value="newest" className="text-xs">Newest First</SelectItem>
-              <SelectItem value="oldest" className="text-xs">Oldest First</SelectItem>
+              <SelectItem value="name">Name (A-Z)</SelectItem>
+              <SelectItem value="items">Most Items</SelectItem>
+              <SelectItem value="runs">Most Runs</SelectItem>
+              <SelectItem value="newest">Newest First</SelectItem>
+              <SelectItem value="oldest">Oldest First</SelectItem>
             </SelectContent>
           </Select>
 
@@ -217,7 +217,7 @@ export function SpidersList({
               variant="ghost"
               size="xs"
               onClick={handleClearFilters}
-              className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              className="h-9 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
             >
               Reset
             </Button>
@@ -237,14 +237,14 @@ export function SpidersList({
             variant="outline"
             size="xs"
             onClick={handleClearFilters}
-            className="mt-4 cursor-pointer text-xs"
+            className="mt-4 cursor-pointer"
           >
             Clear Filters
           </Button>
         </div>
       ) : (
         <div className={`${tableShell} w-full overflow-x-auto`}>
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-sm text-left">
             <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
               <tr>
                 <th className="px-4 py-3 whitespace-nowrap">Spider</th>

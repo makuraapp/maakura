@@ -71,12 +71,12 @@ export function EditUserDialog({ user }: EditUserDialogProps) {
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Pencil className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Edit User</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Update name or email for {user.name}.
             </DialogDescription>
           </DialogHeader>
@@ -89,7 +89,7 @@ export function EditUserDialog({ user }: EditUserDialogProps) {
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Full Name <span className="text-destructive">*</span>
               </label>
               <Input
@@ -103,7 +103,7 @@ export function EditUserDialog({ user }: EditUserDialogProps) {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Email Address <span className="text-destructive">*</span>
               </label>
               <Input

@@ -234,19 +234,19 @@ export function DownloadDialog({
                       {latestExport.format}
                     </span>
                     {latestExport.status === "READY" && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                         <CheckCircle2 className="size-3" />
                         Ready
                       </span>
                     )}
                     {(latestExport.status === "QUEUED" || latestExport.status === "PROCESSING") && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
                         <Loader2 className="size-3 animate-spin" />
                         Processing
                       </span>
                     )}
                     {latestExport.status === "FAILED" && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400 font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs text-red-600 dark:text-red-400 font-medium">
                         <XCircle className="size-3" />
                         Failed
                       </span>

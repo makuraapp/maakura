@@ -35,7 +35,7 @@ export default async function ProjectsPage() {
   const projects = await getProjects()
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full">
       <PageHeader
         title="Spider Projects"
         description="Workspaces for organizing spider implementations, Docker deployments, and crawl schedules."

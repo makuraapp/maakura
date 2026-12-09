@@ -316,7 +316,7 @@ export default function WorkflowDetailPage() {
               className="h-7 text-xs font-semibold px-2 border-transparent hover:border-border focus:border-border max-w-[220px] sm:max-w-xs truncate"
             />
 
-            <Badge variant="outline" className="text-[10px] h-4 px-1.5 font-mono text-muted-foreground shrink-0 hidden md:inline-flex">
+            <Badge variant="outline" className="text-xs h-4 px-1.5 font-mono text-muted-foreground shrink-0 hidden md:inline-flex">
               v{workflow.currentVersion}
             </Badge>
 
@@ -347,7 +347,7 @@ export default function WorkflowDetailPage() {
             size="sm"
             onClick={addStep}
             disabled={tab !== "editor"}
-            className="h-8 text-xs gap-1 cursor-pointer hidden md:inline-flex"
+            className="h-8 gap-1 cursor-pointer hidden md:inline-flex"
             title={tab !== "editor" ? "Switch to Node Editor to add spiders" : undefined}
           >
             <Plus className="size-3.5" />
@@ -359,7 +359,7 @@ export default function WorkflowDetailPage() {
             size="sm"
             onClick={handleSave}
             disabled={tab !== "editor" || saving || !hasUnsavedChanges}
-            className="h-8 text-xs gap-1.5 cursor-pointer"
+            className="h-8 gap-1.5 cursor-pointer"
             title={tab !== "editor" ? "Switch to Node Editor to save changes" : undefined}
           >
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5 text-primary" />}
@@ -371,7 +371,7 @@ export default function WorkflowDetailPage() {
               variant="default"
               size="sm"
               onClick={() => setRunDialogOpen(true)}
-              className="h-8 text-xs gap-1.5 cursor-pointer"
+              className="h-8 gap-1.5 cursor-pointer"
             >
               <Play className="size-3.5" />
               <span>Run Pipeline</span>
@@ -468,19 +468,19 @@ export default function WorkflowDetailPage() {
                         <div className="flex items-center justify-between mb-1">
                           <Badge
                             variant={getStatusBadgeVariant(r.status)}
-                            className="text-[9px] h-4 px-1.5 font-mono uppercase"
+                            className="text-xs h-4 px-1.5 font-mono uppercase"
                           >
                             {r.status}
                           </Badge>
-                          <span className="text-[10px] text-muted-foreground font-mono">
+                          <span className="text-xs text-muted-foreground font-mono">
                             {formatRelativeTime(r.startedAt || r.createdAt)}
                           </span>
                         </div>
-                        <div className="font-mono text-[11px] text-foreground truncate">
+                        <div className="font-mono text-xs text-foreground truncate">
                           Run #{r.id.slice(0, 8)}
                         </div>
                         {r.error && (
-                          <p className="text-[10px] text-destructive truncate mt-0.5">{r.error}</p>
+                          <p className="text-xs text-destructive truncate mt-0.5">{r.error}</p>
                         )}
                       </div>
                     )
@@ -498,7 +498,7 @@ export default function WorkflowDetailPage() {
                 </div>
               ) : selectedRun ? (
                 <div className="max-w-3xl space-y-5">
-                  <div className="p-4 rounded-xl border border-border bg-card shadow-xs flex items-center justify-between">
+                  <div className="p-4 rounded-lg border border-border bg-card shadow-xs flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-sm font-semibold text-foreground">
@@ -506,7 +506,7 @@ export default function WorkflowDetailPage() {
                         </span>
                         <Badge
                           variant="outline"
-                          className="text-[10px] h-4 px-1.5 font-mono"
+                          className="text-xs h-4 px-1.5 font-mono"
                         >
                           v{selectedRun.workflowVersion}
                         </Badge>
@@ -541,14 +541,14 @@ export default function WorkflowDetailPage() {
                             className="p-3.5 rounded-lg border border-border bg-card shadow-xs flex items-center justify-between gap-3"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <Badge variant="outline" className="font-mono text-[10px] px-1.5 shrink-0">
+                              <Badge variant="outline" className="font-mono text-xs px-1.5 shrink-0">
                                 Step {idx + 1}
                               </Badge>
                               <div className="min-w-0">
                                 <div className="text-xs font-semibold text-foreground truncate">
                                   {stepDef?.name || nr.nodeId}
                                 </div>
-                                <div className="text-[11px] text-muted-foreground font-mono truncate">
+                                <div className="text-xs text-muted-foreground font-mono truncate">
                                   {crawlRunId ? `Run ID: ${crawlRunId}` : "Waiting to execute..."}
                                 </div>
                               </div>
@@ -557,7 +557,7 @@ export default function WorkflowDetailPage() {
                             <div className="flex items-center gap-2 shrink-0">
                               <Badge
                                 variant={getStatusBadgeVariant(nr.status)}
-                                className="text-[10px] px-2 font-mono uppercase"
+                                className="text-xs px-2 font-mono uppercase"
                               >
                                 {nr.status}
                               </Badge>

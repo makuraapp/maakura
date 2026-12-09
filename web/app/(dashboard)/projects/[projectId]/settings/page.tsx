@@ -51,17 +51,17 @@ export default async function ProjectSettingsPage({ params }: ProjectSettingsPag
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full">
       <ProjectHeader project={project} />
 
       <ProjectTabs projectId={projectId} />
 
       <div className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-foreground tracking-tight">
+          <h2 className="text-base font-semibold text-foreground tracking-tight">
             Project Settings
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Manage project parameters and resource access
           </p>
         </div>

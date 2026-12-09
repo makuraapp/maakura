@@ -397,16 +397,16 @@ export function ZyteIntegrationView({
 
       {/* No Accounts Configured: Info State (NO duplicate button in middle) */}
       {accounts.length === 0 ? (
-        <Card className="border-border/60 bg-muted/20 w-full rounded-sm">
+        <Card className="border-border/60 bg-muted/20 w-full">
           <CardContent className="pt-6 pb-6">
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
                 <Cloud className="size-5 text-primary shrink-0" />
-                <h3 className="text-base font-bold text-foreground tracking-tight">
+                <h3 className="text-base font-semibold text-foreground tracking-tight">
                   No Zyte Accounts Configured
                 </h3>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
                 Connect your Zyte Scrapy Cloud account using the <strong>&quot;Add Account&quot;</strong> button in the top header. You can provide your account login (for automated token refresh and project discovery) and your 32-character Scrapy Cloud API key to run crawlers.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
@@ -436,7 +436,7 @@ export function ZyteIntegrationView({
         /* Configured Accounts List */
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <h2 className="text-base font-semibold text-foreground tracking-tight flex items-center gap-2">
               <Building2 className="size-4 text-primary" />
               <span>Connected Zyte Accounts ({accounts.length})</span>
             </h2>
@@ -450,12 +450,12 @@ export function ZyteIntegrationView({
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <Cloud className="size-4 text-primary shrink-0" />
-                        <CardTitle className="text-sm font-semibold truncate">
+                        <CardTitle className="font-semibold truncate">
                           {acc.name}
                         </CardTitle>
                       </div>
                       {acc.email && (
-                        <CardDescription className="text-xs flex items-center gap-1.5 text-muted-foreground truncate">
+                        <CardDescription className="flex items-center gap-1.5 text-muted-foreground truncate">
                           <Mail className="size-3 shrink-0" />
                           <span className="truncate">{acc.email}</span>
                         </CardDescription>
@@ -505,7 +505,7 @@ export function ZyteIntegrationView({
                         variant="outline"
                         size="sm"
                         onClick={() => handleOpenEditModal(acc)}
-                        className="gap-1.5 text-xs h-8 px-3 cursor-pointer"
+                        className="gap-1.5 h-8 px-3 cursor-pointer"
                       >
                         <Edit2 className="size-3" />
                         <span>Edit</span>
@@ -514,7 +514,7 @@ export function ZyteIntegrationView({
                         variant="ghost"
                         size="sm"
                         onClick={() => setAccountToDelete(acc)}
-                        className="gap-1.5 text-xs h-8 px-3 text-destructive hover:bg-destructive/10 cursor-pointer"
+                        className="gap-1.5 h-8 px-3 text-destructive hover:bg-destructive/10 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                         <span>Delete</span>
@@ -530,7 +530,7 @@ export function ZyteIntegrationView({
 
       {/* Discovered Zyte Projects Table */}
       {projects.length > 0 && (
-        <Card className="border-border/60 shadow-xs w-full rounded-sm">
+        <Card className="border-border/60 shadow-xs w-full">
           <CardHeader className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 space-y-0 pb-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -539,7 +539,7 @@ export function ZyteIntegrationView({
                   Zyte Cloud Projects ({projects.length})
                 </CardTitle>
               </div>
-              <CardDescription className="text-xs">
+              <CardDescription>
                 Select projects to import into your platform control plane.
               </CardDescription>
             </div>
@@ -549,7 +549,7 @@ export function ZyteIntegrationView({
                   size="sm"
                   onClick={handleOpenMigrateSelectedModal}
                   disabled={selectedIds.size === 0}
-                  className="gap-1.5 cursor-pointer text-xs font-medium"
+                  className="gap-1.5 cursor-pointer font-medium"
                   title="Migrate selected projects"
                 >
                   <Download className="size-3.5" />
@@ -675,7 +675,7 @@ export function ZyteIntegrationView({
                                           isImported: true,
                                         })
                                       }
-                                      className="gap-1 text-xs cursor-pointer h-8 px-2.5 font-medium"
+                                      className="gap-1 cursor-pointer h-8 px-2.5 font-medium"
                                       title="Migrate / refresh project data from Zyte"
                                     >
                                       <RotateCcw className="size-3 text-muted-foreground" />
@@ -691,7 +691,7 @@ export function ZyteIntegrationView({
                                           name: existingPlatformProject.name,
                                         })
                                       }
-                                      className="text-destructive hover:bg-destructive/10 cursor-pointer h-8 px-2.5 gap-1 text-xs"
+                                      className="text-destructive hover:bg-destructive/10 cursor-pointer h-8 px-2.5 gap-1"
                                       title="Delete from Platform"
                                     >
                                       <Trash2 className="size-3.5" />
@@ -709,7 +709,7 @@ export function ZyteIntegrationView({
                                         isImported: false,
                                       })
                                     }
-                                    className="gap-1.5 text-xs cursor-pointer h-8 px-3 font-medium"
+                                    className="gap-1.5 cursor-pointer h-8 px-3 font-medium"
                                     title="Migrate project from Zyte"
                                   >
                                     <Download className="size-3" />
@@ -734,14 +734,14 @@ export function ZyteIntegrationView({
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <form onSubmit={handleSaveAccount}>
-            <DialogHeader className="space-y-1 pb-1">
+            <DialogHeader>
               <div className="flex items-center gap-2">
                 <Cloud className="size-4 text-primary shrink-0" />
                 <DialogTitle className="text-base font-semibold">
                   {editingAccountId ? "Edit Zyte Account" : "Add Zyte Account"}
                 </DialogTitle>
               </div>
-              <DialogDescription className="text-xs">
+              <DialogDescription>
                 Configure your Zyte Scrapy Cloud credentials for automatic token refresh and spider management.
               </DialogDescription>
             </DialogHeader>
@@ -770,21 +770,21 @@ export function ZyteIntegrationView({
 
               {/* Account Label */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Account Name / Label
                 </label>
                 <Input
                   value={accountName}
                   onChange={(e) => setAccountName(e.target.value)}
                   placeholder="e.g. Primary Organization Account"
-                  className="text-xs h-9"
+                  className="h-9"
                 />
               </div>
 
               {/* Email & Password */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">
+                  <label className="text-sm font-semibold text-foreground block">
                     Zyte Account Email
                   </label>
                   <Input
@@ -792,19 +792,19 @@ export function ZyteIntegrationView({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="user@example.com"
-                    className="text-xs h-9"
+                    className="h-9"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">
+                  <label className="text-sm font-semibold text-foreground block">
                     Password
                   </label>
                   <PasswordInput
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={editingAccountId ? "•••••••• (Unchanged)" : "Zyte password"}
-                    className="text-xs h-9"
+                    className="h-9"
                   />
                 </div>
               </div>
@@ -812,7 +812,7 @@ export function ZyteIntegrationView({
               {/* Scrapy Cloud API Key */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground">
+                  <label className="text-sm font-semibold text-foreground">
                     Scrapy Cloud API Key
                   </label>
                   <a
@@ -829,7 +829,7 @@ export function ZyteIntegrationView({
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder={editingAccountId ? "•••••••••••••••••••• (Unchanged)" : "32-character API key"}
-                  className="text-xs h-9"
+                  className="h-9"
                 />
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Used for basic auth execution against Zyte Scrapy Cloud run & storage APIs.
@@ -838,14 +838,14 @@ export function ZyteIntegrationView({
 
               {/* Organization ID */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Organization ID (Optional)
                 </label>
                 <Input
                   value={organizationId}
                   onChange={(e) => setOrganizationId(e.target.value)}
                   placeholder="Auto-detected during login, or enter e.g. 12345"
-                  className="font-mono text-xs h-9"
+                  className="font-mono h-9"
                 />
               </div>
             </div>

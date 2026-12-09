@@ -111,12 +111,12 @@ export function CreateUserDialog({ trigger, onSuccess, currentRole }: CreateUser
       />
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-1">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <UserPlus className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">Add Platform User</DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Create a new user account with login credentials and assigned workspace role.
             </DialogDescription>
           </DialogHeader>
@@ -129,7 +129,7 @@ export function CreateUserDialog({ trigger, onSuccess, currentRole }: CreateUser
             )}
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Full Name <span className="text-destructive">*</span>
               </label>
               <Input
@@ -143,7 +143,7 @@ export function CreateUserDialog({ trigger, onSuccess, currentRole }: CreateUser
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Email Address <span className="text-destructive">*</span>
               </label>
               <Input
@@ -157,7 +157,7 @@ export function CreateUserDialog({ trigger, onSuccess, currentRole }: CreateUser
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-foreground block">
+              <label className="text-sm font-semibold text-foreground block">
                 Temporary Password <span className="text-destructive">*</span>
               </label>
               <PasswordInput
@@ -185,29 +185,29 @@ export function CreateUserDialog({ trigger, onSuccess, currentRole }: CreateUser
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-sm font-semibold text-foreground">
                 Workspace Role
               </label>
               <Select value={workspaceRole} onValueChange={(val: any) => setWorkspaceRole(val || "developer")}>
-                <SelectTrigger size="sm" className="w-full font-sans text-xs">
+                <SelectTrigger size="sm" className="w-full font-sans">
                   <SelectValue placeholder="Select role..." />
                 </SelectTrigger>
                 <SelectContent>
                   {currentRole === "super_admin" && (
-                    <SelectItem value="super_admin" className="text-xs">
+                    <SelectItem value="super_admin">
                       Super Admin
                     </SelectItem>
                   )}
-                  <SelectItem value="admin" className="text-xs">
+                  <SelectItem value="admin">
                     Admin
                   </SelectItem>
-                  <SelectItem value="developer" className="text-xs">
+                  <SelectItem value="developer">
                     Developer
                   </SelectItem>
-                  <SelectItem value="operator" className="text-xs">
+                  <SelectItem value="operator">
                     Operator
                   </SelectItem>
-                  <SelectItem value="viewer" className="text-xs">
+                  <SelectItem value="viewer">
                     Viewer
                   </SelectItem>
                 </SelectContent>

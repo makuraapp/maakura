@@ -304,15 +304,15 @@ export function ZyteMigrationDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto p-5">
-        <DialogHeader className="space-y-1 pb-1">
+      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
           <div className="flex items-center gap-2">
             <Cloud className="size-4 text-primary shrink-0" />
             <DialogTitle className="text-base font-semibold">
               {isMultiple ? `Migrate ${targets.length} Projects` : "Migrate Project"}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs">
+          <DialogDescription>
             Import this project from Zyte Scrapy Cloud into the platform.
           </DialogDescription>
         </DialogHeader>
@@ -324,7 +324,7 @@ export function ZyteMigrationDialog({
               <CheckCircle2 className="size-4 text-primary shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="text-xs font-semibold text-foreground">Migration completed</p>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {isMultiple
                     ? `${migrationResults.length} projects were imported into this platform.`
                     : `"${migrationResults[0]?.projectName}" was imported into this platform.`}
@@ -335,7 +335,7 @@ export function ZyteMigrationDialog({
             <div className="grid grid-cols-3 gap-1.5">
               {summaryTiles.map((tile) => (
                 <div key={tile.label} className="p-2 rounded-md border border-border bg-muted/20">
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">
                     {tile.label}
                   </div>
                   <div className="text-sm font-semibold font-mono text-foreground">
@@ -358,7 +358,7 @@ export function ZyteMigrationDialog({
                         href={res.repoUrl || `https://github.com/${res.githubRepositoryFullName}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground min-w-0"
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground min-w-0"
                       >
                         <FolderGit2 className="size-3 shrink-0" />
                         <span className="truncate">{res.githubRepositoryFullName}</span>
@@ -389,12 +389,12 @@ export function ZyteMigrationDialog({
                   {isMultiple ? `${targets.length} projects selected` : targets[0]?.name}
                 </span>
                 {!isMultiple && (
-                  <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                  <Badge variant="outline" className="font-mono text-xs shrink-0">
                     #{targets[0]?.zyteProjectId || targets[0]?.id}
                   </Badge>
                 )}
               </div>
-              <Badge variant="secondary" className="text-[10px] shrink-0">
+              <Badge variant="secondary" className="text-xs shrink-0">
                 {isMultiple ? "Batch" : "Zyte"}
               </Badge>
             </div>
@@ -403,10 +403,10 @@ export function ZyteMigrationDialog({
             <div className="space-y-3 p-3 rounded-md border border-border bg-muted/20">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <Label htmlFor="make-independent-toggle" className="text-xs font-semibold cursor-pointer">
+                  <Label htmlFor="make-independent-toggle" className="text-sm font-semibold cursor-pointer">
                     Make independent
                   </Label>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Run this crawler on the platform instead of Zyte.
                   </p>
                 </div>
@@ -421,7 +421,7 @@ export function ZyteMigrationDialog({
               {makeIndependent && (
                 <div className="space-y-2 pt-3 border-t border-border">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold flex items-center gap-1.5">
+                    <Label className="text-sm font-semibold flex items-center gap-1.5">
                       <FolderGit2 className="size-3 text-primary" />
                       <span>GitHub repository</span>
                     </Label>
@@ -429,12 +429,12 @@ export function ZyteMigrationDialog({
                   </div>
 
                   {isMultiple ? (
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       Each project&apos;s repository is detected on Zyte. A new repository is created
                       for projects that don&apos;t have one.
                     </p>
                   ) : detectingRepo ? (
-                    <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Loader2 className="size-3 animate-spin shrink-0" />
                       <span>Checking Zyte for a linked repository...</span>
                     </p>
@@ -443,14 +443,14 @@ export function ZyteMigrationDialog({
                       <span className="font-mono truncate text-foreground">
                         {detectedRepository.fullName}
                       </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 text-[10px] text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 shrink-0 text-xs text-emerald-600 dark:text-emerald-400">
                         <Lock className="size-2.5" />
                         Detected
                       </span>
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
+                      <p className="flex items-start gap-1.5 text-xs text-muted-foreground leading-relaxed">
                         <AlertCircle className="size-3 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                         <span>
                           {unconnectedRepoName
@@ -471,7 +471,7 @@ export function ZyteMigrationDialog({
                       <div className="flex items-center justify-between">
                         <Label
                           htmlFor="new-repo-private"
-                          className="text-xs text-muted-foreground cursor-pointer"
+                          className="text-sm text-muted-foreground cursor-pointer"
                         >
                           Private repository
                         </Label>
@@ -488,7 +488,7 @@ export function ZyteMigrationDialog({
             </div>
 
             {/* What gets imported */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1"><Bug className="size-3 text-primary" />Spiders</span>
               <span className="inline-flex items-center gap-1"><Layers className="size-3 text-primary" />Deployments</span>
               <span className="inline-flex items-center gap-1"><Clock className="size-3 text-primary" />Schedules</span>
@@ -512,25 +512,25 @@ export function ZyteMigrationDialog({
               <div className="space-y-3 pt-3 mt-2 border-t border-border/50">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="opt-items" className="text-xs cursor-pointer font-normal text-muted-foreground">
+                    <Label htmlFor="opt-items" className="text-sm cursor-pointer font-normal text-muted-foreground">
                       Scraped items
                     </Label>
                     <Switch id="opt-items" checked={migrateItems} onCheckedChange={setMigrateItems} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="opt-logs" className="text-xs cursor-pointer font-normal text-muted-foreground">
+                    <Label htmlFor="opt-logs" className="text-sm cursor-pointer font-normal text-muted-foreground">
                       Execution logs
                     </Label>
                     <Switch id="opt-logs" checked={migrateLogs} onCheckedChange={setMigrateLogs} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="opt-stats" className="text-xs cursor-pointer font-normal text-muted-foreground">
+                    <Label htmlFor="opt-stats" className="text-sm cursor-pointer font-normal text-muted-foreground">
                       Scrapy stats
                     </Label>
                     <Switch id="opt-stats" checked={migrateStats} onCheckedChange={setMigrateStats} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="opt-schedules" className="text-xs cursor-pointer font-normal text-muted-foreground">
+                    <Label htmlFor="opt-schedules" className="text-sm cursor-pointer font-normal text-muted-foreground">
                       Periodic schedules
                     </Label>
                     <Switch id="opt-schedules" checked={migrateSchedules} onCheckedChange={setMigrateSchedules} />
@@ -539,31 +539,31 @@ export function ZyteMigrationDialog({
 
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/40">
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground font-normal">Runs limit</Label>
+                    <Label className="text-sm text-muted-foreground font-normal">Runs limit</Label>
                     <Select value={String(runsLimit)} onValueChange={(val: string) => setRunsLimit(Number(val))}>
                       <SelectTrigger className="w-full h-8 font-mono text-xs">
                         <SelectValue placeholder="Select limit" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="20" className="text-xs">20 runs</SelectItem>
-                        <SelectItem value="50" className="text-xs">50 runs</SelectItem>
-                        <SelectItem value="100" className="text-xs">100 runs</SelectItem>
-                        <SelectItem value="200" className="text-xs">200 runs</SelectItem>
+                        <SelectItem value="20">20 runs</SelectItem>
+                        <SelectItem value="50">50 runs</SelectItem>
+                        <SelectItem value="100">100 runs</SelectItem>
+                        <SelectItem value="200">200 runs</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground font-normal">Items per run</Label>
+                    <Label className="text-sm text-muted-foreground font-normal">Items per run</Label>
                     <Select value={String(itemsLimitPerRun)} onValueChange={(val: string) => setItemsLimitPerRun(Number(val))}>
                       <SelectTrigger className="w-full h-8 font-mono text-xs">
                         <SelectValue placeholder="Select limit" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="50" className="text-xs">50 items</SelectItem>
-                        <SelectItem value="100" className="text-xs">100 items</SelectItem>
-                        <SelectItem value="250" className="text-xs">250 items</SelectItem>
-                        <SelectItem value="500" className="text-xs">500 items</SelectItem>
+                        <SelectItem value="50">50 items</SelectItem>
+                        <SelectItem value="100">100 items</SelectItem>
+                        <SelectItem value="250">250 items</SelectItem>
+                        <SelectItem value="500">500 items</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -572,14 +572,14 @@ export function ZyteMigrationDialog({
                 {makeIndependent && (
                   <div className="space-y-1 pt-2 border-t border-border/40">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="github-pat" className="text-xs text-muted-foreground font-normal">
-                        GitHub token <span className="text-[10px]">(optional)</span>
+                      <Label htmlFor="github-pat" className="text-sm text-muted-foreground font-normal">
+                        GitHub token <span className="text-xs">(optional)</span>
                       </Label>
                       <a
                         href="https://github.com/settings/tokens/new?scopes=repo&description=Maakura+Zyte+Migration"
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[10px] text-primary hover:underline inline-flex items-center gap-0.5"
+                        className="text-xs text-primary hover:underline inline-flex items-center gap-0.5"
                       >
                         <span>Generate</span>
                         <ExternalLink className="size-2.5" />
@@ -607,7 +607,7 @@ export function ZyteMigrationDialog({
                 )}
 
                 <div className="flex items-center justify-between pt-2 border-t border-border/40">
-                  <Label htmlFor="require-github-toggle" className="text-xs cursor-pointer font-normal text-muted-foreground">
+                  <Label htmlFor="require-github-toggle" className="text-sm cursor-pointer font-normal text-muted-foreground">
                     Require GitHub repository
                   </Label>
                   <Switch
@@ -629,7 +629,7 @@ export function ZyteMigrationDialog({
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                   <div className="h-full w-2/3 animate-pulse rounded-full bg-primary" />
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Keep this dialog open while data is imported.
                 </p>
               </div>

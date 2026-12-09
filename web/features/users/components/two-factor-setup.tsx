@@ -191,7 +191,7 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
           <Shield className="size-4 text-primary" />
           Two-Factor Authentication
         </CardTitle>
-        <CardDescription className="text-xs">
+        <CardDescription>
           Add an extra layer of security to your account using a TOTP authenticator app.
         </CardDescription>
       </CardHeader>
@@ -223,12 +223,12 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
         <DialogContent className="sm:max-w-md">
           {step === "qr" && (
             <>
-              <DialogHeader className="space-y-1 pb-1">
+              <DialogHeader>
                 <div className="flex items-center gap-2">
                   <QrCode className="size-4 text-primary shrink-0" />
                   <DialogTitle className="text-base font-semibold">Set Up Authenticator App</DialogTitle>
                 </div>
-                <DialogDescription className="text-xs">
+                <DialogDescription>
                   Scan the QR code below with your authenticator app to get started.
                 </DialogDescription>
               </DialogHeader>
@@ -257,7 +257,7 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
                     <Input
                       readOnly
                       value={secret ?? ""}
-                      className="font-mono text-xs h-9 flex-1"
+                      className="font-mono h-9 flex-1"
                     />
                     <Button
                       variant="outline"
@@ -269,7 +269,7 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
                       {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     </Button>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Use this if your authenticator app doesn't support QR codes. Enter it as a "manual entry" key.
                   </p>
                 </div>
@@ -297,12 +297,12 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
 
           {step === "verify" && (
             <>
-              <DialogHeader className="space-y-1 pb-1">
+              <DialogHeader>
                 <div className="flex items-center gap-2">
                   <Shield className="size-4 text-primary shrink-0" />
                   <DialogTitle className="text-base font-semibold">Verify Code</DialogTitle>
                 </div>
-                <DialogDescription className="text-xs">
+                <DialogDescription>
                   Enter the 6-digit code from your authenticator app to verify and enable 2FA.
                 </DialogDescription>
               </DialogHeader>
@@ -315,7 +315,7 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
                 )}
 
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-foreground">
+                  <Label className="text-sm font-medium text-foreground">
                     Verification Code
                   </Label>
                   <OTPInput
@@ -352,12 +352,12 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
 
           {step === "backup-codes" && (
             <>
-              <DialogHeader className="space-y-1 pb-1">
+              <DialogHeader>
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <DialogTitle className="text-base font-semibold">Save Your Backup Codes</DialogTitle>
                 </div>
-                <DialogDescription className="text-xs">
+                <DialogDescription>
                   Store these codes in a safe place. Each code can only be used once.
                 </DialogDescription>
               </DialogHeader>
@@ -369,7 +369,7 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
                     <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
                       Important
                     </p>
-                    <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80">
+                    <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
                       If you lose access to your authenticator app, you can use one of these codes to sign in. These codes won't be shown again.
                     </p>
                   </div>
@@ -377,7 +377,7 @@ function SetupState({ onComplete }: { onComplete: () => void }) {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-medium text-foreground">Backup Codes</Label>
+                    <Label className="text-sm font-medium text-foreground">Backup Codes</Label>
                     <Button
                       variant="ghost"
                       size="icon-xs"
@@ -522,7 +522,7 @@ function EnabledState({
           <Shield className="size-4 text-primary" />
           Two-Factor Authentication
         </CardTitle>
-        <CardDescription className="text-xs">
+        <CardDescription>
           Your account is protected with two-factor authentication.
         </CardDescription>
       </CardHeader>
@@ -573,12 +573,12 @@ function EnabledState({
       <Dialog open={disableOpen} onOpenChange={(open) => { if (!open) closeDisableDialog() }}>
         <DialogContent className="sm:max-w-md">
           <form onSubmit={handleDisable}>
-            <DialogHeader className="space-y-1 pb-1">
+            <DialogHeader>
               <div className="flex items-center gap-2">
                 <AlertTriangle className="size-4 text-destructive shrink-0" />
                 <DialogTitle className="text-base font-semibold">Disable Two-Factor Authentication</DialogTitle>
               </div>
-              <DialogDescription className="text-xs">
+              <DialogDescription>
                 Your account will be less secure without 2FA. You'll only need your password to sign in.
               </DialogDescription>
             </DialogHeader>
@@ -591,7 +591,7 @@ function EnabledState({
               )}
 
               <div className="space-y-2">
-                <Label className="text-xs font-semibold text-foreground block">
+                <Label className="text-sm font-semibold text-foreground block">
                   Confirm Password <span className="text-destructive">*</span>
                 </Label>
                 <PasswordInput
@@ -631,12 +631,12 @@ function EnabledState({
         <DialogContent className="sm:max-w-md">
           {regenStep === "password" ? (
             <form onSubmit={handleRegenerate}>
-              <DialogHeader className="space-y-1 pb-1">
+              <DialogHeader>
                 <div className="flex items-center gap-2">
                   <RefreshCw className="size-4 text-primary shrink-0" />
                   <DialogTitle className="text-base font-semibold">Regenerate Backup Codes</DialogTitle>
                 </div>
-                <DialogDescription className="text-xs">
+                <DialogDescription>
                   Your current backup codes will be invalidated and new ones will be generated.
                 </DialogDescription>
               </DialogHeader>
@@ -649,7 +649,7 @@ function EnabledState({
                 )}
 
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-foreground block">
+                  <Label className="text-sm font-semibold text-foreground block">
                     Confirm Password <span className="text-destructive">*</span>
                   </Label>
                   <PasswordInput
@@ -683,12 +683,12 @@ function EnabledState({
             </form>
           ) : (
             <>
-              <DialogHeader className="space-y-1 pb-1">
+              <DialogHeader>
                 <div className="flex items-center gap-2">
                   <RefreshCw className="size-4 text-primary shrink-0" />
                   <DialogTitle className="text-base font-semibold">New Backup Codes</DialogTitle>
                 </div>
-                <DialogDescription className="text-xs">
+                <DialogDescription>
                   Your old backup codes are no longer valid. Save these new codes in a safe place.
                 </DialogDescription>
               </DialogHeader>
@@ -696,14 +696,14 @@ function EnabledState({
               <div className="space-y-4 py-2">
                 <div className="flex items-start gap-2 p-3 rounded-md bg-amber-500/10 border border-amber-500/20">
                   <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                  <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80">
+                  <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
                     These codes won't be shown again. Each code can only be used once.
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-medium text-foreground">Backup Codes</Label>
+                    <Label className="text-sm font-medium text-foreground">Backup Codes</Label>
                     <Button
                       variant="ghost"
                       size="icon-xs"

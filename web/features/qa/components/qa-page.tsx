@@ -132,7 +132,7 @@ export function QaPage({ spiderId }: QaPageProps) {
               size="sm"
               onClick={handleCreateConfig}
               disabled={saving}
-              className="gap-1.5 cursor-pointer text-xs font-semibold"
+              className="gap-1.5 cursor-pointer font-semibold"
             >
               {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
               <span>Enable QA Rules</span>

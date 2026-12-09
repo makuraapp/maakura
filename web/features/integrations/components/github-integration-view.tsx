@@ -222,7 +222,7 @@ export function GitHubIntegrationView({
       />
 
       {/* Setup documentation */}
-      <Card className="border-primary/30 bg-primary/5 w-full rounded-sm">
+      <Card className="border-primary/30 bg-primary/5 w-full">
         <CardContent className="flex flex-col items-start justify-between gap-3 py-3.5 sm:flex-row sm:items-center">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -247,7 +247,7 @@ export function GitHubIntegrationView({
 
       {/* No Apps Configured: Info State (NO duplicate button in middle) */}
       {apps.length === 0 ? (
-        <Card className="border-border/60 bg-muted/20 w-full rounded-sm">
+        <Card className="border-border/60 bg-muted/20 w-full">
           <CardContent className="pt-6 pb-6">
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
@@ -256,7 +256,7 @@ export function GitHubIntegrationView({
                   No GitHub Apps Configured
                 </h3>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
                 Connect your GitHub App using the <strong>&quot;Add GitHub App&quot;</strong> button in the top header. You can connect multiple GitHub Apps across different organizations and repositories.
               </p>
             </div>
@@ -266,7 +266,7 @@ export function GitHubIntegrationView({
         /* Configured GitHub Apps Grid */
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <h2 className="text-base font-semibold text-foreground tracking-tight flex items-center gap-2">
               <Building2 className="size-4 text-primary" />
               <span>Connected GitHub Apps ({apps.length})</span>
             </h2>
@@ -280,12 +280,12 @@ export function GitHubIntegrationView({
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <FolderGit2 className="size-4 text-primary shrink-0" />
-                        <CardTitle className="text-sm font-semibold truncate">
+                        <CardTitle className="font-semibold truncate">
                           {app.name}
                         </CardTitle>
                       </div>
                       {app.appSlug && (
-                        <CardDescription className="text-xs font-mono text-muted-foreground truncate">
+                        <CardDescription className="font-mono text-muted-foreground truncate">
                           {app.appSlug}
                         </CardDescription>
                       )}
@@ -335,7 +335,7 @@ export function GitHubIntegrationView({
                         size="sm"
                         onClick={() => handleSyncApp(app.id)}
                         disabled={syncingAppId === app.id}
-                        className="gap-1.5 text-xs h-8 px-3 cursor-pointer"
+                        className="gap-1.5 h-8 px-3 cursor-pointer"
                       >
                         {syncingAppId === app.id ? (
                           <Loader2 className="size-3 animate-spin" />
@@ -348,7 +348,7 @@ export function GitHubIntegrationView({
                         variant="outline"
                         size="sm"
                         onClick={() => handleOpenEditModal(app)}
-                        className="gap-1.5 text-xs h-8 px-3 cursor-pointer"
+                        className="gap-1.5 h-8 px-3 cursor-pointer"
                       >
                         <Edit2 className="size-3" />
                         <span>Edit</span>
@@ -357,7 +357,7 @@ export function GitHubIntegrationView({
                         variant="ghost"
                         size="sm"
                         onClick={() => setAppToDelete(app)}
-                        className="gap-1.5 text-xs h-8 px-3 text-destructive hover:bg-destructive/10 cursor-pointer"
+                        className="gap-1.5 h-8 px-3 text-destructive hover:bg-destructive/10 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                         <span>Delete</span>
@@ -375,14 +375,14 @@ export function GitHubIntegrationView({
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <form onSubmit={handleSaveApp}>
-            <DialogHeader className="space-y-1 pb-1">
+            <DialogHeader>
               <div className="flex items-center gap-2">
                 <FolderGit2 className="size-4 text-primary shrink-0" />
                 <DialogTitle className="text-base font-semibold">
                   {editingAppId ? "Edit GitHub App" : "Add GitHub App"}
                 </DialogTitle>
               </div>
-              <DialogDescription className="text-xs">
+              <DialogDescription>
                 Configure your GitHub App credentials and RSA private key for monorepo cloning and webhook deployments.
               </DialogDescription>
             </DialogHeader>
@@ -390,41 +390,41 @@ export function GitHubIntegrationView({
             <div className="space-y-5 py-4">
               {/* App Label */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   App Name / Label
                 </label>
                 <Input
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
                   placeholder="e.g. Primary Monorepo App"
-                  className="text-xs h-9"
+                  className="h-9"
                 />
               </div>
 
               {/* App ID & Slug */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">
+                  <label className="text-sm font-semibold text-foreground block">
                     GitHub App ID <span className="text-destructive">*</span>
                   </label>
                   <Input
                     value={appId}
                     onChange={(e) => setAppId(e.target.value)}
                     placeholder="e.g. 1092834"
-                    className="text-xs font-mono h-9"
+                    className="font-mono h-9"
                     required
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">
+                  <label className="text-sm font-semibold text-foreground block">
                     GitHub App Slug / Name
                   </label>
                   <Input
                     value={appSlug}
                     onChange={(e) => setAppSlug(e.target.value)}
                     placeholder="e.g. scrapy-crawler-platform"
-                    className="text-xs h-9"
+                    className="h-9"
                   />
                 </div>
               </div>
@@ -432,7 +432,7 @@ export function GitHubIntegrationView({
               {/* Private Key PEM with File Upload */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground">
+                  <label className="text-sm font-semibold text-foreground">
                     RSA Private Key (.pem) <span className="text-destructive">*</span>
                   </label>
 
@@ -467,7 +467,7 @@ export function GitHubIntegrationView({
                       : "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0..."
                   }
                   rows={5}
-                  className="font-mono text-xs"
+                  className="font-mono"
                 />
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Paste key text or upload the <code className="font-mono text-xs">.pem</code> file downloaded from GitHub App settings.
@@ -476,27 +476,27 @@ export function GitHubIntegrationView({
 
               {/* Webhook Secret */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Webhook Secret (Optional)
                 </label>
                 <PasswordInput
                   value={webhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
                   placeholder={editingAppId ? "•••••••• (Unchanged)" : "Enter webhook secret"}
-                  className="text-xs h-9"
+                  className="h-9"
                 />
               </div>
 
               {/* Personal Access Token (optional) */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">
+                <label className="text-sm font-semibold text-foreground block">
                   Personal Access Token (Optional)
                 </label>
                 <PasswordInput
                   value={pat}
                   onChange={(e) => setPat(e.target.value)}
                   placeholder={hasPat ? "•••••••• (Configured - enter new to replace)" : "ghp_... (repo scope)"}
-                  className="text-xs h-9"
+                  className="h-9"
                   autoComplete="off"
                 />
 

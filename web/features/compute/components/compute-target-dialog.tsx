@@ -212,7 +212,7 @@ export function ComputeTargetDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
-          <DialogHeader className="space-y-1 pb-2">
+          <DialogHeader>
             <div className="flex items-center gap-2">
               <Server className="size-4 text-primary shrink-0" />
               <DialogTitle className="text-base font-semibold">
@@ -246,7 +246,7 @@ export function ComputeTargetDialog({
                 <Cloud className="size-4 text-amber-500 shrink-0" />
                 <div>
                   <p className="text-xs font-semibold">AWS ECS Fargate</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Serverless containers on AWS
                   </p>
                 </div>
@@ -264,7 +264,7 @@ export function ComputeTargetDialog({
                 <Cloud className="size-4 text-blue-500 shrink-0" />
                 <div>
                   <p className="text-xs font-semibold">Google Cloud Run Jobs</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Serverless containers on GCP
                   </p>
                 </div>
@@ -274,7 +274,7 @@ export function ComputeTargetDialog({
             {/* Name & Description */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="ct-name" className="text-xs font-semibold">
+                <Label htmlFor="ct-name" className="text-sm font-semibold">
                   Target Name
                 </Label>
                 <Input
@@ -282,12 +282,12 @@ export function ComputeTargetDialog({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={type === "aws_ecs" ? "e.g. AWS Fargate US-East" : "e.g. GCP Cloud Run US-Central"}
-                  className="text-xs h-9"
+                  className="h-9"
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ct-desc" className="text-xs font-semibold">
+                <Label htmlFor="ct-desc" className="text-sm font-semibold">
                   Description (Optional)
                 </Label>
                 <Input
@@ -295,7 +295,7 @@ export function ComputeTargetDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Production remote container runner"
-                  className="text-xs h-9"
+                  className="h-9"
                 />
               </div>
             </div>
@@ -305,7 +305,7 @@ export function ComputeTargetDialog({
                 <p className="text-xs font-semibold">AWS ECS Fargate Configuration</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">AWS Region</Label>
+                    <Label className="text-sm">AWS Region</Label>
                     <Input
                       value={awsRegion}
                       onChange={(e) => setAwsRegion(e.target.value)}
@@ -315,7 +315,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">ECS Cluster</Label>
+                    <Label className="text-sm">ECS Cluster</Label>
                     <Input
                       value={awsCluster}
                       onChange={(e) => setAwsCluster(e.target.value)}
@@ -325,7 +325,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Task Definition (family or ARN)</Label>
+                    <Label className="text-sm">Task Definition (family or ARN)</Label>
                     <Input
                       value={awsTaskDef}
                       onChange={(e) => setAwsTaskDef(e.target.value)}
@@ -335,7 +335,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Container Name (in Task Def)</Label>
+                    <Label className="text-sm">Container Name (in Task Def)</Label>
                     <Input
                       value={awsContainerName}
                       onChange={(e) => setAwsContainerName(e.target.value)}
@@ -348,7 +348,7 @@ export function ComputeTargetDialog({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">VPC Subnets (comma-separated)</Label>
+                    <Label className="text-sm">VPC Subnets (comma-separated)</Label>
                     <Input
                       value={awsSubnets}
                       onChange={(e) => setAwsSubnets(e.target.value)}
@@ -358,7 +358,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Security Groups (optional)</Label>
+                    <Label className="text-sm">Security Groups (optional)</Label>
                     <Input
                       value={awsSecurityGroups}
                       onChange={(e) => setAwsSecurityGroups(e.target.value)}
@@ -370,7 +370,7 @@ export function ComputeTargetDialog({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div className="space-y-1">
-                    <Label className="text-xs">Capacity / Launch Type</Label>
+                    <Label className="text-sm">Capacity / Launch Type</Label>
                     <Select
                       value={awsLaunchType}
                       onValueChange={(v) => setAwsLaunchType(v as "FARGATE" | "FARGATE_SPOT")}
@@ -379,13 +379,13 @@ export function ComputeTargetDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="FARGATE" className="text-xs">Fargate (On-Demand)</SelectItem>
-                        <SelectItem value="FARGATE_SPOT" className="text-xs">Fargate Spot</SelectItem>
+                        <SelectItem value="FARGATE">Fargate (On-Demand)</SelectItem>
+                        <SelectItem value="FARGATE_SPOT">Fargate Spot</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">CloudWatch Log Group (opt)</Label>
+                    <Label className="text-sm">CloudWatch Log Group (opt)</Label>
                     <Input
                       value={awsLogGroup}
                       onChange={(e) => setAwsLogGroup(e.target.value)}
@@ -400,7 +400,7 @@ export function ComputeTargetDialog({
                       onCheckedChange={setAwsAssignPublicIp}
                       size="sm"
                     />
-                    <Label htmlFor="aws-pub-ip" className="text-xs cursor-pointer">
+                    <Label htmlFor="aws-pub-ip" className="text-sm cursor-pointer">
                       Assign Public IP
                     </Label>
                   </div>
@@ -409,12 +409,12 @@ export function ComputeTargetDialog({
                 {/* AWS Credentials */}
                 <div className="pt-2 border-t border-border/60 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold flex items-center gap-1.5">
+                    <Label className="text-sm font-semibold flex items-center gap-1.5">
                       <Lock className="size-3 text-muted-foreground" />
                       <span>AWS IAM Credentials</span>
                     </Label>
                     {isEditing && targetToEdit?.hasCredentials && (
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400">
                         Saved ({targetToEdit.credentialsPreview}) — leave blank to keep
                       </span>
                     )}
@@ -441,7 +441,7 @@ export function ComputeTargetDialog({
                 <p className="text-xs font-semibold">Google Cloud Run Jobs Configuration</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">GCP Project ID</Label>
+                    <Label className="text-sm">GCP Project ID</Label>
                     <Input
                       value={gcpProjectId}
                       onChange={(e) => setGcpProjectId(e.target.value)}
@@ -451,7 +451,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Region</Label>
+                    <Label className="text-sm">Region</Label>
                     <Input
                       value={gcpRegion}
                       onChange={(e) => setGcpRegion(e.target.value)}
@@ -461,7 +461,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Cloud Run Job Name</Label>
+                    <Label className="text-sm">Cloud Run Job Name</Label>
                     <Input
                       value={gcpJobName}
                       onChange={(e) => setGcpJobName(e.target.value)}
@@ -471,7 +471,7 @@ export function ComputeTargetDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Container Name (optional)</Label>
+                    <Label className="text-sm">Container Name (optional)</Label>
                     <Input
                       value={gcpContainerName}
                       onChange={(e) => setGcpContainerName(e.target.value)}
@@ -484,12 +484,12 @@ export function ComputeTargetDialog({
                 {/* GCP Service Account JSON */}
                 <div className="pt-2 border-t border-border/60 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold flex items-center gap-1.5">
+                    <Label className="text-sm font-semibold flex items-center gap-1.5">
                       <Lock className="size-3 text-muted-foreground" />
                       <span>GCP Service Account Key (JSON)</span>
                     </Label>
                     {isEditing && targetToEdit?.hasCredentials && (
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400">
                         Saved ({targetToEdit.credentialsPreview}) — leave blank to keep
                       </span>
                     )}
@@ -499,7 +499,7 @@ export function ComputeTargetDialog({
                     onChange={(e) => setGcpServiceAccountJson(e.target.value)}
                     rows={4}
                     placeholder='{"type": "service_account", "project_id": "...", "client_email": "...", "private_key": "-----BEGIN PRIVATE KEY-----\n..."}'
-                    className="w-full rounded-md border border-border bg-background p-2 font-mono text-[11px] text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
               </div>
@@ -507,7 +507,7 @@ export function ComputeTargetDialog({
 
             {/* Ingest Base URL */}
             <div className="space-y-1.5">
-              <Label htmlFor="ct-ingest-url" className="text-xs font-semibold">
+              <Label htmlFor="ct-ingest-url" className="text-sm font-semibold">
                 Maakura Public URL (for remote item &amp; log streaming)
               </Label>
               <Input
@@ -515,9 +515,9 @@ export function ComputeTargetDialog({
                 value={ingestBaseUrl}
                 onChange={(e) => setIngestBaseUrl(e.target.value)}
                 placeholder="https://maakura.example.com"
-                className="font-mono text-xs h-9"
+                className="font-mono h-9"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Remote containers stream scraped items, logs, and stats back to{" "}
                 <code className="font-mono">/api/runs/&lt;id&gt;/ingest</code> using a signed per-run token.
               </p>
@@ -532,11 +532,11 @@ export function ComputeTargetDialog({
                   onCheckedChange={setEnabled}
                   size="sm"
                 />
-                <Label htmlFor="ct-enabled" className="text-xs font-medium cursor-pointer">
+                <Label htmlFor="ct-enabled" className="text-sm font-medium cursor-pointer">
                   Compute Target Enabled
                 </Label>
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Assign per spider in Spider Settings or per run
               </span>
             </div>

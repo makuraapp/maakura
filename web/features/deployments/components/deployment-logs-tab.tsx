@@ -144,7 +144,7 @@ export function DeploymentLogsToolbar({
           type="button"
           onClick={() => onLevelFilterChange("all")}
           className={cn(
-            "px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer",
+            "px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer",
             levelFilter === "all"
               ? "bg-foreground text-background"
               : "bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground"
@@ -157,7 +157,7 @@ export function DeploymentLogsToolbar({
           type="button"
           onClick={() => onLevelFilterChange("error")}
           className={cn(
-            "px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1",
+            "px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer flex items-center gap-1",
             levelFilter === "error"
               ? "bg-rose-600 text-white"
               : counts.errors > 0
@@ -173,7 +173,7 @@ export function DeploymentLogsToolbar({
           type="button"
           onClick={() => onLevelFilterChange("warn")}
           className={cn(
-            "px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1",
+            "px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer flex items-center gap-1",
             levelFilter === "warn"
               ? "bg-amber-600 text-white"
               : counts.warnings > 0
@@ -188,7 +188,7 @@ export function DeploymentLogsToolbar({
 
       {/* SSE Connection Indicator if building */}
       {isBuilding && (
-        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-border bg-card text-[11px] font-sans text-muted-foreground">
+        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-border bg-card text-xs font-sans text-muted-foreground">
           {isConnected ? (
             <Wifi className="size-3 text-emerald-500 shrink-0" />
           ) : (
@@ -326,7 +326,7 @@ export function DeploymentLogsTab({
                   isWarn && "text-amber-600 dark:text-amber-400 bg-amber-500/5"
                 )}
               >
-                <span className="w-10 shrink-0 text-right select-none text-[10px] text-muted-foreground/60">
+                <span className="w-10 shrink-0 text-right select-none text-xs text-muted-foreground/60">
                   {originalIndex}
                 </span>
                 <span className="flex-1 whitespace-pre-wrap break-all">{text}</span>

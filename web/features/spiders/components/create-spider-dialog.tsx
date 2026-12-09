@@ -187,7 +187,7 @@ export function CreateSpiderDialog({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0 rounded-sm">
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0 rounded-lg">
           <DialogHeader className="p-5 border-b border-border bg-card space-y-1">
             <div className="flex items-center gap-2.5">
               <FolderGit2 className="size-4.5 shrink-0" />
@@ -195,7 +195,7 @@ export function CreateSpiderDialog({
                 Add Spiders from Monorepo
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Detects Scrapy spiders declared in <code>settings.py</code> (SPIDER_MODULES) and repository files.
             </DialogDescription>
           </DialogHeader>
@@ -204,7 +204,7 @@ export function CreateSpiderDialog({
             {/* Repository Selector if multiple available */}
             {repositories.length > 1 && (
               <div className="space-y-1.5 pb-3 border-b border-border">
-                <label className="text-xs font-semibold text-foreground">
+                <label className="text-sm font-semibold text-foreground">
                   Select Monorepo / Repository:
                 </label>
                 <Select
@@ -221,7 +221,7 @@ export function CreateSpiderDialog({
                   </SelectTrigger>
                   <SelectContent>
                     {repositories.map((r) => (
-                      <SelectItem key={r.id} value={r.id} className="font-mono text-xs">
+                      <SelectItem key={r.id} value={r.id} className="font-mono">
                         {r.fullName || r.full_name || r.name} ({r.defaultBranch || r.default_branch || "main"})
                       </SelectItem>
                     ))}
@@ -253,7 +253,7 @@ export function CreateSpiderDialog({
                     variant="outline"
                     size="sm"
                     onClick={() => loadCrawlersForRepo(activeRepoId)}
-                    className="gap-1.5 text-xs rounded-sm"
+                    className="gap-1.5 rounded-sm"
                   >
                     <RefreshCw className="size-3.5" />
                     <span>Retry Discovery</span>
@@ -274,7 +274,7 @@ export function CreateSpiderDialog({
                     variant="ghost"
                     size="xs"
                     onClick={toggleSelectAll}
-                    className="text-xs font-medium cursor-pointer"
+                    className="font-medium cursor-pointer"
                   >
                     {selectedPaths.size === discoveredList.filter((c) => !c.assignedProjectId || c.assignedProjectId === projectId).length
                       ? "Deselect All"

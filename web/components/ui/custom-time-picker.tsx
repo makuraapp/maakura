@@ -191,7 +191,7 @@ export function CustomTimePicker({
       <div
         ref={containerRef}
         className={cn(
-          "flex h-9 w-full items-center rounded-md border border-input bg-card px-2.5 py-1.5 text-xs text-foreground shadow-2xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring",
+          "flex h-9 w-full items-center rounded-md border border-input bg-card px-2.5 py-1.5 text-sm text-foreground shadow-2xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring",
           disabled && "opacity-50 cursor-not-allowed",
           className
         )}
@@ -208,7 +208,7 @@ export function CustomTimePicker({
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="flex-1 min-w-0 bg-transparent text-xs font-mono outline-none text-foreground placeholder:text-muted-foreground"
+          className="flex-1 min-w-0 bg-transparent text-sm font-mono outline-none text-foreground placeholder:text-muted-foreground"
         />
         <Popover.Trigger
           render={
@@ -247,7 +247,7 @@ export function CustomTimePicker({
             <div className="grid grid-cols-3 divide-x divide-border/50 text-center">
               {/* Hours Column */}
               <div className="px-1">
-                <div className="text-[10px] font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
+                <div className="text-xs font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
                   Hr
                 </div>
                 <div
@@ -279,7 +279,7 @@ export function CustomTimePicker({
 
               {/* Minutes Column */}
               <div className="px-1">
-                <div className="text-[10px] font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
+                <div className="text-xs font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
                   Min
                 </div>
                 <div
@@ -311,7 +311,7 @@ export function CustomTimePicker({
 
               {/* AM / PM Column */}
               <div className="px-1">
-                <div className="text-[10px] font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
+                <div className="text-xs font-semibold text-muted-foreground uppercase pb-1 tracking-wider">
                   Period
                 </div>
                 <div className="h-44 space-y-1 py-0.5">

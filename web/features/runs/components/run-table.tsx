@@ -169,7 +169,7 @@ export function RunTable({
 								setSearch(e.target.value);
 								setPage(1);
 							}}
-							className="pl-9 pr-8 text-xs h-9 font-mono bg-background border-border placeholder:font-sans placeholder:text-[11px] placeholder:text-muted-foreground"
+							className="pl-9 pr-8 h-9 font-mono bg-background border-border placeholder:font-sans placeholder: placeholder:text-muted-foreground"
 						/>
 						{search && (
 							<button
@@ -195,14 +195,14 @@ export function RunTable({
 									setProjectFilter(val || "ALL");
 									setPage(1);
 								}}>
-								<SelectTrigger className="text-xs h-9 w-[150px] sm:w-[160px] shrink-0">
+								<SelectTrigger className="h-9 w-[150px] sm:w-[160px] shrink-0">
 									<FolderGit2 className="size-3.5 text-muted-foreground shrink-0" />
 									<SelectValue placeholder="All Projects" />
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="ALL">All Projects</SelectItem>
 									{availableProjects.map((p) => (
-										<SelectItem key={p.id} value={p.id} className="text-xs">
+										<SelectItem key={p.id} value={p.id}>
 											{p.name}
 										</SelectItem>
 									))}
@@ -217,7 +217,7 @@ export function RunTable({
 									setTimeFilter(val || "ALL");
 									setPage(1);
 								}}>
-								<SelectTrigger className="text-xs h-9 w-[130px] shrink-0">
+								<SelectTrigger className="h-9 w-[130px] shrink-0">
 									<Clock className="size-3.5 text-muted-foreground shrink-0" />
 									<SelectValue placeholder="All Time" />
 								</SelectTrigger>
@@ -236,7 +236,7 @@ export function RunTable({
 								setStatusFilter(val || "ALL");
 								setPage(1);
 							}}>
-							<SelectTrigger className="text-xs h-9 w-[150px] sm:w-[160px] shrink-0">
+							<SelectTrigger className="h-9 w-[150px] sm:w-[160px] shrink-0">
 								<Filter className="size-3.5 text-muted-foreground shrink-0" />
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -265,7 +265,7 @@ export function RunTable({
 									setTimeFilter("ALL");
 									setPage(1);
 								}}
-								className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+								className="h-9 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
 							>
 								Reset
 							</Button>
@@ -282,7 +282,7 @@ export function RunTable({
 				/>
 			:	<div className={`${tableShell} w-full`}>
 					<div className="overflow-x-auto w-full">
-						<table className="w-full text-xs text-left">
+						<table className="w-full text-sm text-left">
 							<thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
 								<tr>
 									<th className="px-4 py-3 whitespace-nowrap">Status</th>
@@ -309,7 +309,7 @@ export function RunTable({
 										</td>
 										<td className="px-4 py-3">
 											{validatingRunIds?.has(run.id) ? (
-												<Badge variant="info" className="text-[10px] px-1.5 py-0">
+												<Badge variant="info" className="text-xs px-1.5 py-0">
 													Validating
 												</Badge>
 											) : (

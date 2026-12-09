@@ -36,18 +36,18 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-sm p-6">
-        <DialogHeader className="space-y-1 pb-1">
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
           <div className="flex items-center gap-2">
             {variant === "destructive" && (
               <AlertTriangle className="size-4 text-destructive shrink-0" />
             )}
-            <DialogTitle className="text-base font-bold text-foreground">
+            <DialogTitle>
               {title}
             </DialogTitle>
           </div>
           {description && (
-            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+            <DialogDescription>
               {description}
             </DialogDescription>
           )}

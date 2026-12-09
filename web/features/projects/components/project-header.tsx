@@ -58,7 +58,7 @@ export function ProjectHeader({ project, actionSlot, backHref = "/projects" }: P
               size="sm"
               variant="outline"
               onClick={() => setMigrationOpen(true)}
-              className="gap-1.5 text-xs font-medium cursor-pointer"
+              className="gap-1.5 font-medium cursor-pointer"
               title="Migrate spiders, deployments, schedules, runs, and items from Zyte"
             >
               <RotateCcw className="size-3.5 text-muted-foreground" />

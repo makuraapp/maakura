@@ -25,8 +25,8 @@ export default function ErrorState({
       <div className="flex size-10 items-center justify-center rounded-md bg-destructive/10 text-destructive">
         <AlertTriangle className="size-5" />
       </div>
-      <h2 className="text-sm font-semibold text-foreground tracking-tight">{title}</h2>
-      <p className="text-xs text-muted-foreground max-w-md leading-relaxed">{description}</p>
+      <h2 className="text-base font-semibold text-foreground tracking-tight">{title}</h2>
+      <p className="text-sm text-muted-foreground max-w-md leading-relaxed">{description}</p>
       {reset && (
         <Button
           variant="outline"

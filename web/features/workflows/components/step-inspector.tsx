@@ -92,7 +92,7 @@ export function StepInspector({
             <h3 className="text-sm font-semibold text-foreground truncate">
               {step.name || `Step ${index + 1}`}
             </h3>
-            <p className="text-[11px] text-muted-foreground truncate">Configure spider execution</p>
+            <p className="text-xs text-muted-foreground truncate">Configure spider execution</p>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -123,7 +123,7 @@ export function StepInspector({
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {/* Step Name */}
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-foreground">Step Label</Label>
+          <Label className="text-sm font-semibold text-foreground">Step Label</Label>
           <Input
             value={step.name}
             onChange={(e) => onUpdate({ ...step, name: e.target.value })}
@@ -140,7 +140,7 @@ export function StepInspector({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">Spider Project</Label>
+            <Label className="text-sm text-muted-foreground">Spider Project</Label>
             <Select
               value={step.projectId || ""}
               onValueChange={(val) => {
@@ -152,7 +152,7 @@ export function StepInspector({
               </SelectTrigger>
               <SelectContent>
                 {projects.map((p) => (
-                  <SelectItem key={p.id} value={p.id} className="text-xs">
+                  <SelectItem key={p.id} value={p.id}>
                     {p.name}
                   </SelectItem>
                 ))}
@@ -161,7 +161,7 @@ export function StepInspector({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">Target Spider</Label>
+            <Label className="text-sm text-muted-foreground">Target Spider</Label>
             <Select
               value={step.spiderId || ""}
               onValueChange={handleSpiderSelect}
@@ -180,9 +180,9 @@ export function StepInspector({
               </SelectTrigger>
               <SelectContent>
                 {availableSpiders.map((c) => (
-                  <SelectItem key={c.id} value={c.id} className="text-xs">
+                  <SelectItem key={c.id} value={c.id}>
                     <span className="font-medium">{c.name}</span>{" "}
-                    <span className="text-[11px] text-muted-foreground font-mono">
+                    <span className="text-xs text-muted-foreground font-mono">
                       ({c.spiderName})
                     </span>
                   </SelectItem>
@@ -192,7 +192,7 @@ export function StepInspector({
           </div>
 
           {step.spiderName && (
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-mono bg-background border rounded px-2 py-1">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono bg-background border rounded px-2 py-1">
               <span className="text-emerald-500 font-bold">&#x2713;</span>
               <span>spider: {step.spiderName}</span>
             </div>
@@ -302,7 +302,7 @@ export function StepInspector({
                   variant="outline"
                   size="xs"
                   onClick={handleAddFieldMapping}
-                  className="h-6 text-[11px] gap-1 px-2 cursor-pointer shrink-0"
+                  className="h-6 text-xs gap-1 px-2 cursor-pointer shrink-0"
                 >
                   <Plus className="size-3" />
                   <span>Add Field</span>
@@ -328,7 +328,7 @@ export function StepInspector({
               ) : (
                 <div className="space-y-3 pt-2 border-t border-border/60">
                   <div className="space-y-1.5">
-                    <Label className="text-[11px] text-muted-foreground">Mode</Label>
+                    <Label className="text-sm text-muted-foreground">Mode</Label>
                     <Select
                       value={step.inputMapping.mode || "field"}
                       onValueChange={(val: any) =>
@@ -342,13 +342,13 @@ export function StepInspector({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="field" className="text-xs">
+                        <SelectItem value="field">
                           Field Extraction (Multi-field mapping)
                         </SelectItem>
-                        <SelectItem value="items_json" className="text-xs">
+                        <SelectItem value="items_json">
                           Raw Items JSON (pass all scraped items)
                         </SelectItem>
-                        <SelectItem value="run_id" className="text-xs">
+                        <SelectItem value="run_id">
                           Previous Run ID (pass crawl run UUID)
                         </SelectItem>
                       </SelectContent>
@@ -363,7 +363,7 @@ export function StepInspector({
                           className="p-2.5 rounded-md border border-border/80 bg-background space-y-2 relative"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                               Field Mapping #{mIdx + 1}
                             </span>
                             <Button
@@ -379,7 +379,7 @@ export function StepInspector({
                           </div>
 
                           <div className="space-y-1">
-                            <Label className="text-[10px] text-muted-foreground">
+                            <Label className="text-sm text-muted-foreground">
                               Source Field(s)
                             </Label>
                             <Input
@@ -390,14 +390,14 @@ export function StepInspector({
                               placeholder="e.g. product_url, url"
                               className="h-7 text-xs font-mono bg-background"
                             />
-                            <p className="text-[9px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               Comma-separated fallback fields (e.g. <code className="text-primary">product_url, url</code>)
                             </p>
                           </div>
 
                           <div className="grid grid-cols-2 gap-2">
                             <div className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground">
+                              <Label className="text-sm text-muted-foreground">
                                 Target Argument
                               </Label>
                               <Input
@@ -411,7 +411,7 @@ export function StepInspector({
                             </div>
 
                             <div className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground">
+                              <Label className="text-sm text-muted-foreground">
                                 Pass Format
                               </Label>
                               <Select
@@ -424,13 +424,13 @@ export function StepInspector({
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="json" className="text-xs font-mono">
+                                  <SelectItem value="json" className="font-mono">
                                     JSON Array
                                   </SelectItem>
-                                  <SelectItem value="comma_separated" className="text-xs font-mono">
+                                  <SelectItem value="comma_separated" className="font-mono">
                                     Comma-delimited
                                   </SelectItem>
-                                  <SelectItem value="first" className="text-xs font-mono">
+                                  <SelectItem value="first" className="font-mono">
                                     Single / First
                                   </SelectItem>
                                 </SelectContent>
@@ -438,7 +438,7 @@ export function StepInspector({
                             </div>
                           </div>
 
-                          <p className="text-[10px] text-muted-foreground font-mono">
+                          <p className="text-xs text-muted-foreground font-mono">
                             CLI: <code className="text-primary">-a {mapping.targetArg || "arg"}=...</code>
                           </p>
                         </div>
@@ -446,7 +446,7 @@ export function StepInspector({
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <Label className="text-[11px] text-muted-foreground">
+                      <Label className="text-sm text-muted-foreground">
                         Target Argument for this Spider
                       </Label>
                       <Input
@@ -460,7 +460,7 @@ export function StepInspector({
                         placeholder="e.g. start_urls or items"
                         className="h-8 text-xs font-mono bg-background"
                       />
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Injected into Scrapy CLI as{" "}
                         <code className="font-mono text-primary">
                           -a {step.inputMapping.targetArg || "target"}=...

@@ -21,8 +21,8 @@ export function ErrorState({
       <div className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-3">
         <AlertCircle className="size-5" />
       </div>
-      <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
-      <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">{message}</p>
+      <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+      <p className="text-sm text-muted-foreground max-w-sm mt-1 mb-4">{message}</p>
       {retry && (
         <Button variant="outline" size="sm" onClick={retry} className="gap-1.5">
           <RotateCcw className="size-3.5" />

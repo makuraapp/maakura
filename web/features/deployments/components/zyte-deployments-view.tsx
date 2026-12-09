@@ -77,11 +77,11 @@ export function ZyteDeploymentsView({
     <div className="space-y-4 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <h3 className="text-base font-semibold text-foreground tracking-tight flex items-center gap-2">
             <Layers className="size-4 text-primary" />
             <span>Zyte Cloud Deployments ({deployments.length})</span>
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Project code versions and spider packages deployed on Zyte Scrapy Cloud.
           </p>
         </div>
@@ -91,7 +91,7 @@ export function ZyteDeploymentsView({
           size="sm"
           onClick={fetchDeployments}
           disabled={loading}
-          className="gap-1.5 cursor-pointer text-xs self-start sm:self-auto"
+          className="gap-1.5 cursor-pointer self-start sm:self-auto"
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
           <span>Refresh</span>

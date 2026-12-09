@@ -223,7 +223,7 @@ export function RequestDetailsSheet({
                 <Globe className="size-3.5" />
                 <span>Request</span>
                 {hasQueryParams && (
-                  <span className="text-[11px] px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
+                  <span className="text-xs px-1.5 py-0.2 rounded-full font-mono bg-muted text-muted-foreground group-data-active/tab:bg-primary/20 group-data-active/tab:text-primary group-data-[state=active]/tab:bg-primary/20 group-data-[state=active]/tab:text-primary ml-0.5 transition-colors">
                     {Object.keys(queryParams).length}
                   </span>
                 )}
@@ -263,7 +263,7 @@ export function RequestDetailsSheet({
 
                 {hasQueryParams ? (
                   <div className="rounded-md border border-border overflow-hidden">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-sm">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
                           <th className="text-left font-medium text-muted-foreground px-3 py-1.5 w-1/3">Key</th>
@@ -301,7 +301,7 @@ export function RequestDetailsSheet({
                       variant="ghost"
                       size="sm"
                       onClick={() => handleCopy(request.requestPayload || "", "body")}
-                      className="h-6 text-[11px] gap-1 px-2"
+                      className="h-6 text-xs gap-1 px-2"
                     >
                       {copiedBody ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
                       <span>Copy Payload</span>
@@ -327,7 +327,7 @@ export function RequestDetailsSheet({
 
                 {hasCookies ? (
                   <div className="rounded-md border border-border overflow-hidden">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-sm">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
                           <th className="text-left font-medium text-muted-foreground px-3 py-1.5 w-1/3">Cookie Name</th>
@@ -361,7 +361,7 @@ export function RequestDetailsSheet({
               {/* Response Status & Summary */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <div className="p-3 rounded-md border border-border bg-card">
-                  <span className="text-[11px] text-muted-foreground font-medium">Status Code</span>
+                  <span className="text-xs text-muted-foreground font-medium">Status Code</span>
                   <div className="mt-1 flex items-center gap-1.5">
                     <Badge variant="outline" className={`font-mono text-xs font-semibold ${getStatusBadgeClass(request.status)}`}>
                       {request.status ?? "None"}
@@ -371,7 +371,7 @@ export function RequestDetailsSheet({
                 </div>
 
                 <div className="p-3 rounded-md border border-border bg-card">
-                  <span className="text-[11px] text-muted-foreground font-medium">Response Size</span>
+                  <span className="text-xs text-muted-foreground font-medium">Response Size</span>
                   <p className="mt-1 font-mono text-xs font-semibold text-foreground">
                     {formatBytes(request.responseSize)}
                     {request.responseSize ? ` (${request.responseSize.toLocaleString()} B)` : ""}
@@ -379,7 +379,7 @@ export function RequestDetailsSheet({
                 </div>
 
                 <div className="p-3 rounded-md border border-border bg-card col-span-2 sm:col-span-1">
-                  <span className="text-[11px] text-muted-foreground font-medium">Duration</span>
+                  <span className="text-xs text-muted-foreground font-medium">Duration</span>
                   <p className="mt-1 font-mono text-xs font-semibold text-foreground">
                     {request.durationMs !== null && request.durationMs !== undefined ? `${request.durationMs} ms` : "-"}
                   </p>
@@ -398,7 +398,7 @@ export function RequestDetailsSheet({
                       variant="ghost"
                       size="sm"
                       onClick={() => handleCopy(formattedResponseBody || request.responsePreview || "", "body")}
-                      className="h-6 text-[11px] gap-1 px-2"
+                      className="h-6 text-xs gap-1 px-2"
                     >
                       {copiedBody ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
                       <span>Copy Body</span>
@@ -434,7 +434,7 @@ export function RequestDetailsSheet({
 
                 {hasReqHeaders ? (
                   <div className="rounded-md border border-border overflow-hidden">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-sm">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
                           <th className="text-left font-medium text-muted-foreground px-3 py-1.5 w-1/3">Header</th>
@@ -468,7 +468,7 @@ export function RequestDetailsSheet({
 
                 {hasResHeaders ? (
                   <div className="rounded-md border border-border overflow-hidden">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-sm">
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
                           <th className="text-left font-medium text-muted-foreground px-3 py-1.5 w-1/3">Header</th>
@@ -517,7 +517,7 @@ export function RequestDetailsSheet({
                 {generateCurl()}
               </pre>
 
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Run this command in your terminal to reproduce the exact HTTP request made by this crawler.
               </p>
             </div>

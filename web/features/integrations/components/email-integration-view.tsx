@@ -104,65 +104,65 @@ export function EmailIntegrationView({ canManage = true }: { canManage?: boolean
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Host</label>
+                  <label className="text-sm font-semibold text-foreground block">Host</label>
                   <Input
                     value={smtp.host || ""}
                     onChange={(e) => setSmtp((s) => ({ ...s, host: e.target.value }))}
                     placeholder="smtp.example.com"
-                    className="h-9 text-xs"
+                    className="h-9"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Port</label>
+                  <label className="text-sm font-semibold text-foreground block">Port</label>
                   <Input
                     type="number"
                     value={smtp.port || 587}
                     onChange={(e) => setSmtp((s) => ({ ...s, port: Number(e.target.value) }))}
-                    className="h-9 text-xs"
+                    className="h-9"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Username</label>
+                  <label className="text-sm font-semibold text-foreground block">Username</label>
                   <Input
                     value={smtp.username || ""}
                     onChange={(e) => setSmtp((s) => ({ ...s, username: e.target.value }))}
-                    className="h-9 text-xs"
+                    className="h-9"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Password</label>
+                  <label className="text-sm font-semibold text-foreground block">Password</label>
                   <PasswordInput
                     value={smtp.password || ""}
                     onChange={(e) => setSmtp((s) => ({ ...s, password: e.target.value }))}
                     placeholder="••••••••"
-                    className="h-9 text-xs"
+                    className="h-9"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">From Address</label>
+                  <label className="text-sm font-semibold text-foreground block">From Address</label>
                   <Input
                     value={smtp.fromAddress || ""}
                     onChange={(e) => setSmtp((s) => ({ ...s, fromAddress: e.target.value }))}
                     placeholder="MAAKURA <noreply@example.com>"
-                    className="h-9 text-xs"
+                    className="h-9"
                   />
                   <p className="text-xs text-muted-foreground">The sender email address appearing in the From header.</p>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-foreground block">Default Alert Recipient</label>
+                  <label className="text-sm font-semibold text-foreground block">Default Alert Recipient</label>
                   <Input
                     value={smtp.defaultRecipient || ""}
                     onChange={(e) => setSmtp((s) => ({ ...s, defaultRecipient: e.target.value }))}
                     placeholder="alerts@yourdomain.com"
-                    className="h-9 text-xs"
+                    className="h-9"
                   />
                   <p className="text-xs text-muted-foreground">The email address that receives deployment and crawl notifications.</p>
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
                 <Switch
                   checked={Boolean(smtp.useTls)}
                   onCheckedChange={(v) => setSmtp((s) => ({ ...s, useTls: v }))}
@@ -182,7 +182,7 @@ export function EmailIntegrationView({ canManage = true }: { canManage?: boolean
                     size="sm"
                     disabled={testing || !smtp.host}
                     onClick={handleTest}
-                    className="h-8 text-xs gap-1.5 cursor-pointer shrink-0"
+                    className="h-8 gap-1.5 cursor-pointer shrink-0"
                   >
                     {testing && <Loader2 className="size-3 animate-spin" />}
                     <span>Send Test Email</span>

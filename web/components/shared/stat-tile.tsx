@@ -196,8 +196,8 @@ function MiniRadialGauge({
 
   return (
     <div className="shrink-0 flex items-center gap-2 select-none">
-      <div className="relative w-[44px] h-[44px] flex items-center justify-center">
-        <svg width="44" height="44" viewBox="0 0 44 44" className="rotate-[-90deg]">
+      <div className="relative w-[48px] h-[48px] flex items-center justify-center">
+        <svg width="48" height="48" viewBox="0 0 44 44" className="rotate-[-90deg]">
           <circle
             cx="22"
             cy="22"
@@ -219,12 +219,12 @@ function MiniRadialGauge({
             fill="none"
           />
         </svg>
-        <span className="absolute text-[11px] font-bold font-sans text-foreground">
+        <span className="absolute text-xs font-bold font-sans tabular-nums text-foreground">
           {Math.round(clamped)}%
         </span>
       </div>
       {label && (
-        <span className="text-[11px] font-medium text-muted-foreground max-w-[50px] leading-tight">
+        <span className="text-xs font-medium text-muted-foreground max-w-[60px] leading-tight">
           {label}
         </span>
       )}
@@ -305,7 +305,7 @@ export function StatTile({
             <div className="flex items-center gap-1.5 text-xs font-medium truncate pt-0.5">
               <span
                 className={cn(
-                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border",
+                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold border",
                   trend.isPositive !== false
                     ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/40"
                     : "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200/60 dark:border-rose-800/40"
@@ -319,14 +319,14 @@ export function StatTile({
                 <span>{trend.value}</span>
               </span>
               {trend.label && (
-                <span className="text-[11px] text-muted-foreground truncate">
+                <span className="text-xs text-muted-foreground truncate">
                   {trend.label}
                 </span>
               )}
             </div>
           ) : description ? (
             /* Clean subtle secondary text when no trend pill is needed */
-            <div className="text-[11px] text-muted-foreground truncate pt-0.5">
+            <div className="text-xs text-muted-foreground truncate pt-0.5">
               {description}
             </div>
           ) : null}
