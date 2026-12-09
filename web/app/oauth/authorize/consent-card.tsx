@@ -106,7 +106,7 @@ export function OAuthConsentCard({
         setSubmitting(null)
         window.setTimeout(() => {
           window.location.href = data.redirectTo
-        }, 1500)
+        }, 5000)
         return
       }
       window.location.href = data.redirectTo
