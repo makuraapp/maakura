@@ -55,8 +55,11 @@ class WorkerScheduler:
         self.zyte_sync_interval = 5.0
 
         self._executor = ThreadPoolExecutor(
-            max_workers=self.max_concurrency, thread_name_prefix="crawl-worker"
+            max_workers=max(self.max_concurrency, 64), thread_name_prefix="crawl-worker"
         )
+        self._effective_max_concurrency = self.max_concurrency
+        self._concurrency_refresh_interval = 10.0
+        self._last_concurrency_refresh_time = 0.0
         self._active_runs: Dict[uuid.UUID, Future] = {}
         self._running = False
         self._last_reconcile_time = 0.0
@@ -134,8 +137,12 @@ class WorkerScheduler:
                     if built > 0:
                         continue  # Check for more deployments or runs immediately
 
-                # 5. If capacity available, try claiming a queued run
-                available_slots = self.max_concurrency - len(self._active_runs)
+                # 5. Refresh dynamic global concurrency setting and claim queued run if capacity available
+                if now - self._last_concurrency_refresh_time >= self._concurrency_refresh_interval:
+                    self._refresh_max_concurrency()
+                    self._last_concurrency_refresh_time = now
+
+                available_slots = self._effective_max_concurrency - len(self._active_runs)
                 if available_slots > 0:
                     claimed_run = self.queue.claim_next_run(self.worker_id)
                     if claimed_run:
@@ -159,6 +166,31 @@ class WorkerScheduler:
         log.info("shutting_down_executor", active_runs_count=len(self._active_runs))
         self._executor.shutdown(wait=True)
         log.info("worker_stopped")
+
+    def _refresh_max_concurrency(self) -> None:
+        """Reads MAX_CONCURRENT_RUNS from system_settings so global concurrency can be adjusted live."""
+        try:
+            from sqlalchemy import text
+            from src.database.session import get_db_session
+
+            with get_db_session() as db:
+                row = db.execute(
+                    text("SELECT value FROM system_settings WHERE key = 'MAX_CONCURRENT_RUNS' LIMIT 1")
+                ).fetchone()
+                if row and row[0]:
+                    parsed = int(str(row[0]).strip())
+                    if parsed >= 1:
+                        if parsed != self._effective_max_concurrency:
+                            logger.info(
+                                "updated_max_concurrency",
+                                previous=self._effective_max_concurrency,
+                                current=parsed,
+                            )
+                        self._effective_max_concurrency = parsed
+                        return
+        except Exception:
+            pass
+        self._effective_max_concurrency = self.max_concurrency
 
     def _check_completed_runs(self) -> None:
         """Removes finished futures from active map."""

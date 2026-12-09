@@ -292,7 +292,8 @@ describe("MCP Server Core", () => {
       "sync_github_repositories",
       "list_github_repositories",
       "update_project",
-      "delete_project",
+      "get_platform_settings",
+      "update_platform_settings",
       "discover_spiders",
       "add_spider",
       "sync_spiders",
@@ -301,6 +302,7 @@ describe("MCP Server Core", () => {
     ]) {
       expect(names).toContain(expected)
     }
+    expect(names).not.toContain("delete_project")
   })
 
   it("executes add_spider and delete_spider tool calls", async () => {
