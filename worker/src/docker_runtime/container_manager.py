@@ -137,6 +137,13 @@ class ContainerManager:
             "mem_limit": mem_limit_bytes,
             "nano_cpus": nano_cpus,
             "pids_limit": pids_limit,
+            "log_config": {
+                "type": "json-file",
+                "config": {
+                    "max-size": "5m",
+                    "max-file": "1",
+                },
+            },
         }
         if working_dir:
             create_kwargs["working_dir"] = working_dir

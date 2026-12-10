@@ -259,6 +259,25 @@ class DeploymentBuilder:
             if not self.docker_client:
                 raise RuntimeError("Docker daemon client is not available on worker")
 
+            # Ensure a lean .dockerignore exists so VCS/cache/venv files aren't copied into the image
+            dockerignore_path = os.path.join(workspace_dir, ".dockerignore")
+            if not os.path.exists(dockerignore_path):
+                with open(dockerignore_path, "w", encoding="utf-8") as di:
+                    di.write(
+                        ".git\n"
+                        ".github\n"
+                        "**/__pycache__\n"
+                        "**/*.pyc\n"
+                        "**/*.pyo\n"
+                        ".venv\n"
+                        "venv\n"
+                        "node_modules\n"
+                        ".pytest_cache\n"
+                        ".mypy_cache\n"
+                        "tests\n"
+                        "*.egg-info\n"
+                    )
+
             # Execute Docker build with log streaming
             build_output, build_err = self._docker_build_image(workspace_dir, image_tag, build_logs, deployment_id)
             if build_err:

@@ -539,6 +539,20 @@ def _has_playwright_spec(
     return False
 
 
+def _needs_libpq(workspace_dir: str) -> bool:
+    """Return True if dependency manifests reference psycopg/psycopg2."""
+    for fname in ("requirements.txt", "pyproject.toml", "Pipfile", "setup.py", "setup.cfg"):
+        fpath = os.path.join(workspace_dir, fname)
+        if os.path.isfile(fpath):
+            try:
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    if "psycopg" in f.read().lower():
+                        return True
+            except Exception:
+                pass
+    return False
+
+
 def generate_dockerfile_content(
     workspace_dir: str,
     settings_module: Optional[str] = None,
@@ -546,33 +560,34 @@ def generate_dockerfile_content(
     spider_name: Optional[str] = None,
     spider_path: Optional[str] = None,
 ) -> str:
-    """Generate a Dockerfile tailored to what the target spider actually needs."""
+    """Generate a lean multi-stage Dockerfile tailored to what the target spider actually needs."""
     sources = detect_dependency_sources(workspace_dir)
     has_playwright = _has_playwright_spec(
         workspace_dir, spider_name=spider_name, spider_path=spider_path
     )
 
-    deps_install_cmd = "pip install --no-cache-dir -r requirements.txt"
+    venv_pip = "/opt/venv/bin/pip"
+    deps_install_cmd = f"{venv_pip} install --no-cache-dir --no-compile -r requirements.txt"
 
-    # Check for poetry lock file
+    # Check for poetry / pipenv / uv / pyproject
     if sources.get("poetry.lock"):
         deps_install_cmd = (
-            "pip install --no-cache-dir poetry && "
-            "poetry config virtualenvs.create false && "
-            "poetry install --no-interaction --no-ansi --no-root"
+            f"{venv_pip} install --no-cache-dir --no-compile poetry && "
+            "/opt/venv/bin/poetry config virtualenvs.create false && "
+            "PATH=\"/opt/venv/bin:$PATH\" /opt/venv/bin/poetry install --no-interaction --no-ansi --no-root"
         )
     elif sources.get("Pipfile.lock") and sources.get("Pipfile"):
         deps_install_cmd = (
-            "pip install --no-cache-dir pipenv && "
-            "pipenv sync --system"
+            f"{venv_pip} install --no-cache-dir --no-compile pipenv && "
+            "VIRTUAL_ENV=/opt/venv PATH=\"/opt/venv/bin:$PATH\" /opt/venv/bin/pipenv sync"
         )
     elif sources.get("uv.lock"):
         deps_install_cmd = (
-            "pip install --no-cache-dir uv && "
-            "uv pip install --system -r pyproject.toml"
+            f"{venv_pip} install --no-cache-dir --no-compile uv && "
+            "VIRTUAL_ENV=/opt/venv /opt/venv/bin/uv pip install --no-cache -r pyproject.toml"
         )
     elif sources.get("pyproject.toml"):
-        deps_install_cmd = "pip install --no-cache-dir -e ."
+        deps_install_cmd = f"{venv_pip} install --no-cache-dir --no-compile -e ."
 
     extra_paths = ["/app", "/app/crawlers", "/app/sources", "/app/spiders"]
     if settings_module:
@@ -580,49 +595,78 @@ def generate_dockerfile_content(
         if len(parts) >= 2:
             extra_paths.append("/app/" + "/".join(parts[:-1]))
     if project_name:
-        extra_paths.append(f"/app/{project_name}")
+        proj_path = f"/app/{project_name}"
+        if proj_path not in extra_paths:
+            extra_paths.append(proj_path)
 
     pythonpath = ":".join(extra_paths)
 
-    dockerfile = (
-        "FROM python:3.12-slim\n"
-        "WORKDIR /app\n"
-        "RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev && rm -rf /var/lib/apt/lists/*\n"
-    )
-
     # Copy dependency files based on what's available
     copy_files = []
-    if sources.get("requirements.txt"):
-        copy_files.append("requirements.txt")
-    if sources.get("pyproject.toml"):
-        copy_files.append("pyproject.toml")
-    if sources.get("Pipfile"):
-        copy_files.append("Pipfile")
-    if sources.get("Pipfile.lock"):
-        copy_files.append("Pipfile.lock")
-    if sources.get("poetry.lock"):
-        copy_files.append("poetry.lock")
-    if sources.get("uv.lock"):
-        copy_files.append("uv.lock")
-    if sources.get("setup.py"):
-        copy_files.append("setup.py")
-    if sources.get("setup.cfg"):
-        copy_files.append("setup.cfg")
+    for fname in (
+        "requirements.txt",
+        "pyproject.toml",
+        "Pipfile",
+        "Pipfile.lock",
+        "poetry.lock",
+        "uv.lock",
+        "setup.py",
+        "setup.cfg",
+    ):
+        if sources.get(fname):
+            copy_files.append(fname)
 
-    if copy_files:
-        dockerfile += f"COPY {' '.join(copy_files)} ./\n"
-    dockerfile += f"RUN {deps_install_cmd}\n"
+    copy_deps_line = f"COPY {' '.join(copy_files)} ./\n" if copy_files else ""
+
+    venv_cleanup_cmd = (
+        "rm -rf /opt/venv/lib/python3.12/site-packages/pip* "
+        "/opt/venv/lib/python3.12/site-packages/setuptools* "
+        "/opt/venv/lib/python3.12/site-packages/wheel* "
+        "/opt/venv/bin/pip* && "
+        "find /opt/venv -type d \\( -name test -o -name tests -o -name __pycache__ \\) -exec rm -rf {} + && "
+        "find /opt/venv -type f \\( -name '*.pyc' -o -name '*.pyo' -o -name '*.a' -o -name '*.c' -o -name '*.h' \\) -delete && "
+        "find /opt/venv -name '*.so*' -type f -exec strip --strip-unneeded {} + 2>/dev/null || true"
+    )
+
+    needs_libpq = _needs_libpq(workspace_dir)
+    builder_apt = "gcc binutils" + (" libpq-dev" if needs_libpq else "")
+    runtime_apt_line = (
+        "RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*\n"
+        if needs_libpq
+        else ""
+    )
+
+    dockerfile = (
+        "FROM python:3.12-slim AS builder\n"
+        "WORKDIR /app\n"
+        f"RUN apt-get update && apt-get install -y --no-install-recommends {builder_apt} && rm -rf /var/lib/apt/lists/*\n"
+        "RUN python3 -m venv /opt/venv\n"
+        f"{copy_deps_line}"
+        f"RUN {deps_install_cmd} && {venv_cleanup_cmd}\n"
+        "\n"
+        "FROM python:3.12-slim\n"
+        "WORKDIR /app\n"
+        f"{runtime_apt_line}"
+        "COPY --from=builder /opt/venv /opt/venv\n"
+        'ENV PATH="/opt/venv/bin:$PATH"\n'
+    )
+
     if has_playwright:
         browser = _detect_playwright_browser(
             workspace_dir, spider_name=spider_name, spider_path=spider_path
         )
         dockerfile += (
             "ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright\n"
-            f"RUN playwright install --with-deps {browser} && chmod -R 777 /ms-playwright\n"
+            f"RUN playwright install --with-deps {browser} && chmod -R 777 /ms-playwright && rm -rf /var/lib/apt/lists/*\n"
         )
-    dockerfile += "COPY . .\n"
-    dockerfile += f"ENV PYTHONUNBUFFERED=1\n"
-    dockerfile += f"ENV PYTHONPATH={pythonpath}\n"
+
+    dockerfile += (
+        "COPY . .\n"
+        "ENV PYTHONUNBUFFERED=1\n"
+        "ENV PYTHONDONTWRITEBYTECODE=1\n"
+        "ENV MALLOC_ARENA_MAX=2\n"
+        f"ENV PYTHONPATH={pythonpath}\n"
+    )
     if has_playwright:
         dockerfile += "ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright\n"
     dockerfile += 'CMD ["scrapy", "list"]\n'

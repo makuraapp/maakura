@@ -43,6 +43,10 @@ def build_scrapy_command(
     # Additional custom settings + Injected platform request/response telemetry
     settings_to_apply = dict(extra_settings or {})
 
+    # Low-overhead defaults that preserve all scraping & telemetry features
+    settings_to_apply.setdefault("TELNETCONSOLE_ENABLED", False)
+    settings_to_apply.setdefault("REACTOR_THREADPOOL_MAXSIZE", 4)
+
     # Inject platform telemetry middleware for full request & response details
     # Priority 585 ensures it runs after HttpCompressionMiddleware (590) on response decompression
     # NOTE: register ONLY as a downloader middleware. The extension is the same
@@ -84,8 +88,10 @@ def build_environment_variables(
     """Constructs environment variables to be passed into the container."""
     env = dict(extra_env or {})
 
-    # Ensure Python unbuffered mode
+    # Ensure Python unbuffered mode and suppress runtime .pyc writes / glibc arena bloat
     env["PYTHONUNBUFFERED"] = "1"
+    env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    env.setdefault("MALLOC_ARENA_MAX", "2")
     env.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/ms-playwright")
 
     # Assemble PYTHONPATH including standard Scrapy project roots and spider modules

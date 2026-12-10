@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import deque
+import hashlib
 import io
 import json
 import logging
@@ -118,28 +120,14 @@ class DockerExecutionBackend:
                 pkg = parts[0]
                 settings_module = f"{pkg}.settings"
 
-        # Prepare platform_telemetry module in run_dir so Scrapy container can import it
+        # Runtime modules (platform_telemetry.py and optional platform_proxy.py) are
+        # injected directly into /tmp/platform_runtime via _inject_runtime_files below,
+        # avoiding duplicate writes into the host run_dir on every crawl.
         telemetry_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "telemetry.py"
-        try:
-            telemetry_target = run_dir / "platform_telemetry.py"
-            if telemetry_src.exists():
-                shutil.copy2(telemetry_src, telemetry_target)
-        except Exception as tel_err:
-            logger.debug(f"Could not copy telemetry script to {run_dir}: {tel_err}")
-
-        # Prepare platform_proxy module + config in run_dir when proxy is enabled
         proxy_src = Path(__file__).resolve().parent.parent / "scrapy_integration" / "proxy.py"
         proxy_enabled = bool(
             isinstance(run.proxy_config, dict) and run.proxy_config.get("enabled", False)
         )
-        if proxy_enabled:
-            try:
-                if proxy_src.exists():
-                    shutil.copy2(proxy_src, run_dir / "platform_proxy.py")
-                with open(run_dir / "platform_proxy_config.json", "w", encoding="utf-8") as pfh:
-                    json.dump(run.proxy_config, pfh)
-            except Exception as proxy_err:
-                logger.warning(f"Could not prepare proxy middleware for run {run_id}: {proxy_err}")
 
         # Collect extra PYTHONPATH entries based on settings_module, project_name, crawler path
         # Include /tmp/platform_runtime so injected runtime modules work even in Docker-in-Docker
@@ -273,10 +261,15 @@ class DockerExecutionBackend:
         except Exception:
             pass
         items_file_offset = 0
-        seen_item_hashes: set[str] = set()
+        seen_item_hashes: set[bytes] = set()
+        items_from_file_seen = False
+
+        def _item_digest(norm: dict[str, Any]) -> bytes:
+            raw = json.dumps(norm, sort_keys=True, default=str).encode("utf-8")
+            return hashlib.blake2b(raw, digest_size=16).digest()
 
         def poll_new_items():
-            nonlocal items_file_offset
+            nonlocal items_file_offset, items_from_file_seen
             if not item_callback or not items_file.exists():
                 return
             try:
@@ -291,7 +284,7 @@ class DockerExecutionBackend:
                             data = json.loads(line)
                             if isinstance(data, dict):
                                 norm = ScrapyCollector.normalize_item(data)
-                                h = json.dumps(norm, sort_keys=True)
+                                h = _item_digest(norm)
                                 if h not in seen_item_hashes:
                                     seen_item_hashes.add(h)
                                     new_items.append(norm)
@@ -299,6 +292,7 @@ class DockerExecutionBackend:
                             pass
                     items_file_offset = f.tell()
                 if new_items:
+                    items_from_file_seen = True
                     item_callback(new_items)
             except Exception as e:
                 logger.debug(f"Live item poll error for run {run_id}: {e}")
@@ -336,30 +330,32 @@ class DockerExecutionBackend:
             except Exception as e:
                 logger.debug(f"Live request poll error for run {run_id}: {e}")
 
-        recent_log_window: list[str] = []
+        recent_log_window: deque[str] = deque(maxlen=250)
 
         def log_streamer():
+            disk_log_buf: list[str] = []
             try:
                 for stream_name, line in self.container_manager.stream_logs(container):
                     all_logs.append(line)
-                    self.storage.write_log(run_id, line + "\n", append=True)
+                    disk_log_buf.append(line)
+                    if len(disk_log_buf) >= 32:
+                        self.storage.write_log(run_id, "\n".join(disk_log_buf) + "\n", append=True)
+                        disk_log_buf.clear()
                     if log_callback:
                         try:
                             log_callback(stream_name, line)
                         except Exception:
                             pass
-                    # Live item streaming from log stream
-                    if item_callback:
+                    # Fallback live item streaming from log stream only when items.jsonl
+                    # has not yet produced items (avoids O(N*250) regex rescans per line)
+                    if item_callback and not items_from_file_seen:
                         recent_log_window.append(line)
-                        if len(recent_log_window) > 250:
-                            recent_log_window.pop(0)
-
                         if "}" in line or "Scraped from" in line or "Scraped item" in line:
                             try:
-                                extracted = ScrapyCollector.extract_items_from_logs(recent_log_window)
+                                extracted = ScrapyCollector.extract_items_from_logs(list(recent_log_window))
                                 new_log_items: list[dict[str, Any]] = []
                                 for it in extracted:
-                                    h = json.dumps(it, sort_keys=True, default=str)
+                                    h = _item_digest(it)
                                     if h not in seen_item_hashes:
                                         seen_item_hashes.add(h)
                                         new_log_items.append(it)
@@ -369,11 +365,18 @@ class DockerExecutionBackend:
                                 pass
             except Exception as stream_err:
                 logger.debug(f"Log stream ended for run {run_id}: {stream_err}")
+            finally:
+                if disk_log_buf:
+                    try:
+                        self.storage.write_log(run_id, "\n".join(disk_log_buf) + "\n", append=True)
+                    except Exception:
+                        pass
 
         stream_thread = threading.Thread(target=log_streamer, daemon=True)
         stream_thread.start()
 
-        # Monitor loop
+        # Monitor loop (short initial poll for snappy exit detection, backing off to 0.25s)
+        poll_sleep = 0.05
         while True:
             elapsed = time.monotonic() - start_time
             if self.is_run_cancelled(run_id):
@@ -407,7 +410,8 @@ class DockerExecutionBackend:
             except Exception:
                 pass
 
-            time.sleep(0.5)
+            time.sleep(poll_sleep)
+            poll_sleep = min(poll_sleep * 1.5, 0.25)
 
         # Wait for log streamer thread to finish flushing
         stream_thread.join(timeout=3.0)

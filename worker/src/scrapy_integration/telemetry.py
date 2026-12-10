@@ -52,6 +52,18 @@ class PlatformTelemetryMiddleware:
         self._recorded_count = 0
         self._start_times: Dict[int, float] = {}
         self._recorded_keys: set = set()
+        self._file_handle: Optional[Any] = None
+
+    def _close_file(self) -> None:
+        if self._file_handle is not None:
+            try:
+                self._file_handle.close()
+            except Exception:
+                pass
+            self._file_handle = None
+
+    def __del__(self) -> None:
+        self._close_file()
 
     @classmethod
     def from_crawler(cls, crawler: Any) -> "PlatformTelemetryMiddleware":
@@ -72,15 +84,25 @@ class PlatformTelemetryMiddleware:
                         instance._on_signal_response,
                         signal=signals.response_downloaded,
                     )
+                if hasattr(signals, "spider_closed"):
+                    crawler.signals.connect(
+                        instance._on_spider_closed,
+                        signal=signals.spider_closed,
+                    )
         except Exception:
             pass
         return instance
+
+    def _on_spider_closed(self, spider: Any = None, reason: Any = None) -> None:
+        self._close_file()
 
     def process_request(self, request: Any, spider: Any) -> None:
         """Called before sending request to the downloader."""
         if self.mode == "disabled":
             return None
         try:
+            if len(self._start_times) > 2048:
+                self._start_times.clear()
             self._start_times[id(request)] = time.time()
         except Exception:
             pass
@@ -243,6 +265,8 @@ class PlatformTelemetryMiddleware:
             req_key = f"{id(request)}_{getattr(response, 'status', None)}"
             if req_key in self._recorded_keys:
                 return
+            if len(self._recorded_keys) > max(self.max_requests, 5000):
+                self._recorded_keys.clear()
             self._recorded_keys.add(req_key)
 
             raw_url = str(getattr(request, "url", "") or "")
@@ -418,9 +442,10 @@ class PlatformTelemetryMiddleware:
                 "error": error_msg,
             }
 
-            os.makedirs(os.path.dirname(self.output_path), exist_ok=True)
-            with open(self.output_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            if self._file_handle is None or self._file_handle.closed:
+                os.makedirs(os.path.dirname(self.output_path) or ".", exist_ok=True)
+                self._file_handle = open(self.output_path, "a", encoding="utf-8", buffering=1)
+            self._file_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             self._recorded_count += 1
         except Exception:
             pass
