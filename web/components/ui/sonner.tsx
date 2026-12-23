@@ -1,32 +1,44 @@
 "use client"
 
+import type { CSSProperties } from "react"
 import { useTheme } from "@/components/theme-provider"
 import { Toaster as Sonner, ToasterProps } from "sonner"
 
-export function Toaster({ ...props }: ToasterProps) {
+export function Toaster({ richColors: _richColors, ...props }: ToasterProps) {
   const { resolvedTheme } = useTheme()
+  void _richColors
 
   return (
     <Sonner
       theme={resolvedTheme as "light" | "dark"}
       className="toaster group font-sans"
+      style={
+        {
+          "--normal-bg": "var(--card)",
+          "--normal-text": "var(--foreground)",
+          "--normal-border": "var(--border)",
+        } as CSSProperties
+      }
       toastOptions={{
         classNames: {
           toast:
-            "group toast group-[.toaster]:bg-card group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg group-[.toaster]:rounded-md text-xs",
-          description: "group-[.toast]:text-muted-foreground text-xs",
+            "group toast !bg-card !text-foreground !border !border-border !shadow-lg !rounded-md text-xs",
+          title: "!text-foreground font-medium text-xs",
+          description: "!text-muted-foreground text-xs",
+          closeButton:
+            "!bg-card !text-muted-foreground !border !border-border hover:!bg-muted hover:!text-foreground",
           actionButton:
-            "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground text-xs font-medium",
+            "!bg-primary !text-primary-foreground text-xs font-medium",
           cancelButton:
-            "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground text-xs font-medium",
+            "!bg-muted !text-muted-foreground text-xs font-medium",
           error:
-            "group-[.toast]:bg-destructive/10 group-[.toast]:text-destructive group-[.toast]:border-destructive/30",
+            "!bg-red-50 !text-red-900 !border-red-200 dark:!bg-red-950/90 dark:!text-red-100 dark:!border-red-900/60",
           success:
-            "group-[.toast]:bg-emerald-500/10 group-[.toast]:text-emerald-600 dark:group-[.toast]:text-emerald-400 group-[.toast]:border-emerald-500/30",
+            "!bg-emerald-50 !text-emerald-900 !border-emerald-200 dark:!bg-emerald-950/90 dark:!text-emerald-100 dark:!border-emerald-900/60",
           warning:
-            "group-[.toast]:bg-amber-500/10 group-[.toast]:text-amber-600 dark:group-[.toast]:text-amber-400 group-[.toast]:border-amber-500/30",
+            "!bg-amber-50 !text-amber-900 !border-amber-200 dark:!bg-amber-950/90 dark:!text-amber-100 dark:!border-amber-900/60",
           info:
-            "group-[.toast]:bg-blue-500/10 group-[.toast]:text-blue-600 dark:group-[.toast]:text-blue-400 group-[.toast]:border-blue-500/30",
+            "!bg-sky-50 !text-sky-900 !border-sky-200 dark:!bg-sky-950/90 dark:!text-sky-100 dark:!border-sky-900/60",
         },
       }}
       {...props}
