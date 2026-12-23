@@ -125,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          IMAGE="${DOCKERHUB_USERNAME:-platform}/platform-web"
+          IMAGE="maakura/web"
           SHORT_SHA="${GITHUB_SHA:0:7}"
           TAGS=("${IMAGE}:sha-${SHORT_SHA}")
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
@@ -241,7 +241,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ secrets.DOCKERHUB_USERNAME || 'platform' }}/platform-worker
+          images: maakura/worker
           tags: |
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=short,prefix=sha-
