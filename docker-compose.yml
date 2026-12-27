@@ -2,7 +2,7 @@ services:
   # 1. PostgreSQL Database
   postgres:
     image: postgres:16-alpine
-    container_name: scrapy-platform-db
+    container_name: maakura-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-platform}
@@ -25,7 +25,7 @@ services:
   # 2. Next.js Web Control Plane & API
   web:
     image: maakura/web:latest
-    container_name: scrapy-platform-web
+    container_name: maakura-web
     restart: unless-stopped
     depends_on:
       postgres:
@@ -48,7 +48,7 @@ services:
   # 3. Python Execution Worker (Docker Engine Orchestration)
   worker:
     image: maakura/worker:latest
-    container_name: scrapy-platform-worker
+    container_name: maakura-worker
     restart: unless-stopped
     depends_on:
       postgres:
