@@ -1,36 +1,115 @@
 <div align="center">
 
-<img src="web/public/logo-for-dark-name-side.png" alt="Maakura Logo" width="400" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/public/logo-for-dark-name-side.png" />
+  <source media="(prefers-color-scheme: light)" srcset="web/public/logo-for-light-name-side.png" />
+  <img src="web/public/logo-for-dark-name-side.png" alt="Maakura" width="380" />
+</picture>
 
-# Maakura
+<h3>Open-source, self-hosted orchestration platform for Scrapy spiders</h3>
 
-A self-hosted, scalable web scraping orchestration platform — named after the Nepali word for spider.
+<p>
+  Deploy, schedule, chain, and monitor web crawlers at scale — locally with Docker or remotely on AWS ECS and Google Cloud Run.<br />
+  Named after <em>maakura</em> (माकुरा), the Nepali word for spider.
+</p>
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python)](https://www.python.org)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql)](https://www.postgresql.org)
-[![Docker](https://img.shields.io/badge/Docker-24-2496ED?logo=docker)](https://www.docker.com)
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-blue.svg?style=flat-square" alt="License: AGPL v3" /></a>
+  <a href="https://hub.docker.com/r/maakura/web"><img src="https://img.shields.io/badge/Docker-maakura%2Fweb-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Hub" /></a>
+  <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
+  <a href="https://www.python.org"><img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" /></a>
+  <a href="https://www.postgresql.org"><img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16" /></a>
+</p>
+
+<p>
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#key-features">Features</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#local-development">Development</a> •
+  <a href="#contributing">Contributing</a> •
+  <a href="#license">License</a>
+</p>
 
 </div>
 
 ---
 
-## Overview
+## Why Maakura?
 
-Maakura provides a complete control plane for managing, deploying, and monitoring Scrapy crawlers at scale. It handles the entire lifecycle — from defining crawlers and scheduling runs to collecting extracted data and exporting results — all through a modern web interface.
+Running Scrapy spiders in production quickly outgrows cron jobs and SSH sessions. You end up rebuilding the same plumbing over and over: container isolation, proxy rotation, log streaming, data exports, retries, QA checks, and team permissions.
 
-### Architecture
+**Maakura** gives you a single, self-hosted control plane that handles the entire crawler lifecycle out of the box — with zero vendor lock-in and full control over your infrastructure and data.
+
+- **Zero-code proxy rotation** — manage proxy pools, rotation strategies, and retry status codes in the UI without touching spider code.
+- **Hybrid compute** — run crawls in isolated local Docker containers or burst to **AWS ECS Fargate** and **Google Cloud Run Jobs**.
+- **Visual workflows** — chain spiders and multi-step pipelines in a drag-and-drop workflow editor.
+- **AI-native via MCP** — connect Claude, Cursor, or custom AI agents directly to your platform over the **Model Context Protocol (MCP)** with OAuth 2.1 or API keys.
+- **Built for teams** — role-based access control, TOTP 2FA, shareable dataset exports, automated QA checks, and Email/Telegram alerts.
+
+---
+
+## Quick Start
+
+Run the entire stack in under a minute using the prebuilt Docker Hub images (`maakura/web` and `maakura/worker`):
+
+```bash
+git clone https://github.com/aakashdhakal/maakura.git
+cd maakura
+
+# Create your environment file and set a strong AUTH_SECRET (32+ chars)
+cp .env.example .env
+
+# Pull prebuilt images and start PostgreSQL, Web, and Worker
+docker compose up -d
+```
+
+Open **[http://localhost:3000](http://localhost:3000)** and complete the first-run **Super Admin** setup at `/login`.
+
+> [!TIP]
+> To update to the latest release later, run `docker compose pull && docker compose up -d`.
+
+---
+
+## Key Features
+
+### Crawl Operations & Deployments
+- **Projects & Spider Registry** — Organize spiders by project, connect GitHub repositories, sync spider catalogs, and build versioned container deployments.
+- **Cron Scheduling** — Schedule recurring crawls with cron expressions, per-schedule compute targets, and proxy profile inheritance.
+- **Visual Workflows (`/workflows`)** — Build node-based DAG pipelines with React Flow to chain spiders and automate downstream steps.
+- **Real-Time Telemetry & Logs** — Stream live container logs, request counts, item throughput, and run status, with dynamic worker concurrency controls in `/settings`.
+- **Crash Recovery** — Atomic PostgreSQL job claiming (`FOR UPDATE SKIP LOCKED`) with automatic reconciliation of orphaned containers and interrupted runs.
+
+### Zero-Code Proxy Management (`/proxies`)
+Configure and rotate proxies entirely from the UI — no proxy boilerplate needed in your Scrapy spiders:
+- Create single-gateway or multi-proxy pools (`http`, `https`, `socks4`, `socks5` with auth) via individual entries or bulk paste, with built-in reachability and latency checks.
+- Choose **Round Robin**, **Random**, or **Sticky** rotation, set auto-rotate HTTP status codes (default `403, 429, 503`), and configure `NO_PROXY` bypass domains.
+- Assign per-spider defaults and override per manual run or schedule. The worker automatically injects `PlatformProxyMiddleware` into crawler containers.
+
+### Remote Cloud Compute (`/compute`)
+Run spiders alongside local Docker on **AWS ECS Fargate / Fargate Spot** and **Google Cloud Run Jobs**:
+- Store cloud credentials encrypted at rest with **AES-256-GCM**.
+- Assign default compute targets per spider or override per run/schedule.
+- Remote containers automatically inherit active proxy profiles and stream scraped items and logs back to `/api/runs/<id>/ingest` using signed per-run HMAC tokens.
+
+### MCP Server & Integrations (`/integrations`, `/api-keys`)
+- **MCP Server** — Expose projects, spiders, runs, schedules, deployments, and workflows to AI assistants via OAuth 2.1 URL connect or scoped API keys.
+- **Data Exports & QA** — Export scraped datasets as CSV, JSON, or JSONL, generate shareable public links, run automated QA checks, and configure storage backends.
+- **Notifications & Ecosystem** — Send customizable Email and Telegram alerts on crawl events, sync GitHub repos, or migrate existing projects from Zyte.
+- **Security & RBAC** — Five built-in roles (`Owner`, `Admin`, `Developer`, `Operator`, `Viewer`) with optional TOTP two-factor authentication.
+
+---
+
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        Web Control Plane                         │
 │              Next.js 16 · React 19 · TypeScript                 │
-│    ┌──────────┬──────────┬──────────┬──────────┬──────────┐     │
-│    │Dashboard │ Projects │  Spiders │   Runs   │ Proxies  │     │
-│    └──────────┴──────────┴──────────┴──────────┴──────────┘     │
+│  ┌──────────┬──────────┬──────────┬───────────┬──────────────┐  │
+│  │ Projects │Workflows │   Runs   │  Proxies  │ Compute/MCP  │  │
+│  └──────────┴──────────┴──────────┴───────────┴──────────────┘  │
 └───────────────────────────┬─────────────────────────────────────┘
-                            │ Prisma ORM
+                            │ node-postgres (pg)
                             ▼
                    ┌────────────────┐
                    │   PostgreSQL   │
@@ -42,11 +121,11 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
 │                     Python Worker                               │
 │          SQLAlchemy · Docker SDK · asyncio                       │
 │    ┌──────────────┬──────────────┬──────────────┐               │
-│    │   Queue      │   Docker     │   Storage    │               │
-│    │  Claiming    │  Runtime     │  Provider    │               │
+│    │   Queue      │   Docker /   │   Storage    │               │
+│    │  Claiming    │   Cloud Run  │  Provider    │               │
 │    └──────────────┴──────────────┴──────────────┘               │
 └───────────────────────────┬─────────────────────────────────────┘
-                            │ Docker Engine API
+                            │ Docker Engine API / AWS ECS / GCP Cloud Run
                             ▼
               ┌─────────────────────────────┐
               │    Isolated Spider          │
@@ -57,134 +136,65 @@ Maakura provides a complete control plane for managing, deploying, and monitorin
               └─────────────────────────────┘
 ```
 
----
+### Tech Stack
 
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| **Project Management** | Organize crawlers into projects with team access controls |
-| **Spider Registry** | Register and version-control Scrapy spider deployments |
-| **Crawl Scheduling** | Cron-based scheduling with configurable triggers and proxy inheritance |
-| **Proxy Profiles & Pools** | UI-managed proxy pools, rotation strategies, per-spider default profiles, and transparent Scrapy middleware injection |
-| **Remote Cloud Containers** | Run spiders on AWS ECS Fargate or Google Cloud Run Jobs alongside local Docker with HTTPS item/log streaming |
-| **Real-time Monitoring** | Live logs, request telemetry, progress tracking, and crawl statistics |
-| **Data Export** | CSV, JSON, and JSONL exports with shareable public links |
-| **Team Collaboration** | Role-based access control (Owner, Admin, Developer, Operator, Viewer) |
-| **QA System** | Automated quality checks on extracted data |
-| **Docker Isolation** | Each crawl runs in a resource-limited, isolated container |
-| **Crash Recovery** | Automatic reconciliation of orphaned containers and interrupted runs |
-| **API Integration** | Connect external services and webhooks |
-
----
-
-## Proxy Management
-
-Maakura lets you configure and rotate proxies entirely from the UI — **no proxy code required in your Scrapy spiders**:
-
-1. **Create Proxy Profiles (`/proxies`):**
-   - Add a single gateway URL or a multi-proxy pool (individual entries or bulk paste) supporting `http`, `https`, `socks4`, and `socks5` with authentication.
-   - Test proxy reachability and latency directly from the dialog.
-   - Configure **rotation strategy** (`Round Robin`, `Random`, or `Sticky`), **auto-rotate HTTP status codes** (default `403, 429, 503`), and **bypass domains (`NO_PROXY`)**.
-2. **Assign Per-Spider Defaults (Spider Settings):**
-   - Each spider can have its own default proxy profile (e.g., Spider 1 → Residential US Pool, Spider 2 → Datacenter EU Pool, Spider 3 → Direct).
-3. **Run & Schedule Precedence:**
-   - **Manual runs** pre-select the spider's default profile and let you switch to another profile, an ad-hoc custom pool, or **None (Direct)** for that run.
-   - **Scheduled runs** default to **"Use Spider Default"** and can optionally override with a specific profile per schedule.
-4. **Zero-Code Scrapy Execution:**
-   - The worker mounts `PlatformProxyMiddleware` into the crawler container automatically (alongside `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`), handling pool rotation and status-code retries transparently.
-
----
-
-## Remote Cloud Containers (AWS ECS & Google Cloud Run)
-
-In addition to local Docker containers, Maakura can execute crawlers remotely on **AWS ECS Fargate / Fargate Spot** and **Google Cloud Run Jobs**:
-
-1. **Add Compute Targets (`/compute`):** Configure AWS ECS (cluster, task definition, VPC subnets, IAM credentials) or Google Cloud Run Jobs (GCP project, region, job name, Service Account JSON). Credentials are encrypted with AES-256-GCM.
-2. **Assign Per-Spider or Per-Run:** Set a default compute target in **Spider Settings**, or override per run in the **Run Spider** / **Schedule** dialogs.
-3. **Zero-Code Streaming & Proxies:** Remote containers automatically inject `PlatformProxyMiddleware` (when a proxy profile is active) and stream scraped items and logs back to `/api/runs/<id>/ingest` using a signed per-run HMAC token.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Frontend** | Next.js 16, React 19, Tailwind CSS 4, shadcn/ui |
-| **Backend** | Next.js API Routes, Prisma ORM, NextAuth v5 |
-| **Worker** | Python 3.11+, SQLAlchemy, Docker SDK |
+| Layer | Technologies |
+|-------|--------------|
+| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, React Flow, TanStack Query |
+| **Backend** | Next.js API Routes, `node-postgres` (`pg`), NextAuth v5 |
+| **Worker** | Python 3.11+, SQLAlchemy, psycopg, Docker SDK, Typer, structlog |
 | **Database** | PostgreSQL 16 |
-| **Infrastructure** | Docker, Docker Compose |
+| **Packaging** | Docker, Docker Compose (`maakura/web`, `maakura/worker`) |
 
 ---
 
-## Getting Started
+## Configuration
+
+Copy [`.env.example`](.env.example) to `.env` and adjust as needed:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `POSTGRES_USER` | PostgreSQL username | `platform` |
+| `POSTGRES_PASSWORD` | PostgreSQL password | `platform` |
+| `POSTGRES_DB` | PostgreSQL database name | `platform` |
+| `WEB_PORT` | Host port exposed for the web UI | `3000` |
+| `AUTH_SECRET` | NextAuth signing secret (**change in production**, 32+ chars) | — |
+| `AUTH_URL` | Public base URL of the web app | `http://localhost:3000` |
+| `WORKER_ID` | Unique identifier for the worker instance | `worker-1` |
+| `MAX_CONCURRENT_RUNS` | Maximum concurrent spider containers per worker | `5` |
+| `POLL_INTERVAL_SECONDS` | Job queue polling interval (seconds) | `2.0` |
+| `LOG_LEVEL` | Worker log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) | `INFO` |
+
+> [!NOTE]
+> When running web and worker outside Docker, keep `ENCRYPTION_KEY` identical in `web/.env` and `worker/.env` so both services can decrypt stored credentials.
+
+---
+
+## Local Development
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18+
+- [Node.js](https://nodejs.org/) 20+
 - [Python](https://www.python.org/) 3.11+
 - [Docker](https://www.docker.com/) & Docker Compose
-- [PostgreSQL](https://www.postgresql.org/) 16+
+- [PostgreSQL](https://www.postgresql.org/) 16+ (or via Docker Compose)
 
-### Local Development (without Docker)
-
-From the repository root, `npm run dev` starts the whole stack:
+### 1. Start PostgreSQL
 
 ```bash
-npm run dev
-```
-
-- `predev` starts a user-space PostgreSQL instance at `127.0.0.1:5432` (data in `~/.local/pg/data`, no sudo/Docker required).
-- Web control plane: [http://localhost:3000](http://localhost:3000)
-- Python worker: runs directly from `worker/.venv` against the same database.
-- Cloudflare tunnel: a quick tunnel URL is printed in the log (set `TUNNEL_TOKEN` to use a named tunnel instead).
-- First login: there are no seeded users — complete the **Super Admin** setup at `/login`.
-- Configuration lives in `web/.env` and `worker/.env` (both gitignored). Keep `ENCRYPTION_KEY` identical in both.
-- `npm run db:init` re-runs schema initialization for both services.
-
-One-time setup on a fresh machine: install web deps (`cd web && npm install`), worker deps (`cd worker && .venv/bin/pip install -r requirements.txt`), and PostgreSQL binaries (or use Docker Compose below).
-
-### Quick Start (Docker)
-
-The fastest way to get running:
-
-```bash
-# Clone the repository
-git clone https://github.com/aakashdhakal/maakura.git
-cd maakura
-
-# Copy environment variables
-cp .env.example .env
-
-# Start all services
-docker compose up -d
-```
-
-The platform will be available at [http://localhost:3000](http://localhost:3000).
-
-### Local Development
-
-#### 1. Database
-
-```bash
-# Start only PostgreSQL
 docker compose up postgres -d
-
-# Wait for healthy status, then initialize
-cd web
-npx prisma db push
 ```
 
-#### 2. Web Control Plane
+### 2. Run the Web Control Plane
 
 ```bash
 cd web
 npm install
+npm run db:migrate
 npm run dev
 ```
 
-#### 3. Python Worker
+### 3. Run the Python Worker
 
 ```bash
 cd worker
@@ -192,168 +202,106 @@ python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# Initialize database tables
 python -m src.main init-db
-
-# Start the worker
 python -m src.main run-worker --concurrency 2
 ```
 
----
-
-## Configuration
-
-### Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `POSTGRES_USER` | Database username | `platform` |
-| `POSTGRES_PASSWORD` | Database password | `platform` |
-| `POSTGRES_DB` | Database name | `platform` |
-| `AUTH_SECRET` | NextAuth secret (min 32 chars) | — |
-| `AUTH_URL` | App base URL | `http://localhost:3000` |
-| `MAX_CONCURRENT_RUNS` | Worker concurrency limit | `5` |
-| `POLL_INTERVAL_SECONDS` | Queue polling interval | `2.0` |
-
-See [`.env.example`](.env.example) for the full list.
-
----
-
-## Project Structure
-
-```
-maakura/
-├── web/                          # Next.js Web Control Plane
-│   ├── app/                      # App Router routes
-│   │   ├── (dashboard)/          # Dashboard, projects, runs, proxies, settings
-│   │   ├── api/                  # API endpoints
-│   │   ├── login/                # Auth pages
-│   │   └── share/                # Public export links
-│   ├── features/                 # Feature modules
-│   │   ├── crawlers/             # Spider definitions
-│   │   ├── deployments/          # Container images
-│   │   ├── exports/              # Data export & sharing
-│   │   ├── projects/             # Project organization
-│   │   ├── proxies/              # Proxy profiles & pools
-│   │   ├── runs/                 # Crawl execution
-│   │   ├── schedules/            # Cron scheduling
-│   │   └── ...
-│   ├── components/               # Shared UI components
-│   ├── lib/                      # Utilities, auth, RBAC
-│   └── prisma/                   # Schema & migrations
-│
-├── worker/                       # Python Execution Worker
-│   ├── src/
-│   │   ├── database/             # Models & repositories
-│   │   ├── docker_runtime/       # Container orchestration
-│   │   ├── execution/            # Run lifecycle
-│   │   ├── queue/                # Job queue (SKIP LOCKED)
-│   │   ├── registry/             # Image registry client
-│   │   ├── scrapy_integration/   # Feed, telemetry & proxy middleware injection
-│   │   ├── storage/              # File storage
-│   │   └── worker/               # Scheduler & reconciler
-│   ├── sample_spider/            # Reference Scrapy project
-│   └── tests/                    # Test suite
-│
-├── docker-compose.yml            # Production deployment
-└── .env.example                  # Environment template
-```
-
----
-
-## CLI Commands
-
-### Worker
+### Running Tests
 
 ```bash
-# Initialize database
+# Web (Vitest)
+cd web && npm test
+
+# Worker (Pytest)
+cd worker && pytest -v tests/
+```
+
+---
+
+## CLI & Project Structure
+
+<details>
+<summary><strong>Worker & Web CLI commands</strong></summary>
+
+```bash
+# Worker CLI (from worker/)
 python -m src.main init-db
-
-# Create a project
+python -m src.main run-worker --concurrency 2
+python -m src.main reconcile
 python -m src.main create-project "my-scraper" --description "Description"
-
-# Create a deployment
 python -m src.main create-deployment <PROJECT_UUID> "image:tag"
-
-# Enqueue a crawl run
-python -m src.main enqueue \
-  --project-id <PROJECT_UUID> \
-  --spider "quotes" \
-  --cpu 1.5 \
-  --memory "512m" \
-  --timeout 1800
-
-# Inspect results
+python -m src.main enqueue --project-id <PROJECT_UUID> --spider "quotes" --cpu 1.5 --memory "512m" --timeout 1800
 python -m src.main get-run <RUN_UUID>
 python -m src.main get-items <RUN_UUID>
 python -m src.main get-logs <RUN_UUID>
+
+# Web scripts (from web/)
+npm run dev          # Development server
+npm run build        # Production build
+npm run start        # Production server
+npm run lint         # ESLint
+npm run test         # Vitest suite
+npm run db:migrate   # Initialize / migrate PostgreSQL schema
 ```
 
-### Web
+</details>
 
-```bash
-npm run dev          # Start development server
-npm run build        # Build for production
-npm run start        # Start production server
-npm run lint         # Run ESLint
-npm run test         # Run tests
+<details>
+<summary><strong>Repository layout</strong></summary>
+
+```text
+maakura/
+├── web/                          # Next.js Web Control Plane
+│   ├── app/                      # App Router pages & REST/MCP API routes
+│   ├── features/                 # Domain modules (projects, runs, workflows, proxies, compute, mcp, qa, storage, integrations, api-keys, ...)
+│   ├── components/               # Shared UI components
+│   ├── lib/                      # DB pool, schema init, auth, RBAC
+│   └── scripts/                  # Migration & utility scripts
+├── worker/                       # Python Execution Worker
+│   ├── src/
+│   │   ├── database/             # SQLAlchemy models & repositories
+│   │   ├── docker_runtime/       # Container & image orchestration
+│   │   ├── execution/            # Docker & cloud execution backends
+│   │   ├── notifications/        # Alert dispatchers
+│   │   ├── queue/                # PostgreSQL SKIP LOCKED queue
+│   │   ├── registry/             # Container registry client
+│   │   ├── scrapy_integration/   # Feed, telemetry & proxy middleware injection
+│   │   ├── storage/              # Local & object storage providers
+│   │   ├── worker/               # Scheduler, cron, builder & reconciler
+│   │   └── zyte/                 # Zyte integration
+│   ├── sample_spider/            # Reference Scrapy project
+│   └── tests/                    # Pytest test suite
+├── docker-compose.yml            # Self-hosted deployment stack
+├── .env.example                  # Environment template
+└── LICENSE                       # GNU AGPL-3.0
 ```
 
----
-
-## Testing
-
-```bash
-# Web tests
-cd web
-npm test
-
-# Worker tests
-cd worker
-pytest -v tests/
-```
-
----
-
-## Deployment
-
-### Docker Compose (Production)
-
-```bash
-# Build and start all services
-docker compose up -d --build
-
-# View logs
-docker compose logs -f
-
-# Stop services
-docker compose down
-```
-
-### Custom Registry
-
-Override images in your `docker-compose.yml`:
-
-```yaml
-services:
-  web:
-    image: your-registry/platform-web:latest
-  worker:
-    image: your-registry/platform-worker:latest
-```
+</details>
 
 ---
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing`)
-5. Open a Pull Request
+Contributions, bug reports, and feature ideas are warmly welcome!
+
+1. Fork the repository and create a branch from `main` (`git checkout -b feat/your-feature`).
+2. Make your changes and add tests where appropriate.
+3. Verify linting and tests pass (`cd web && npm run lint && npm test`, `cd worker && pytest`).
+4. Open a Pull Request describing the motivation and changes.
+
+By contributing to Maakura, you agree that your contributions will be licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).
+
+### Reporting Issues & Security
+
+- **Bugs & Feature Requests:** Please open an issue on [GitHub Issues](https://github.com/aakashdhakal/maakura/issues).
+- **Security Vulnerabilities:** Please avoid opening public issues for security-sensitive bugs — use GitHub's private security advisory reporting or contact the maintainers directly.
 
 ---
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+Maakura is free and open-source software licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — an [OSI-approved open source license](https://opensource.org/license/agpl-3-0).
+
+You are free to use, study, modify, and redistribute this software under the terms of the AGPL-3.0. If you modify the software and make it available to users over a network (such as a hosted or managed service), you must also make the corresponding source code of your modified version available under the AGPL-3.0.
+
+See [LICENSE](LICENSE) for the full text.
